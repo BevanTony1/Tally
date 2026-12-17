@@ -1,5 +1,4 @@
 import { Suspense } from "react"
-import { signout } from "../actions/auth"
 import { verifySession } from '@/app/lib/dal'
 import { db } from '@/db/index'
 import { userTable } from "@/db/schema"
@@ -16,9 +15,6 @@ async function DashboardContent(){
                 <div>
                     Hello! {user.name}
                 </div>
-                <form action={signout}>
-                    <button>Signout</button>
-                </form>    
         </div>
     )
 }
@@ -31,7 +27,7 @@ export default async function Dashboard(){
         <>
             <div>
                 <Suspense fallback={<div>Loading...</div>}>
-                <DashboardContent/>
+                    <DashboardContent/>
                 </Suspense>
             </div>
         </>

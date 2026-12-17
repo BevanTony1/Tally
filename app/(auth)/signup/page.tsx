@@ -1,13 +1,22 @@
 'use client'
 
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from "react-hook-form";
 import { Card, CardDescription, CardHeader, CardTitle, CardAction, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import Link from 'next/link'
-import { signup } from "../actions/auth";
+import { signup } from "../../actions/auth";
 import { Suspense, useActionState } from "react";
 export default function Signup(){
+    const onChangeHandle = (e:React.ChangeEvent<HTMLInputElement>) => {
+        const password = e.target.value
+        console.log(password)
+        // Todo add onchange password strength for client side
+
+        
+    }
     const [data, action, isPending] = useActionState(signup, null)
     return(
         <>
@@ -63,7 +72,8 @@ export default function Signup(){
                                       name="password"
                                       type="password"
                                       placeholder="Shh..."
-                                      required/>
+                                      required
+                                      onChange={onChangeHandle}/>
                                 </div>
 
                                 <div className="grid gap-2">
@@ -74,7 +84,7 @@ export default function Signup(){
                                       type="password"
                                       placeholder="Confirm Password"
                                       required
-                                      />
+                                      onChange={onChangeHandle}/>
                                       {data?.errors.confirmPassword && (
                                         <p className="text-red-500 text-sm">{data?.errors.confirmPassword}</p>
                                       )}
