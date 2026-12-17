@@ -12,7 +12,6 @@ import { Suspense, useActionState } from "react";
 export default function Signup(){
     const onChangeHandle = (e:React.ChangeEvent<HTMLInputElement>) => {
         const password = e.target.value
-        console.log(password)
         // Todo add onchange password strength for client side
 
         
