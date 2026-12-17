@@ -2,7 +2,8 @@
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from "@/components/ui/sidebar"
 import {Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
-
+import { useTransition } from "react"
+import { signout } from "@/app/actions/auth"
 type AvatarSettingsProps = {
     user:{
         name: string,
@@ -11,6 +12,14 @@ type AvatarSettingsProps = {
 }
 
 export default function AvatarSettings({user}: AvatarSettingsProps){
+
+    const [isPending, startTransition] = useTransition()
+    const handleSignOut = () => {
+        startTransition(async () => {
+            await signout()
+        })
+    }
+    
     return(
         <>
             <SidebarMenu>
@@ -29,7 +38,7 @@ export default function AvatarSettings({user}: AvatarSettingsProps){
                             <DropdownMenuContent side="right">
                                 <DropdownMenuGroup>
                                     <DropdownMenuLabel>
-                                        <DropdownMenuItem >Logout</DropdownMenuItem>
+                                        <DropdownMenuItem disabled={isPending} onClick={() => {handleSignOut()}}>{!isPending ? 'Signout' : 'Signing Out...'}</DropdownMenuItem>
                                     </DropdownMenuLabel>
                                 </DropdownMenuGroup>
                             </DropdownMenuContent>
