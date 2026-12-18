@@ -1,17 +1,19 @@
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar"
 import AppSidebar from '@/app/components/ui/AppSidebar'
+import { Separator } from "@/components/ui/separator";
 
-export default async function DashboardLayout({ children }: LayoutProps<"/">) {
-  
+export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
         <SidebarProvider>
           <AppSidebar/>
-            <main className="flex-1">
+          <SidebarInset>
+            <header className="flex h-12 items-center px-2">
               <SidebarTrigger/>
+
+            </header>
+            <Separator/>
               {children}
-            </main>
+          </SidebarInset>
         </SidebarProvider>
-    </>
   );
 }

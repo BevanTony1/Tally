@@ -10,10 +10,11 @@ import {
   SidebarMenuButton
 } from "@/components/ui/sidebar"
 import Link from "next/link"
-import AvatarSettings from "./AvatarSettings"
 import { Suspense } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import SideBarUser from "./SidebarUser"
+import { ComputerIcon  }  from '@/components/icons/lucide-computer'
+import { SettingsIcon } from "@/components/icons/lucide-settings"
 
 export default function AppSidebar() {
 
@@ -25,10 +26,12 @@ export default function AppSidebar() {
           {
             title: 'Dashboard',
             url: '/dashboard',
+            icon: ComputerIcon
           },
           {
             title: 'Settings',
             url: '/settings',
+            icon: SettingsIcon
           }
         ]
       }
@@ -36,7 +39,7 @@ export default function AppSidebar() {
   }
 
   return (
-    <Sidebar>
+    <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader>
         <Suspense fallback={<Skeleton/>}>
           <SideBarUser/>
@@ -50,7 +53,9 @@ export default function AppSidebar() {
               {item.items.map((item, key) => (
               <SidebarMenuItem key={key}>
                 <Link href={item.url}>
-                <SidebarMenuButton>{item.title}</SidebarMenuButton>
+                <SidebarMenuButton>
+                {item.icon && <item.icon />} <span>{item.title}</span>
+                </SidebarMenuButton>
                 </Link>
               </SidebarMenuItem>
               ))}

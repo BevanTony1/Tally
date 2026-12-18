@@ -25,7 +25,7 @@ export default function AvatarSettings({user}: AvatarSettingsProps){
             <SidebarMenu>
                 <SidebarMenuItem>
                     <DropdownMenu>
-                        <DropdownMenuTrigger render={<SidebarMenuButton/>}>
+                        <DropdownMenuTrigger render={<SidebarMenuButton size={'lg'}/>}>
                             <Avatar>
                                 <AvatarImage></AvatarImage>
                                 <AvatarFallback>{user.name[0]}</AvatarFallback>
