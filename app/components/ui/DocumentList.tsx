@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { DocumentData, Field, FieldValue } from '@/app/lib/field-types'
 
@@ -11,11 +13,15 @@ type DocumentListProps = {
     page: { name: string, route: string }
     fields: Field[]
     documents: { id: number, data: DocumentData }[]
-    // Set when there are more documents than the ones listed
-    limit?: number
+    // Which part of the list this is, starting at 1 with the newest
+    pageNumber: number
+    hasOlder: boolean
 }
 
-export default function DocumentList({ page, fields, documents, limit }: DocumentListProps){
+export default function DocumentList({ page, fields, documents, pageNumber, hasOlder }: DocumentListProps){
+    if(documents.length === 0 && pageNumber > 1){
+        return <p>There are no entries this far back. <Link href={page.route} className='underline'>Show the newest</Link>.</p>
+    }
     if(documents.length === 0){
         return <p>Nothing here yet. <Link href={`${page.route}/new`} className='underline'>Create the first one</Link>.</p>
     }
@@ -49,7 +55,13 @@ export default function DocumentList({ page, fields, documents, limit }: Documen
                     </TableBody>
                 </Table>
             </div>
-            {limit && <p className='text-sm text-muted-foreground'>Showing the {limit} newest.</p>}
+            {(pageNumber > 1 || hasOlder) && (
+                <nav aria-label='Entries' className='flex items-center justify-end gap-2'>
+                    <span className='mr-2 text-sm text-muted-foreground'>Page {pageNumber}</span>
+                    {pageNumber > 1 && <Button size='sm' variant='outline' nativeButton={false} render={<Link href={pageNumber === 2 ? page.route : `${page.route}?page=${pageNumber - 1}`}/>}><ChevronLeft/> Newer</Button>}
+                    {hasOlder && <Button size='sm' variant='outline' nativeButton={false} render={<Link href={`${page.route}?page=${pageNumber + 1}`}/>}>Older <ChevronRight/></Button>}
+                </nav>
+            )}
         </div>
     )
 }

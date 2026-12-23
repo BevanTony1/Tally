@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import { unstable_rethrow } from 'next/navigation'
 import { useOptimistic, useState, useTransition } from 'react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Settings } from 'lucide-react'
@@ -28,8 +29,14 @@ function PageRow({ page }: { page: PageItem }){
     const handleChange = (newIcon: PageIconName) => {
         startTransition(async () => {
             setIcon(newIcon)
-            const result = await updatePageIcon(page.id, newIcon)
-            setError(result.success ? null : result.message)
+            try {
+                const result = await updatePageIcon(page.id, newIcon)
+                setError(result.success ? null : result.message)
+            } catch (error) {
+                // Next.js redirects by throwing, for example when signed out
+                unstable_rethrow(error)
+                setError('Could not change the icon. Try again.')
+            }
         })
     }
 

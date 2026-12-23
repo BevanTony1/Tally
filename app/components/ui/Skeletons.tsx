@@ -79,29 +79,34 @@ export function PageListSkeleton(){
   )
 }
 
-function PageTypeSkeleton(){
+function FormHeaderSkeleton({ hasDescription = false }: { hasDescription?: boolean }){
   return (
-    <div className="grid gap-2">
-      <Skeleton className="h-3.5 w-8"/>
-      <Skeleton className="h-22 w-full"/>
-      <Skeleton className="h-22 w-full"/>
+    <div className="flex items-start justify-between gap-4">
+      <div className="grid gap-1">
+        <div className="flex h-6 items-center"><Skeleton className="h-4 w-36"/></div>
+        {hasDescription && <div className="flex h-5 items-center"><Skeleton className="h-3.5 w-20"/></div>}
+      </div>
+      <div className="flex gap-2">
+        <Skeleton className="h-8 w-19"/>
+        <Skeleton className="h-8 w-20"/>
+        <Skeleton className="h-8 w-14"/>
+      </div>
     </div>
   )
 }
 
 export function PageFormSkeleton(){
   return (
-    <div role="status" aria-label="Loading form" className="flex max-w-sm flex-col gap-6">
-      {['w-20', 'w-12', 'w-8', 'w-8'].map((width, field) => (
-        <div key={field} className="grid gap-2">
-          <Skeleton className={`h-3.5 ${width}`}/>
-          <Skeleton className="h-8 w-full"/>
-        </div>
-      ))}
-      <PageTypeSkeleton/>
-      <div className="flex gap-2">
-        <Skeleton className="h-8 w-17"/>
-        <Skeleton className="h-8 w-17"/>
+    <div role="status" aria-label="Loading form" className="flex flex-col gap-6">
+      <FormHeaderSkeleton/>
+      <Skeleton className="h-8 w-41"/>
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+        {['w-20', 'w-12', 'w-8', 'w-8'].map((width, field) => (
+          <div key={field} className="grid gap-2">
+            <Skeleton className={`h-3.5 ${width}`}/>
+            <Skeleton className="h-8 w-full"/>
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -109,16 +114,10 @@ export function PageFormSkeleton(){
 
 export function PageSettingsSkeleton(){
   return (
-    <div role="status" aria-label="Loading settings" className="flex max-w-sm flex-col gap-6">
-      <div className="grid gap-1">
-        <div className="flex h-6 items-center"><Skeleton className="h-4 w-36"/></div>
-        <div className="flex h-5 items-center"><Skeleton className="h-3.5 w-20"/></div>
-      </div>
-      <PageTypeSkeleton/>
-      <div className="flex gap-2">
-        <Skeleton className="h-8 w-14"/>
-        <Skeleton className="h-8 w-17"/>
-      </div>
+    <div role="status" aria-label="Loading settings" className="flex flex-col gap-6">
+      <FormHeaderSkeleton hasDescription/>
+      <Skeleton className="h-8 w-36"/>
+      <Skeleton className="h-48 w-full"/>
     </div>
   )
 }
@@ -134,14 +133,16 @@ export function DashboardSkeleton(){
 
 export function PageViewSkeleton(){
   return (
-    <div role="status" aria-label="Loading page" className="flex max-w-sm flex-col gap-6">
+    <div role="status" aria-label="Loading page" className="flex flex-col gap-6">
       <Skeleton className="h-5 w-32"/>
-      {['w-20', 'w-12', 'w-16'].map((width) => (
-        <div key={width} className="grid gap-2">
-          <Skeleton className={`h-3.5 ${width}`}/>
-          <Skeleton className="h-8 w-full"/>
-        </div>
-      ))}
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3">
+        {['w-20', 'w-12', 'w-16', 'w-24'].map((width) => (
+          <div key={width} className="grid gap-2">
+            <Skeleton className={`h-3.5 ${width}`}/>
+            <Skeleton className="h-8 w-full"/>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

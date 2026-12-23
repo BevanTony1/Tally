@@ -49,25 +49,32 @@ export const getPagesByTitle = cache(async() => {
     return titles.map((title) => ({ ...title, pages: pages.filter((page) => page.titleId === title.id) }))
 })
 
-export const getFields = cache(async(pageId: number) => {
-    await verifySession()
-    return db
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+// The query behind getFields, for actions that need it inside a transaction
+export function selectFields(tx: Transaction | typeof db, pageId: number){
+    return tx
         .select({ id: fieldTable.id, label: fieldTable.label, type: fieldTable.type, required: fieldTable.required, options: fieldTable.options })
         .from(fieldTable)
         .where(eq(fieldTable.pageId, pageId))
         .orderBy(asc(fieldTable.position), asc(fieldTable.id))
+}
+
+export const getFields = cache(async(pageId: number) => {
+    await verifySession()
+    return selectFields(db, pageId)
 })
 
 // Newest first
-export const getDocuments = cache(async(pageId: number, limit: number) => {
+export const getDocuments = cache(async(pageId: number, limit: number, offset = 0) => {
     await verifySession()
     return db.select({ id: documentTable.id, data: documentTable.data }).from(documentTable)
-        .where(eq(documentTable.pageId, pageId)).orderBy(desc(documentTable.id)).limit(limit)
+        .where(eq(documentTable.pageId, pageId)).orderBy(desc(documentTable.id)).limit(limit).offset(offset)
 })
 
 export const getDocument = cache(async(pageId: number, documentId: number) => {
     await verifySession()
-    const [document] = await db.select({ id: documentTable.id, data: documentTable.data }).from(documentTable)
+    const [document] = await db.select({ id: documentTable.id, data: documentTable.data, updatedAt: documentTable.updatedAt }).from(documentTable)
         .where(and(eq(documentTable.pageId, pageId), eq(documentTable.id, documentId))).limit(1)
     return document
 })
@@ -75,7 +82,7 @@ export const getDocument = cache(async(pageId: number, documentId: number) => {
 // The one document of a single page, if it was saved before
 export const getSingleDocument = cache(async(pageId: number) => {
     await verifySession()
-    const [document] = await db.select({ id: documentTable.id, data: documentTable.data }).from(documentTable)
+    const [document] = await db.select({ id: documentTable.id, data: documentTable.data, updatedAt: documentTable.updatedAt }).from(documentTable)
         .where(eq(documentTable.pageId, pageId)).orderBy(asc(documentTable.id)).limit(1)
     return document
 })

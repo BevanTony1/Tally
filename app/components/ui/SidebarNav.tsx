@@ -56,6 +56,8 @@ function toGroups(rows: NavRow[]): NavGroup[] {
   return groups
 }
 
+const toOrder = (groups: NavGroup[]) => groups.map((group) => ({ titleId: group.id, pageIds: group.pages.map((page) => page.id) }))
+
 function moveRow(groups: NavGroup[], activeKey: string, overKey: string): NavGroup[] {
   const rows = toRows(groups)
   const from = rows.findIndex((row) => row.key === activeKey)
@@ -106,15 +108,22 @@ function EditableRow({ row, disabled }: { row: NavRow, disabled: boolean }){
 }
 
 export default function SidebarNav({ groups }: { groups: NavGroup[] }){
-  const { state, isMobile } = useSidebar()
+  const { state, isMobile, setOpenMobile } = useSidebar()
   // The arrangement being edited, or null when not editing
   const [draft, setDraft] = useState<NavGroup[] | null>(null)
+  // The arrangement when editing started
+  const [original, setOriginal] = useState(groups)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
+
+  const startEditing = () => {
+    setOriginal(groups)
+    setDraft(groups)
+  }
 
   const stopEditing = () => {
     setDraft(null)
@@ -129,7 +138,7 @@ export default function SidebarNav({ groups }: { groups: NavGroup[] }){
   const handleSave = () => {
     if (!draft) return
     startTransition(async () => {
-      const result = await saveSidebarOrder(draft.map((group) => ({ titleId: group.id, pageIds: group.pages.map((page) => page.id) })))
+      const result = await saveSidebarOrder(toOrder(draft), toOrder(original))
       startTransition(() => {
         if (result.success) stopEditing()
         else setError(result.message)
@@ -166,7 +175,7 @@ export default function SidebarNav({ groups }: { groups: NavGroup[] }){
           <SidebarMenu>
             {group.pages.map((page) => (
               <SidebarMenuItem key={page.id}>
-                <SidebarMenuButton render={<Link href={page.route}/>}>
+                <SidebarMenuButton render={<Link href={page.route}/>} onClick={() => setOpenMobile(false)}>
                   <PageIcon name={page.icon}/> <span>{page.name}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -178,7 +187,7 @@ export default function SidebarNav({ groups }: { groups: NavGroup[] }){
         <SidebarGroup className="mt-auto group-data-[collapsible=icon]:hidden">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => setDraft(groups)} className="text-sidebar-foreground/70">
+              <SidebarMenuButton onClick={startEditing} className="text-sidebar-foreground/70">
                 <Pencil/> <span>Edit sidebar</span>
               </SidebarMenuButton>
             </SidebarMenuItem>

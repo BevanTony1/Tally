@@ -3,9 +3,10 @@ import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import Link from "next/link";
+import { isBuiltInRoute, isListPage, parseEntryRoute } from "@/app/lib/page-routes";
 
 type NavBreadCrumbsProps = {
-    pages: { id: number, name: string, route: string }[]
+    pages: { id: number, name: string, route: string, type: string }[]
 }
 
 export default function NavBreadCrumbs({ pages }: NavBreadCrumbsProps){
@@ -16,7 +17,10 @@ export default function NavBreadCrumbs({ pages }: NavBreadCrumbsProps){
         const page = pages.find((page) => page.route === href || `/page/${page.id}` === href)
         // Other numbers are document ids
         const label = page?.name ?? (/^\d+$/.test(segment) ? `#${segment}` : segment)
-        return { href, label }
+        // A route can have parts without a screen, like /work when only /work/tasks exists
+        const listRoute = parseEntryRoute(href)?.listRoute
+        const hasScreen = Boolean(page) || isBuiltInRoute(href) || pages.some((page) => page.route === listRoute && isListPage(page))
+        return { href, label, hasScreen }
     })
     return(
         <Breadcrumb>
@@ -25,7 +29,9 @@ export default function NavBreadCrumbs({ pages }: NavBreadCrumbsProps){
                     <Fragment key={crumb.href}>
                         {index > 0 && <BreadcrumbSeparator/>}
                         <BreadcrumbItem>
-                            <BreadcrumbLink render={<Link href={crumb.href}/>}><span className="font-bold">{crumb.label.toUpperCase()}</span></BreadcrumbLink>
+                            {crumb.hasScreen
+                                ? <BreadcrumbLink render={<Link href={crumb.href}/>}><span className="font-bold">{crumb.label.toUpperCase()}</span></BreadcrumbLink>
+                                : <span className="font-bold">{crumb.label.toUpperCase()}</span>}
                         </BreadcrumbItem>
                     </Fragment>
                 ))}

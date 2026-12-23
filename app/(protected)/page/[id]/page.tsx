@@ -1,6 +1,5 @@
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
-import FieldsEditor from '@/app/components/ui/FieldsEditor'
 import PageSettingsForm from '@/app/components/ui/PageSettingsForm'
 import { PageSettingsSkeleton } from '@/app/components/ui/Skeletons'
 import { isBuiltInRoute } from '@/app/lib/page-routes'
@@ -10,14 +9,9 @@ async function PageSettingsContent({ params }: { params: Promise<{ id: string }>
     const { id } = await params
     const page = (await getPages()).find((page) => String(page.id) === id)
     if(!page) notFound()
-    return(
-        <div className='flex flex-col gap-10'>
-            <PageSettingsForm page={{ id: page.id, name: page.name, route: page.route, type: page.type }}/>
-            {isBuiltInRoute(page.route)
-                ? <p className='text-sm text-muted-foreground'>This page has its own screen in the code, so it doesn&apos;t use fields.</p>
-                : <FieldsEditor pageId={page.id} fields={await getFields(page.id)}/>}
-        </div>
-    )
+    const fields = isBuiltInRoute(page.route) ? undefined : await getFields(page.id)
+    // The key starts a fresh form once something was saved
+    return <PageSettingsForm key={JSON.stringify([page.type, fields])} page={{ id: page.id, name: page.name, route: page.route, type: page.type }} fields={fields}/>
 }
 
 export default function PageSettings({ params }: PageProps<'/page/[id]'>){

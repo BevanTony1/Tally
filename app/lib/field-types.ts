@@ -28,3 +28,18 @@ export type FieldValue = string | number | boolean | null
 export type DocumentData = Record<string, FieldValue>
 
 export const fieldInputName = (fieldId: number) => `field-${fieldId}`
+
+// A field being edited in a page form. The id is null until it is saved.
+export type DraftField = {
+  key: string
+  id: number | null
+  label: string
+  type: FieldType
+  required: boolean
+  // One choice per line
+  options: string
+}
+
+export function toDraftField(field: Field): DraftField {
+  return { ...field, key: `field-${field.id}`, options: field.options.join('\n') }
+}

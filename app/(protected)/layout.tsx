@@ -15,7 +15,7 @@ export default function DashboardLayout({ children }: LayoutProps<"/">) {
               <SiteHeader/>
             </header>
             <Separator/>
-              <div className="p-2">
+              <div className="p-4 lg:p-6">
               {children}
               </div>
           </SidebarInset>
