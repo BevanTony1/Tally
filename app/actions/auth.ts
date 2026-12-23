@@ -5,7 +5,7 @@ import { userTable } from '@/db/schema'
 import bcrypt from "bcrypt";
 import { createSession, deleteSession } from '../lib/session';
 import { redirect, RedirectType } from 'next/navigation';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 const SignUpSchema = z.object({
     name: z.string().min(1, 'Name is required'),
@@ -51,7 +51,9 @@ export async function signup(prevState: unknown, formData: FormData){
     const user = await db.insert(userTable).values({
         name: name,
         email: email,
-        password: hash
+        password: hash,
+        // Someone has to be able to manage the rest
+        role: sql`case when exists (select 1 from ${userTable}) then 'member' else 'super_admin' end`
     }).returning({ userId: userTable.id })
     await createSession(user[0].userId)
     redirect('/dashboard', RedirectType.replace)

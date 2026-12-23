@@ -3,9 +3,11 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { documentTable, fieldTable, pagetable, titleTable, userTable } from '@/db/schema'
+import { documentTable, fieldTable, pagetable, sectionTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
 import { and, asc, desc, eq } from 'drizzle-orm'
+import { canOpenRoute } from './page-routes'
+import { canManagePages, canManageUsers } from './roles'
 
 export const verifySession = cache(async() => {
     const cookieStore = ((await cookies()).get('session')?.value)
@@ -20,33 +22,62 @@ export const verifySession = cache(async() => {
 
 export const getUserData = cache(async() => {
     const { userId } = await verifySession()
-    const [user] = await db.select({name: userTable.name, email:userTable.email}).from(userTable).where(eq(userTable.id, userId))
+    const [user] = await db.select({name: userTable.name, email:userTable.email, role: userTable.role}).from(userTable).where(eq(userTable.id, userId))
     return user ?? null
 })
 
-export const getTitles = cache(async() => {
-    await verifySession()
-    return db.select({ id: titleTable.id, name: titleTable.name }).from(titleTable).orderBy(asc(titleTable.name))
+// The role comes from the database, so a change applies right away
+const getRole = async() => (await getUserData())?.role
+
+// For screens and actions that manage pages and sections
+export const verifyAdmin = cache(async() => {
+    const session = await verifySession()
+    if(!canManagePages(await getRole())) redirect('/dashboard')
+    return session
 })
 
-// Every page with the name of its title, in the order they were created
+// For screens and actions that manage users
+export const verifySuperAdmin = cache(async() => {
+    const session = await verifySession()
+    if(!canManageUsers(await getRole())) redirect('/dashboard')
+    return session
+})
+
+export const getUsers = cache(async() => {
+    await verifySuperAdmin()
+    return db.select({ id: userTable.id, name: userTable.name, email: userTable.email, role: userTable.role }).from(userTable).orderBy(asc(userTable.id))
+})
+
+// The todos of the current user, newest first
+export const getTodos = cache(async() => {
+    const { userId } = await verifySession()
+    return db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id))
+})
+
+export const getSections = cache(async() => {
+    await verifySession()
+    return db.select({ id: sectionTable.id, name: sectionTable.name }).from(sectionTable).orderBy(asc(sectionTable.name))
+})
+
+// Every page with the name of its section, in the order they were created
 export const getPages = cache(async() => {
     await verifySession()
     return db
-        .select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type, titleId: titleTable.id, title: titleTable.name })
+        .select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type, sectionId: sectionTable.id, section: sectionTable.name })
         .from(pagetable)
-        .innerJoin(titleTable, eq(pagetable.titleId, titleTable.id))
+        .innerJoin(sectionTable, eq(pagetable.sectionId, sectionTable.id))
         .orderBy(asc(pagetable.id))
 })
 
-// Every title with its pages, in sidebar order
-export const getPagesByTitle = cache(async() => {
+// Every section with the pages the user can open, in sidebar order
+export const getPagesBySection = cache(async() => {
     await verifySession()
-    const [titles, pages] = await Promise.all([
-        db.select({ id: titleTable.id, title: titleTable.name }).from(titleTable).orderBy(asc(titleTable.position), asc(titleTable.id)),
-        db.select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, titleId: pagetable.titleId }).from(pagetable).orderBy(asc(pagetable.position), asc(pagetable.id))
+    const [role, sections, pages] = await Promise.all([
+        getRole(),
+        db.select({ id: sectionTable.id, section: sectionTable.name }).from(sectionTable).orderBy(asc(sectionTable.position), asc(sectionTable.id)),
+        db.select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, sectionId: pagetable.sectionId }).from(pagetable).orderBy(asc(pagetable.position), asc(pagetable.id))
     ])
-    return titles.map((title) => ({ ...title, pages: pages.filter((page) => page.titleId === title.id) }))
+    return sections.map((section) => ({ ...section, pages: pages.filter((page) => page.sectionId === section.id && canOpenRoute(page.route, role)) }))
 })
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]

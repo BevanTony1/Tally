@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { documentTable, pagetable } from '@/db/schema'
 import { selectFields, verifySession } from '@/app/lib/dal'
+import { setToast } from '@/app/lib/toast'
 import { parseDocument } from '@/app/lib/parse-document'
 import type { DocumentData } from '@/app/lib/field-types'
 
@@ -63,10 +64,14 @@ export async function saveDocument(pageId: number, documentId: number | null, pr
                 return { result: { success: false, message: 'This entry no longer exists', inputs } }
             }
         }
-        return { result: { success: true, message: 'Saved' }, redirectTo: isSingle ? undefined : page.route }
+        return { result: { success: true }, redirectTo: isSingle ? undefined : page.route }
     })
 
-    if(result?.success) revalidatePath('/', 'layout')
+    if(result?.success){
+        revalidatePath('/', 'layout')
+        // Only lists have entries, a single page is saved as a whole
+        await setToast(!redirectTo ? 'Saved' : ids.documentId === null ? 'Entry created' : 'Entry saved')
+    }
     if(redirectTo) redirect(redirectTo)
     return result
 }
@@ -79,5 +84,6 @@ export async function deleteDocument(pageId: number, documentId: number): Promis
 
     await db.delete(documentTable).where(and(eq(documentTable.id, idSchema.parse(documentId)), eq(documentTable.pageId, page.id)))
     revalidatePath('/', 'layout')
+    await setToast('Entry deleted')
     redirect(page.route)
 }

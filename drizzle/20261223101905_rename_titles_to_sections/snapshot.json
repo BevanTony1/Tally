@@ -1,0 +1,102 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7b98b63d-ca4b-4f3b-addb-981690a9c0ff",
+  "prevIds": [
+    "8c45ccf5-7593-422f-a450-f728a47ba78f"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "titles"
+      ],
+      "writes": [
+        "s|tbl|public.titles",
+        "n|tbl|public.titles",
+        "n|rel|public.titles",
+        "n|type|public.titles",
+        "s|tbl|public.sections",
+        "n|tbl|public.sections",
+        "n|rel|public.sections",
+        "n|type|public.sections"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pages",
+        "title_id"
+      ],
+      "writes": [
+        "s|col|public.pages.title_id",
+        "n|col|public.pages.title_id",
+        "s|col|public.pages.section_id",
+        "n|col|public.pages.section_id"
+      ],
+      "reads": [
+        "n|tbl|public.pages",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sections",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.sections.id.identity",
+        "s|colprop|public.sections.id.default",
+        "s|colprop|public.sections.id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.sections",
+        "n|sch|public",
+        "n|col|public.sections.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "tables\u0000[\"public\",\"titles\"]",
+      "set": {
+        "name": "sections"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"pages\",\"title_id\"]",
+      "set": {
+        "name": "section_id"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"sections\",\"id\"]",
+      "set": {
+        "identity": {
+          "type": "always",
+          "name": "sections_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        }
+      }
+    }
+  ]
+}

@@ -32,7 +32,7 @@ export default function PageSettingsForm({ page }: PageSettingsFormProps){
     // The values live in state, so skip the reset React does after a form is submitted
     return(
         <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
-            <FormHeader title={`${page.name} settings`} description={page.route}>
+            <FormHeader title={`${page.name} settings`} description={page.route} isUpdated={isChanged}>
                 <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
                 <Button type='submit' disabled={isPending}>{isPending ? 'Saving...' : 'Save'}</Button>
             </FormHeader>
