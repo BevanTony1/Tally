@@ -1,18 +1,34 @@
 'use client'
+import { Fragment } from "react";
 import { usePathname } from "next/navigation";
-import path from 'path'
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList } from "@/components/ui/breadcrumb";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import Link from "next/link";
 
-export default function NavBreadCrumbs(){
-    const pathname = usePathname()
-    const basePath = path.basename(pathname)
+type NavBreadCrumbsProps = {
+    pages: { id: number, name: string, route: string }[]
+}
+
+export default function NavBreadCrumbs({ pages }: NavBreadCrumbsProps){
+    const segments = usePathname().split('/').filter(Boolean)
+    const crumbs = segments.map((segment, index) => {
+        const href = `/${segments.slice(0, index + 1).join('/')}`
+        // /page/2 is the settings screen of the page with id 2
+        const page = pages.find((page) => page.route === href || `/page/${page.id}` === href)
+        // Other numbers are document ids
+        const label = page?.name ?? (/^\d+$/.test(segment) ? `#${segment}` : segment)
+        return { href, label }
+    })
     return(
         <Breadcrumb>
             <BreadcrumbList>
-                <BreadcrumbItem>
-                    <BreadcrumbLink render={<Link href={pathname}/>}><span className="font-bold">{basePath.toUpperCase()}</span></BreadcrumbLink>
-                </BreadcrumbItem>
+                {crumbs.map((crumb, index) => (
+                    <Fragment key={crumb.href}>
+                        {index > 0 && <BreadcrumbSeparator/>}
+                        <BreadcrumbItem>
+                            <BreadcrumbLink render={<Link href={crumb.href}/>}><span className="font-bold">{crumb.label.toUpperCase()}</span></BreadcrumbLink>
+                        </BreadcrumbItem>
+                    </Fragment>
+                ))}
             </BreadcrumbList>
         </Breadcrumb>
     )
