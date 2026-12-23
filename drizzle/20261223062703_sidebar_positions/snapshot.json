@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0363bd4b-ac39-4ffc-8c0b-d70b2a1133b3",
+  "prevIds": [
+    "eb79464d-808c-4387-bf3b-76e8a773cc3b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pages",
+        "position"
+      ],
+      "writes": [
+        "s|col|public.pages.position",
+        "n|col|public.pages.position",
+        "e|col|public.pages.position"
+      ],
+      "reads": [
+        "n|tbl|public.pages",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "titles",
+        "position"
+      ],
+      "writes": [
+        "s|col|public.titles.position",
+        "n|col|public.titles.position",
+        "e|col|public.titles.position"
+      ],
+      "reads": [
+        "n|tbl|public.titles",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pages",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "titles",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

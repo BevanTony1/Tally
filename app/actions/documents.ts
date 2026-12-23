@@ -1,0 +1,83 @@
+'use server'
+
+import * as z from 'zod'
+import { and, asc, eq, sql } from 'drizzle-orm'
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { db } from '@/db/index'
+import { documentTable, pagetable } from '@/db/schema'
+import { selectFields, verifySession } from '@/app/lib/dal'
+import { parseDocument } from '@/app/lib/parse-document'
+import type { DocumentData } from '@/app/lib/field-types'
+
+const idSchema = z.int().positive().max(2147483647)
+
+export type DocumentFormState = {
+    success: boolean
+    message?: string
+    errors?: Record<string, string>
+    inputs?: DocumentData
+} | null
+
+const outdatedMessage = 'This page was changed somewhere else. Reload it and try again.'
+
+// Single pages keep one document. Multiple pages create one when documentId is null.
+export async function saveDocument(pageId: number, documentId: number | null, prevState: DocumentFormState, formData: FormData): Promise<DocumentFormState> {
+    await verifySession()
+
+    const parsedIds = z.object({ pageId: idSchema, documentId: idSchema.nullable() }).safeParse({ pageId, documentId })
+    if(!parsedIds.success){
+        return { success: false, message: 'Could not save' }
+    }
+    const ids = parsedIds.data
+
+    const { result, redirectTo } = await db.transaction(async (tx): Promise<{ result: DocumentFormState, redirectTo?: string }> => {
+        // Locking the page keeps its type and fields the same until this is saved, and stops two first saves of a single page
+        const [page] = await tx.select({ id: pagetable.id, route: pagetable.route, type: pagetable.type }).from(pagetable).where(eq(pagetable.id, ids.pageId)).for('update')
+        const fields = page ? await selectFields(tx, page.id) : []
+        if(!page || fields.length === 0){
+            return { result: { success: false, message: 'This page has no fields to save' } }
+        }
+
+        const { success, data, inputs, errors } = parseDocument(fields, formData)
+        if(!success){
+            return { result: { success: false, errors, inputs } }
+        }
+
+        const isSingle = page.type === 'single'
+        if(isSingle){
+            // The form may have been opened for another entry, before the page became a single form
+            const [existing] = await tx.select({ id: documentTable.id }).from(documentTable).where(eq(documentTable.pageId, page.id)).orderBy(asc(documentTable.id)).limit(1)
+            if((existing?.id ?? null) !== ids.documentId){
+                return { result: { success: false, message: outdatedMessage, inputs } }
+            }
+        }
+
+        if(ids.documentId === null){
+            await tx.insert(documentTable).values({ pageId: page.id, data })
+        } else {
+            // Adding to the saved data keeps the values of fields that were removed from the page
+            const updated = await tx.update(documentTable).set({ data: sql`${documentTable.data} || ${JSON.stringify(data)}::jsonb` })
+                .where(and(eq(documentTable.id, ids.documentId), eq(documentTable.pageId, page.id))).returning({ id: documentTable.id })
+            if(updated.length === 0){
+                return { result: { success: false, message: 'This entry no longer exists', inputs } }
+            }
+        }
+        return { result: { success: true, message: 'Saved' }, redirectTo: isSingle ? undefined : page.route }
+    })
+
+    if(result?.success) revalidatePath('/', 'layout')
+    if(redirectTo) redirect(redirectTo)
+    return result
+}
+
+export async function deleteDocument(pageId: number, documentId: number): Promise<void> {
+    await verifySession()
+
+    const [page] = await db.select({ id: pagetable.id, route: pagetable.route }).from(pagetable).where(eq(pagetable.id, idSchema.parse(pageId))).limit(1)
+    if(!page) return
+
+    await db.delete(documentTable).where(and(eq(documentTable.id, idSchema.parse(documentId)), eq(documentTable.pageId, page.id)))
+    revalidatePath('/', 'layout')
+    redirect(page.route)
+}

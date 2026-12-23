@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { verifySession } from '@/app/lib/dal'
+import { DashboardSkeleton } from '@/app/components/ui/Skeletons'
 import { db } from '@/db/index'
 import { userTable } from "@/db/schema"
 import { eq } from "drizzle-orm"
@@ -26,7 +27,7 @@ export default async function Dashboard(){
     return(
         <>
             <div>
-                <Suspense fallback={<div>Loading...</div>}>
+                <Suspense fallback={<DashboardSkeleton/>}>
                     <DashboardContent/>
                 </Suspense>
             </div>

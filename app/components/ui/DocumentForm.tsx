@@ -1,0 +1,120 @@
+'use client'
+import { useActionState, useId, useState, useTransition, type ChangeEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import FormHeader from './FormHeader'
+import UndoResetButtons from './UndoResetButtons'
+import { deleteDocument, saveDocument } from '@/app/actions/documents'
+import { fieldInputName, type DocumentData, type Field } from '@/app/lib/field-types'
+import { useFormHistory } from '@/hooks/use-form-history'
+
+type InputValue = string | boolean
+
+function toInputValues(fields: Field[], data: DocumentData = {}){
+    return Object.fromEntries(fields.map((field): [string, InputValue] => {
+        const value = data[field.id]
+        return [String(field.id), field.type === 'checkbox' ? value === true : String(value ?? '')]
+    }))
+}
+
+type FieldInputProps = {
+    id: string
+    field: Field
+    value: InputValue | undefined
+    // isTyping tells typing apart from picking a value
+    onChange: (value: InputValue, isTyping: boolean) => void
+}
+
+function FieldInput({ id, field, value, onChange }: FieldInputProps){
+    const name = fieldInputName(field.id)
+    const text = typeof value === 'string' ? value : ''
+    const common = { id, name, required: field.required }
+    const typed = { ...common, value: text, onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value, true) }
+
+    switch(field.type){
+        case 'textarea':
+            return <Textarea {...typed} maxLength={10000}/>
+        case 'number':
+            return <Input {...typed} type='number' step='any' className='dark:scheme-dark'/>
+        case 'date':
+            return <Input {...typed} type='date' className='dark:scheme-dark'/>
+        case 'checkbox':
+            return <input id={id} name={name} type='checkbox' checked={value === true} onChange={(event) => onChange(event.target.checked, false)} className='size-4 accent-primary dark:scheme-dark'/>
+        case 'select': {
+            const items = field.options.map((option) => ({ value: option, label: option }))
+            return(
+                <Select name={name} required={field.required} value={text || null} onValueChange={(option) => onChange(option ?? '', false)} items={items}>
+                    <SelectTrigger id={id} className='w-full'>
+                        <SelectValue placeholder='Select...'/>
+                    </SelectTrigger>
+                    <SelectContent>
+                        {!field.required && <SelectItem value={null}>None</SelectItem>}
+                        {items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+            )
+        }
+        default:
+            return <Input {...typed} type='text' maxLength={255}/>
+    }
+}
+
+type DocumentFormProps = {
+    page: { id: number, name: string, route: string, type: string }
+    fields: Field[]
+    // The saved document, or nothing when creating one
+    document?: { id: number, data: DocumentData, updatedAt: Date }
+}
+
+export default function DocumentForm({ page, fields, document }: DocumentFormProps){
+    const [data, action, isPending] = useActionState(saveDocument.bind(null, page.id, document?.id ?? null), null)
+    const [isDeleting, startDeleting] = useTransition()
+    const formId = useId()
+    const isSingle = page.type === 'single'
+    const { value, previous, isChanged, change, undo, reset } = useFormHistory({
+        saved: toInputValues(fields, document?.data),
+        // Without JavaScript the page reloads, so what was typed comes back from the server
+        initial: data?.inputs && toInputValues(fields, data.inputs),
+        version: document?.updatedAt.getTime()
+    })
+
+    // The errors are about what was submitted, so they go too
+    const [dismissedData, setDismissedData] = useState<typeof data>(null)
+    // "Saved" is only true until something changes
+    const result = data === dismissedData || (data?.success && isChanged) ? null : data
+    const handleReset = () => {
+        reset()
+        setDismissedData(data)
+    }
+
+    const handleDelete = () => {
+        if(!document || !window.confirm('Delete this entry? This cannot be undone.')) return
+        startDeleting(() => deleteDocument(page.id, document.id))
+    }
+
+    // The values live in state, so skip the reset React does after a form is submitted
+    return(
+        <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
+            <FormHeader title={isSingle ? page.name : document ? `${page.name} #${document.id}` : `New ${page.name}`}>
+                {!isSingle && document && (
+                    <Button variant='destructive' onClick={handleDelete} disabled={isPending || isDeleting}>{isDeleting ? 'Deleting...' : 'Delete'}</Button>
+                )}
+                <UndoResetButtons canUndo={Boolean(previous) && !isPending && !isDeleting} canReset={isChanged && !isPending && !isDeleting} onUndo={undo} onReset={handleReset}/>
+                <Button type='submit' disabled={isPending || isDeleting}>{isPending ? 'Saving...' : 'Save'}</Button>
+            </FormHeader>
+            {result?.message && <p role='status' className={result.success ? 'text-sm' : 'text-red-500 text-sm'}>{result.message}</p>}
+            <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3'>
+                {fields.map((field) => (
+                    <div key={field.id} className={field.type === 'textarea' ? 'col-span-full grid content-start gap-2' : 'grid content-start gap-2'}>
+                        <Label htmlFor={`${formId}-${field.id}`}>{field.label}{field.required && <span className='text-red-500'>*</span>}</Label>
+                        <FieldInput id={`${formId}-${field.id}`} field={field} value={value[field.id]} onChange={(next, isTyping) => change({ [field.id]: next }, isTyping ? String(field.id) : undefined)}/>
+                        {result?.errors?.[field.id] && <p className='text-red-500 text-sm'>{result.errors[field.id]}</p>}
+                    </div>
+                ))}
+            </div>
+        </form>
+    )
+}
