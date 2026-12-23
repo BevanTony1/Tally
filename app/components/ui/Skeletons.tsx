@@ -99,7 +99,7 @@ export function PageFormSkeleton(){
   return (
     <div role="status" aria-label="Loading form" className="flex flex-col gap-6">
       <FormHeaderSkeleton/>
-      <Skeleton className="h-8 w-41"/>
+      <Skeleton className="h-8 w-28"/>
       <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
         {['w-20', 'w-12', 'w-8', 'w-8'].map((width, field) => (
           <div key={field} className="grid gap-2">
@@ -116,8 +116,13 @@ export function PageSettingsSkeleton(){
   return (
     <div role="status" aria-label="Loading settings" className="flex flex-col gap-6">
       <FormHeaderSkeleton hasDescription/>
-      <Skeleton className="h-8 w-36"/>
-      <Skeleton className="h-48 w-full"/>
+      <div className="grid gap-2">
+        <Skeleton className="mb-2 h-3.5 w-8"/>
+        <div className="grid gap-x-8 gap-y-2 lg:grid-cols-2">
+          <Skeleton className="h-17 w-full"/>
+          <Skeleton className="h-17 w-full"/>
+        </div>
+      </div>
     </div>
   )
 }

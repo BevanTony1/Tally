@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import DocumentForm from './DocumentForm'
 import DocumentList from './DocumentList'
@@ -30,7 +29,7 @@ export default async function PageView({ path, searchParams }: PageViewProps){
 
     const fields = await getFields(page.id)
     if(fields.length === 0){
-        return <p>{page.name} has no fields yet. <Link href={`/page/${page.id}`} className='underline'>Add fields</Link> to start using it.</p>
+        return <p>{page.name} has nothing to show yet.</p>
     }
 
     if(document){

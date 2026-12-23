@@ -3,11 +3,12 @@ import HeaderCreateButton from "./HeaderCreateButton";
 import NavBreadCrumbs from "./NavBreadCrumbs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isListPage } from "@/app/lib/page-routes";
-import { getPages } from "@/app/lib/dal";
+import { getPageIdsWithFields, getPages } from "@/app/lib/dal";
 
 async function CreateButton(){
-    const pages = await getPages()
-    const listRoutes = pages.filter(isListPage).map((page) => page.route)
+    const [pages, idsWithFields] = await Promise.all([getPages(), getPageIdsWithFields()])
+    // Without fields there is nothing to fill in
+    const listRoutes = pages.filter((page) => isListPage(page) && idsWithFields.includes(page.id)).map((page) => page.route)
     return <HeaderCreateButton listRoutes={['/page', ...listRoutes]}/>
 }
 
