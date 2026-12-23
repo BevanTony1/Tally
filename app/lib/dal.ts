@@ -65,6 +65,13 @@ export const getFields = cache(async(pageId: number) => {
     return selectFields(db, pageId)
 })
 
+// The ids of the pages that have fields, so entries can be added to them
+export const getPageIdsWithFields = cache(async() => {
+    await verifySession()
+    const rows = await db.selectDistinct({ pageId: fieldTable.pageId }).from(fieldTable)
+    return rows.map((row) => row.pageId)
+})
+
 // Newest first
 export const getDocuments = cache(async(pageId: number, limit: number, offset = 0) => {
     await verifySession()

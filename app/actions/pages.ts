@@ -1,14 +1,13 @@
 'use server'
 
 import * as z from 'zod'
-import { and, eq, inArray, ne, sql } from 'drizzle-orm'
+import { eq, ne, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
-import { documentTable, fieldTable, pagetable, titleTable } from '@/db/schema'
+import { documentTable, pagetable, titleTable } from '@/db/schema'
 import { verifySession } from '@/app/lib/dal'
 import { pageIconNames, type PageIconName } from '@/app/lib/page-icons'
-import { parseFields } from '@/app/lib/parse-fields'
 import { findRouteConflict } from '@/app/lib/page-routes'
 import { pageTypeNames } from '@/app/lib/page-types'
 
@@ -30,7 +29,6 @@ type PageFormState = {
     success: boolean
     message?: string
     errors?: { name?: string[], route?: string[], titleId?: string[], icon?: string[], type?: string[] }
-    fieldErrors?: Record<string, string>
     inputs?: { name: string, route: string, type: string }
 } | null
 
@@ -40,17 +38,8 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
     const rawData = Object.fromEntries(formData)
     const inputs = { name: String(rawData.name ?? ''), route: String(rawData.route ?? ''), type: String(rawData.type ?? '') }
     const parsedData = createPageSchema.safeParse(rawData)
-    const parsedFields = parseFields(formData)
-    if(!parsedFields){
-        return { success: false, message: 'Could not read the fields', inputs }
-    }
-    if(!parsedData.success || !parsedFields.success){
-        return {
-            success: false,
-            errors: parsedData.success ? undefined : z.flattenError(parsedData.error).fieldErrors,
-            fieldErrors: parsedFields.success ? undefined : parsedFields.errors,
-            inputs
-        }
+    if(!parsedData.success){
+        return { success: false, errors: z.flattenError(parsedData.error).fieldErrors, inputs }
     }
 
     const { name, route, titleId, icon, type } = parsedData.data
@@ -68,9 +57,6 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
         if(conflict) return { conflict }
 
         const [page] = await tx.insert(pagetable).values({ name, route, titleId, icon, type, position }).onConflictDoNothing().returning({ id: pagetable.id })
-        if(page && parsedFields.fields.length > 0){
-            await tx.insert(fieldTable).values(parsedFields.fields.map(({ label, type, required, options }, index) => ({ pageId: page.id, label, type, required, options, position: index + 1 })))
-        }
         return { created: page }
     })
     if(conflict){
@@ -113,24 +99,18 @@ const updatePageSettingsSchema = z.object({
 
 type PageSettingsState = {
     message?: string
-    fieldErrors?: Record<string, string>
     type?: string
 } | null
 
-// Saves a page's type and all changes to its fields at once
 export async function updatePageSettings(pageId: number, prevState: PageSettingsState, formData: FormData): Promise<PageSettingsState> {
     await verifySession()
 
     const parsedData = updatePageSettingsSchema.safeParse({ pageId, type: formData.get('type') })
-    const parsedFields = parseFields(formData)
-    if(!parsedData.success || !parsedFields){
+    if(!parsedData.success){
         return { message: 'Could not save the settings' }
     }
 
     const { type } = parsedData.data
-    if(!parsedFields.success){
-        return { fieldErrors: parsedFields.errors, type }
-    }
 
     const error = await db.transaction(async (tx) => {
         // Locking makes two saves of the same page wait for each other, and holds back its entries
@@ -148,40 +128,8 @@ export async function updatePageSettings(pageId: number, prevState: PageSettings
             if(conflict) return `This page can't become a list, because its entries would use the route of ${conflict.name} (${conflict.route})`
         }
 
-        const savedFields = await tx.select().from(fieldTable).where(eq(fieldTable.pageId, page.id))
-        const { fields, deletedIds } = parsedFields
-        const submittedIds = fields.flatMap((field) => field.id ?? [])
-        const labels = new Set(fields.map((field) => field.label))
-        // Someone else may have deleted one of these fields, or added one with the same label
-        const isOutdated = new Set(submittedIds).size !== submittedIds.length
-            || submittedIds.some((id) => !savedFields.some((saved) => saved.id === id))
-            || savedFields.some((saved) => labels.has(saved.label) && !submittedIds.includes(saved.id) && !deletedIds.includes(saved.id))
-        if(isOutdated) return 'The fields were changed somewhere else. Reload this page and try again.'
-
         // Only touch what changed, so the rest keeps its modified date
-        await tx.update(pagetable).set({ type }).where(and(eq(pagetable.id, page.id), ne(pagetable.type, type)))
-        const idsToDelete = deletedIds.filter((id) => !submittedIds.includes(id))
-        if(idsToDelete.length > 0){
-            await tx.delete(fieldTable).where(and(eq(fieldTable.pageId, page.id), inArray(fieldTable.id, idsToDelete)))
-        }
-
-        const changes = fields.map((field, index) => ({ field, position: index + 1, saved: savedFields.find((saved) => saved.id === field.id) }))
-        // Labels are unique per page, so free the old ones first in case two fields swap labels
-        for (const { field, saved } of changes) {
-            if(saved && saved.label !== field.label) await tx.update(fieldTable).set({ label: `renaming-${saved.id}-${Date.now()}` }).where(eq(fieldTable.id, saved.id))
-        }
-        for (const { field, position, saved } of changes) {
-            const { label } = field
-            if(!saved){
-                await tx.insert(fieldTable).values({ pageId: page.id, label, type: field.type, required: field.required, options: field.options, position })
-                continue
-            }
-            // A saved field keeps its type, whatever was submitted
-            const required = saved.type !== 'checkbox' && field.required
-            const options = saved.type === 'select' ? field.options : []
-            const isSame = saved.label === label && saved.required === required && saved.position === position && JSON.stringify(saved.options) === JSON.stringify(options)
-            if(!isSame) await tx.update(fieldTable).set({ label, required, options, position }).where(eq(fieldTable.id, saved.id))
-        }
+        if(page.type !== type) await tx.update(pagetable).set({ type }).where(eq(pagetable.id, page.id))
     })
     if(error){
         return { message: error, type }

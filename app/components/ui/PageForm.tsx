@@ -8,12 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import FormHeader from './FormHeader'
-import FieldsEditor from './FieldsEditor'
 import IconSelect from './IconSelect'
 import PageTypeField from './PageTypeField'
 import UndoResetButtons from './UndoResetButtons'
 import { createPage } from '@/app/actions/pages'
-import type { DraftField } from '@/app/lib/field-types'
 import { defaultPageIcon, type PageIconName } from '@/app/lib/page-icons'
 import { defaultPageType, toPageType, type PageType } from '@/app/lib/page-types'
 import { useFormHistory } from '@/hooks/use-form-history'
@@ -28,10 +26,9 @@ type PageFormValues = {
     titleId: string | null
     icon: PageIconName
     type: PageType
-    fields: DraftField[]
 }
 
-const emptyPage: PageFormValues = { name: '', route: '', titleId: null, icon: defaultPageIcon, type: defaultPageType, fields: [] }
+const emptyPage: PageFormValues = { name: '', route: '', titleId: null, icon: defaultPageIcon, type: defaultPageType }
 
 export default function PageForm({ titles }: PageFormProps){
 
@@ -50,13 +47,13 @@ export default function PageForm({ titles }: PageFormProps){
         if(data && !data.success){
             const { type: typeErrors, ...detailErrors } = data.errors ?? {}
             if(data.message || Object.keys(detailErrors).length > 0) setTab('details')
-            else setTab(data.fieldErrors ? 'fields' : typeErrors ? 'type' : 'details')
+            else setTab(typeErrors ? 'type' : 'details')
         }
     }
 
     // Undo can change something on another tab, so show that tab
     const handleUndo = () => {
-        if(previous) setTab(previous.fields !== value.fields ? 'fields' : previous.type !== value.type ? 'type' : 'details')
+        if(previous) setTab(previous.type !== value.type ? 'type' : 'details')
         undo()
     }
     // The errors are about what was submitted, so they go too
@@ -88,10 +85,9 @@ export default function PageForm({ titles }: PageFormProps){
             <Tabs value={tab} onValueChange={setTab} className='gap-6'>
                 <TabsList activateOnFocus>
                     <TabsTrigger value='details'>Details</TabsTrigger>
-                    <TabsTrigger value='fields'>Fields</TabsTrigger>
                     <TabsTrigger value='type'>Type</TabsTrigger>
                 </TabsList>
-                {/* All tabs stay mounted, so everything is submitted together */}
+                {/* Both tabs stay mounted, so everything is submitted together */}
                 <TabsContent value='details' keepMounted>
                     <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
                         <div className='grid content-start gap-2'>
@@ -143,9 +139,6 @@ export default function PageForm({ titles }: PageFormProps){
                             {result?.errors?.icon && <p className='text-red-500 text-sm'>{result.errors.icon[0]}</p>}
                         </div>
                     </div>
-                </TabsContent>
-                <TabsContent value='fields' keepMounted>
-                    <FieldsEditor fields={value.fields} onChange={(fields, typingIn) => change({ fields }, typingIn)} errors={result?.fieldErrors}/>
                 </TabsContent>
                 <TabsContent value='type' keepMounted>
                     <PageTypeField
