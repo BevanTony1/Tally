@@ -5,10 +5,11 @@ import { eq, ne, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
-import { documentTable, pagetable, titleTable } from '@/db/schema'
-import { verifySession } from '@/app/lib/dal'
+import { documentTable, fieldTable, pagetable, sectionTable } from '@/db/schema'
+import { verifyAdmin } from '@/app/lib/dal'
+import { setToast } from '@/app/lib/toast'
 import { pageIconNames, type PageIconName } from '@/app/lib/page-icons'
-import { findRouteConflict } from '@/app/lib/page-routes'
+import { findRouteConflict, isReservedRoute } from '@/app/lib/page-routes'
 import { pageTypeNames } from '@/app/lib/page-types'
 
 const iconSchema = z.enum(pageIconNames, 'Choose an icon from the list')
@@ -20,7 +21,7 @@ const lockPages = sql`lock table ${pagetable} in share row exclusive mode`
 const createPageSchema = z.object({
     name: z.string().trim().min(1, 'Name is required').max(255, 'Name is too long'),
     route: z.string().trim().max(255, 'Route is too long').regex(/^(\/[\w-]+)+$/, 'Route must look like /dashboard'),
-    titleId: z.string('Title is required').regex(/^\d{1,9}$/, 'Title is required').transform(Number),
+    sectionId: z.string('Section is required').regex(/^\d{1,9}$/, 'Section is required').transform(Number),
     icon: iconSchema,
     type: typeSchema
 })
@@ -28,12 +29,12 @@ const createPageSchema = z.object({
 type PageFormState = {
     success: boolean
     message?: string
-    errors?: { name?: string[], route?: string[], titleId?: string[], icon?: string[], type?: string[] }
+    errors?: { name?: string[], route?: string[], sectionId?: string[], icon?: string[], type?: string[] }
     inputs?: { name: string, route: string, type: string }
 } | null
 
 export async function createPage(prevState: PageFormState, formData: FormData): Promise<PageFormState> {
-    await verifySession()
+    await verifyAdmin()
 
     const rawData = Object.fromEntries(formData)
     const inputs = { name: String(rawData.name ?? ''), route: String(rawData.route ?? ''), type: String(rawData.type ?? '') }
@@ -42,13 +43,16 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
         return { success: false, errors: z.flattenError(parsedData.error).fieldErrors, inputs }
     }
 
-    const { name, route, titleId, icon, type } = parsedData.data
-    const [title] = await db.select({ id: titleTable.id }).from(titleTable).where(eq(titleTable.id, titleId)).limit(1)
-    if(!title){
-        return { success: false, errors: { titleId: ['Title does not exist'] }, inputs }
+    const { name, route, sectionId, icon, type } = parsedData.data
+    if(isReservedRoute(route)){
+        return { success: false, errors: { route: ['This route is already used by the app'] }, inputs }
+    }
+    const [section] = await db.select({ id: sectionTable.id }).from(sectionTable).where(eq(sectionTable.id, sectionId)).limit(1)
+    if(!section){
+        return { success: false, errors: { sectionId: ['Section does not exist'] }, inputs }
     }
 
-    // New pages go last under their title
+    // New pages go last in their section
     const position = sql`(select coalesce(max(position), 0) + 1 from ${pagetable})`
     const { created, conflict } = await db.transaction(async (tx) => {
         await tx.execute(lockPages)
@@ -56,7 +60,9 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
         const conflict = findRouteConflict({ route, type }, pages)
         if(conflict) return { conflict }
 
-        const [page] = await tx.insert(pagetable).values({ name, route, titleId, icon, type, position }).onConflictDoNothing().returning({ id: pagetable.id })
+        const [page] = await tx.insert(pagetable).values({ name, route, sectionId, icon, type, position }).onConflictDoNothing().returning({ id: pagetable.id })
+        // Something to fill in, so a list has a table and a create form and a single page has a form
+        if(page) await tx.insert(fieldTable).values({ pageId: page.id, label: 'Name', type: 'text', required: true })
         return { created: page }
     })
     if(conflict){
@@ -67,6 +73,7 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
     }
 
     revalidatePath('/', 'layout')
+    await setToast('Page created')
     redirect('/page')
 }
 
@@ -76,7 +83,7 @@ const updatePageIconSchema = z.object({
 })
 
 export async function updatePageIcon(pageId: number, icon: PageIconName): Promise<{ success: true } | { success: false, message: string }> {
-    await verifySession()
+    await verifyAdmin()
 
     const parsedData = updatePageIconSchema.safeParse({ pageId, icon })
     if(!parsedData.success){
@@ -89,6 +96,7 @@ export async function updatePageIcon(pageId: number, icon: PageIconName): Promis
     }
 
     revalidatePath('/', 'layout')
+    await setToast('Icon saved')
     return { success: true }
 }
 
@@ -103,7 +111,7 @@ type PageSettingsState = {
 } | null
 
 export async function updatePageSettings(pageId: number, prevState: PageSettingsState, formData: FormData): Promise<PageSettingsState> {
-    await verifySession()
+    await verifyAdmin()
 
     const parsedData = updatePageSettingsSchema.safeParse({ pageId, type: formData.get('type') })
     if(!parsedData.success){
@@ -136,5 +144,6 @@ export async function updatePageSettings(pageId: number, prevState: PageSettings
     }
 
     revalidatePath('/', 'layout')
+    await setToast('Page settings saved')
     redirect('/page')
 }

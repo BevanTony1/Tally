@@ -1,28 +1,30 @@
 import {
-  Bell, Book, Calendar, ChartColumn, Computer, FileText, Folder, Heart, House, Image, List, Mail,
-  Settings, ShoppingCart, SquareCheck, Star, Users, type LucideIcon
-} from "lucide-react"
+  RiBarChartLine, RiBookLine, RiCalendarLine, RiCheckboxLine, RiComputerLine, RiFileTextLine,
+  RiFolderLine, RiGroupLine, RiHeartLine, RiHomeLine, RiImageLine, RiListUnordered,
+  RiMailLine, RiNotification3Line, RiSettings3Line, RiShoppingCartLine, RiStarLine,
+  type RemixiconComponentType
+} from "@remixicon/react"
 
 // The key is what gets saved in pages.icon, so don't rename keys that are in use
 export const pageIcons = {
-  list: { label: 'List', Icon: List },
-  computer: { label: 'Computer', Icon: Computer },
-  settings: { label: 'Settings', Icon: Settings },
-  home: { label: 'Home', Icon: House },
-  file: { label: 'File', Icon: FileText },
-  folder: { label: 'Folder', Icon: Folder },
-  check: { label: 'Checkbox', Icon: SquareCheck },
-  calendar: { label: 'Calendar', Icon: Calendar },
-  chart: { label: 'Chart', Icon: ChartColumn },
-  users: { label: 'Users', Icon: Users },
-  mail: { label: 'Mail', Icon: Mail },
-  bell: { label: 'Bell', Icon: Bell },
-  book: { label: 'Book', Icon: Book },
-  image: { label: 'Image', Icon: Image },
-  cart: { label: 'Cart', Icon: ShoppingCart },
-  star: { label: 'Star', Icon: Star },
-  heart: { label: 'Heart', Icon: Heart },
-} satisfies Record<string, { label: string, Icon: LucideIcon }>
+  list: { label: 'List', Icon: RiListUnordered },
+  computer: { label: 'Computer', Icon: RiComputerLine },
+  settings: { label: 'Settings', Icon: RiSettings3Line },
+  home: { label: 'Home', Icon: RiHomeLine },
+  file: { label: 'File', Icon: RiFileTextLine },
+  folder: { label: 'Folder', Icon: RiFolderLine },
+  check: { label: 'Checkbox', Icon: RiCheckboxLine },
+  calendar: { label: 'Calendar', Icon: RiCalendarLine },
+  chart: { label: 'Chart', Icon: RiBarChartLine },
+  users: { label: 'Users', Icon: RiGroupLine },
+  mail: { label: 'Mail', Icon: RiMailLine },
+  bell: { label: 'Bell', Icon: RiNotification3Line },
+  book: { label: 'Book', Icon: RiBookLine },
+  image: { label: 'Image', Icon: RiImageLine },
+  cart: { label: 'Cart', Icon: RiShoppingCartLine },
+  star: { label: 'Star', Icon: RiStarLine },
+  heart: { label: 'Heart', Icon: RiHeartLine },
+} satisfies Record<string, { label: string, Icon: RemixiconComponentType }>
 
 export type PageIconName = keyof typeof pageIcons
 

@@ -1,0 +1,73 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "39728361-fcf2-46ba-98ac-9f5ee5e289e9",
+  "prevIds": [
+    "d8e61928-cab3-4de3-8324-510def058182"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "todos",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.todos.name",
+        "n|col|public.todos.name",
+        "s|col|public.todos.subject",
+        "n|col|public.todos.subject"
+      ],
+      "reads": [
+        "n|tbl|public.todos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "todos",
+        "description"
+      ],
+      "writes": [
+        "s|col|public.todos.description",
+        "n|col|public.todos.description",
+        "e|col|public.todos.description"
+      ],
+      "reads": [
+        "n|tbl|public.todos",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"todos\",\"name\"]",
+      "set": {
+        "name": "subject"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "todos",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

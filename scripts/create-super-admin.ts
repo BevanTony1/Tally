@@ -1,0 +1,84 @@
+// Creates a super admin account, or makes an existing account one: npm run create-super-admin
+import 'dotenv/config'
+import { createInterface } from 'node:readline/promises'
+import { Writable } from 'node:stream'
+import bcrypt from 'bcrypt'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { eq } from 'drizzle-orm'
+import { Pool } from 'pg'
+import { emailSchema, newUserSchema } from '../app/lib/new-user'
+import { userTable } from '../db/schema'
+
+async function main(){
+    if(!process.stdin.isTTY) throw new Error('Run this in a terminal, it asks for a password')
+
+    // Hides what is typed while asking for the password
+    let hidden = false
+    const output = new Writable({
+        write(chunk, encoding, callback){
+            if(!hidden) process.stdout.write(chunk)
+            callback()
+        }
+    })
+    const terminal = createInterface({ input: process.stdin, output, terminal: true })
+    // Without this, Ctrl+C would end the script as if it had worked
+    terminal.on('SIGINT', () => {
+        process.stdout.write('\n')
+        process.exit(130)
+    })
+    const askHidden = async (question: string) => {
+        process.stdout.write(question)
+        hidden = true
+        const answer = await terminal.question('')
+        hidden = false
+        process.stdout.write('\n')
+        return answer
+    }
+
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+    const db = drizzle({ client: pool })
+    try {
+        const parsedEmail = emailSchema.safeParse(await terminal.question('Email: '))
+        if(!parsedEmail.success) throw new Error(parsedEmail.error.issues.map((issue) => issue.message).join('\n'))
+        const email = parsedEmail.data
+
+        const [existing] = await db.select({ id: userTable.id, name: userTable.name, role: userTable.role }).from(userTable).where(eq(userTable.email, email)).limit(1)
+        if(existing){
+            if(existing.role === 'super_admin'){
+                console.log(`${email} is already a super admin.`)
+                return
+            }
+            const answer = await terminal.question(`${email} already has an account (${existing.name}, ${existing.role}). Make it a super admin? (y/N) `)
+            if(!/^y(es)?$/i.test(answer.trim())){
+                console.log('Nothing was changed.')
+                return
+            }
+            const updated = await db.update(userTable).set({ role: 'super_admin' }).where(eq(userTable.id, existing.id)).returning({ id: userTable.id })
+            if(updated.length === 0) throw new Error('This account no longer exists')
+            console.log(`${email} is now a super admin. The password stays the same.`)
+            return
+        }
+
+        const name = await terminal.question('Name: ')
+        const password = await askHidden('Password: ')
+        const confirmPassword = await askHidden('Confirm password: ')
+
+        const parsedData = newUserSchema.safeParse({ name, email, password })
+        if(!parsedData.success) throw new Error(parsedData.error.issues.map((issue) => issue.message).join('\n'))
+        if(password !== confirmPassword) throw new Error('Passwords do not match')
+
+        const created = await db.insert(userTable)
+            .values({ ...parsedData.data, password: await bcrypt.hash(password, 10), role: 'super_admin' })
+            .onConflictDoNothing({ target: userTable.email }).returning({ id: userTable.id })
+        if(created.length === 0) throw new Error('Email is already in use')
+        console.log(`Super admin ${email} created. Sign in at /signin.`)
+    } finally {
+        terminal.close()
+        await pool.end()
+    }
+}
+
+main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error)
+    process.exitCode = 1
+})

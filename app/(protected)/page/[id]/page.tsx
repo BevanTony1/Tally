@@ -2,9 +2,10 @@ import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import PageSettingsForm from '@/app/components/ui/PageSettingsForm'
 import { PageSettingsSkeleton } from '@/app/components/ui/Skeletons'
-import { getPages } from '@/app/lib/dal'
+import { getPages, verifyAdmin } from '@/app/lib/dal'
 
 async function PageSettingsContent({ params }: { params: Promise<{ id: string }> }){
+    await verifyAdmin()
     const { id } = await params
     const page = (await getPages()).find((page) => String(page.id) === id)
     if(!page) notFound()

@@ -36,3 +36,18 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## UI components
+
+Always build UI with shadcn components. Use the ones in `components/ui/`, and when one is missing, add it with `npx shadcn add <name>` instead of writing it by hand or using a plain HTML control. Only build a custom component when shadcn has nothing that fits, and compose it from shadcn components where possible.
+
+## Database schema changes
+
+Whenever a change touches `db/schema.ts`, or code that depends on new or renamed tables or columns, check whether a migration is needed before calling the work done. Code that expects a schema the database doesn't have breaks the app.
+
+1. Run `npx drizzle-kit generate --name <what_changed>`. If it reports no changes, no migration is needed.
+2. Read the generated SQL in `drizzle/`. A rename must be `RENAME`, not a drop and a create, which loses data. When the generator asks whether something was renamed, answer with `--hints-file` (see `node_modules/drizzle-kit/skills/drizzle/hints.md`).
+3. Make sure it works with the rows that already exist: a new required column needs a default, or the migration has to fill it in.
+4. Never edit a migration that was already applied. Add a new one instead.
+5. Tell the user a migration is pending and that the app can break until it is applied. Ask before running `npx drizzle-kit migrate`, then check that it worked.
+6. Commit the migration together with the code that needs it.

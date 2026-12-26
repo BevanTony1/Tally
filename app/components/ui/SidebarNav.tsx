@@ -18,7 +18,7 @@ import {
   verticalListSortingStrategy
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { GripVertical, Pencil } from "lucide-react"
+import { RiDraggable, RiPencilLine } from "@remixicon/react"
 import { Button } from "@/components/ui/button"
 import {
   SidebarGroup,
@@ -33,16 +33,16 @@ import { pageIcons, toPageIconName } from "@/app/lib/page-icons"
 import { cn } from "@/lib/utils"
 
 type NavPage = { id: number, name: string, route: string, icon: string }
-type NavGroup = { id: number, title: string, pages: NavPage[] }
+type NavGroup = { id: number, section: string, pages: NavPage[] }
 
-// While editing, titles and pages are one flat list: a page belongs to the closest title above it
+// While editing, sections and pages are one flat list: a page belongs to the closest section above it
 type NavRow =
-  | { key: string, type: 'title', id: number, name: string }
+  | { key: string, type: 'section', id: number, name: string }
   | { key: string, type: 'page', id: number, name: string, page: NavPage }
 
 function toRows(groups: NavGroup[]): NavRow[] {
   return groups.flatMap((group) => [
-    { key: `title-${group.id}`, type: 'title' as const, id: group.id, name: group.title },
+    { key: `section-${group.id}`, type: 'section' as const, id: group.id, name: group.section },
     ...group.pages.map((page) => ({ key: `page-${page.id}`, type: 'page' as const, id: page.id, name: page.name, page }))
   ])
 }
@@ -50,13 +50,13 @@ function toRows(groups: NavGroup[]): NavRow[] {
 function toGroups(rows: NavRow[]): NavGroup[] {
   const groups: NavGroup[] = []
   for (const row of rows) {
-    if (row.type === 'title') groups.push({ id: row.id, title: row.name, pages: [] })
+    if (row.type === 'section') groups.push({ id: row.id, section: row.name, pages: [] })
     else groups.at(-1)?.pages.push(row.page)
   }
   return groups
 }
 
-const toOrder = (groups: NavGroup[]) => groups.map((group) => ({ titleId: group.id, pageIds: group.pages.map((page) => page.id) }))
+const toOrder = (groups: NavGroup[]) => groups.map((group) => ({ sectionId: group.id, pageIds: group.pages.map((page) => page.id) }))
 
 function moveRow(groups: NavGroup[], activeKey: string, overKey: string): NavGroup[] {
   const rows = toRows(groups)
@@ -64,12 +64,12 @@ function moveRow(groups: NavGroup[], activeKey: string, overKey: string): NavGro
   const to = rows.findIndex((row) => row.key === overKey)
   if (from === -1 || to === -1 || from === to) return groups
 
-  if (rows[from].type === 'title') {
-    // A title moves together with its pages
-    const groupIndexAt = (index: number) => rows.slice(0, index + 1).filter((row) => row.type === 'title').length - 1
+  if (rows[from].type === 'section') {
+    // A section moves together with its pages
+    const groupIndexAt = (index: number) => rows.slice(0, index + 1).filter((row) => row.type === 'section').length - 1
     return arrayMove(groups, groupIndexAt(from), groupIndexAt(to))
   }
-  // The first row is always a title, so a page can't go above it
+  // The first row is always a section, so a page can't go above it
   return toGroups(arrayMove(rows, from, Math.max(to, 1)))
 }
 
@@ -87,7 +87,7 @@ function EditableRow({ row, disabled }: { row: NavRow, disabled: boolean }){
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         'flex h-8 items-center gap-2 rounded-md bg-sidebar pr-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0',
-        row.type === 'title' ? 'mt-2 text-xs font-medium text-sidebar-foreground/70' : 'pl-2',
+        row.type === 'section' ? 'mt-2 text-xs font-medium text-sidebar-foreground/70' : 'pl-2',
         isDragging && 'relative z-10 bg-sidebar-accent shadow-md'
       )}
     >
@@ -99,7 +99,7 @@ function EditableRow({ row, disabled }: { row: NavRow, disabled: boolean }){
         {...listeners}
         aria-label={`Move ${row.name}`}
       >
-        <GripVertical/>
+        <RiDraggable/>
       </button>
       {row.type === 'page' && <PageIcon name={row.page.icon}/>}
       <span className="truncate">{row.name}</span>
@@ -107,7 +107,7 @@ function EditableRow({ row, disabled }: { row: NavRow, disabled: boolean }){
   )
 }
 
-export default function SidebarNav({ groups }: { groups: NavGroup[] }){
+export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], canEdit: boolean }){
   const { state, isMobile, setOpenMobile } = useSidebar()
   // The arrangement being edited, or null when not editing
   const [draft, setDraft] = useState<NavGroup[] | null>(null)
@@ -171,7 +171,7 @@ export default function SidebarNav({ groups }: { groups: NavGroup[] }){
     <>
       {groups.filter((group) => group.pages.length > 0).map((group) => (
         <SidebarGroup key={group.id}>
-          <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
+          <SidebarGroupLabel>{group.section}</SidebarGroupLabel>
           <SidebarMenu>
             {group.pages.map((page) => (
               <SidebarMenuItem key={page.id}>
@@ -183,12 +183,12 @@ export default function SidebarNav({ groups }: { groups: NavGroup[] }){
           </SidebarMenu>
         </SidebarGroup>
       ))}
-      {groups.length > 0 && (
+      {canEdit && groups.length > 0 && (
         <SidebarGroup className="mt-auto group-data-[collapsible=icon]:hidden">
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton onClick={startEditing} className="text-sidebar-foreground/70">
-                <Pencil/> <span>Edit sidebar</span>
+                <RiPencilLine/> <span>Edit sidebar</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
