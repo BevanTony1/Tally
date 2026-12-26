@@ -32,13 +32,13 @@ export async function saveSidebarOrder(order: SidebarOrder, original: SidebarOrd
 
     const groups = parsedData.data
     const sectionIds = groups.map((group) => group.sectionId)
-    const pages = groups.flatMap((group) => group.pageIds.map((id) => ({ id, sectionId: group.sectionId })))
+    const pageIds = groups.flatMap((group) => group.pageIds)
 
     const saved = await db.transaction(async (tx) => {
         await tx.execute(sql`lock table ${sectionTable}, ${pagetable} in share row exclusive mode`)
         const savedSections = await tx.select({ id: sectionTable.id }).from(sectionTable).orderBy(asc(sectionTable.position), asc(sectionTable.id))
         const savedPages = await tx.select({ id: pagetable.id, sectionId: pagetable.sectionId }).from(pagetable).orderBy(asc(pagetable.position), asc(pagetable.id))
-        // Sections and pages added since then don't matter, they keep their place
+        // Sections and pages the user didn't see don't matter, they keep their place
         const knownSections = new Set(parsedOriginal.data.map((group) => group.sectionId))
         const knownPages = new Set(parsedOriginal.data.flatMap((group) => group.pageIds))
         const current = savedSections.filter((section) => knownSections.has(section.id)).map((section) => ({
@@ -46,7 +46,16 @@ export async function saveSidebarOrder(order: SidebarOrder, original: SidebarOrd
             pageIds: savedPages.filter((page) => page.sectionId === section.id && knownPages.has(page.id)).map((page) => page.id)
         }))
         if(JSON.stringify(current) !== JSON.stringify(parsedOriginal.data)) return false
-        if(!sectionIds.every((id) => knownSections.has(id)) || !pages.every((page) => knownPages.has(page.id))) return false
+        if(!sectionIds.every((id) => knownSections.has(id)) || !pageIds.every((id) => knownPages.has(id))) return false
+
+        // Puts pages the user didn't see back where they were in their section, like the ones their role can't open
+        const pages = groups.flatMap(({ sectionId, pageIds }) => {
+            const ids = [...pageIds]
+            savedPages.filter((page) => page.sectionId === sectionId).forEach((page, index) => {
+                if(!knownPages.has(page.id)) ids.splice(index, 0, page.id)
+            })
+            return ids.map((id) => ({ id, sectionId }))
+        })
 
         // Only touch rows that moved, so the others keep their modified date
         for (const [index, id] of sectionIds.entries()) {

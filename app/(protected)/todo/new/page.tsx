@@ -1,12 +1,11 @@
 import { Suspense } from 'react'
 import TodoForm from '@/app/components/ui/TodoForm'
 import { FormSkeleton } from '@/app/components/ui/Skeletons'
-import { getTodos } from '@/app/lib/dal'
+import { getLatestTodoId } from '@/app/lib/dal'
 
 async function NewTodoContent(){
-    const [latest] = await getTodos()
     // The key starts a fresh form once a todo was created
-    return <TodoForm key={latest?.id}/>
+    return <TodoForm key={await getLatestTodoId()}/>
 }
 
 export default function NewTodo(){

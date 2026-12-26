@@ -54,6 +54,20 @@ export const getTodos = cache(async() => {
     return db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id))
 })
 
+// Only finds todos of the current user
+export const getTodo = cache(async(todoId: number) => {
+    const { userId } = await verifySession()
+    const [todo] = await db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable)
+        .where(and(eq(todoTable.userId, userId), eq(todoTable.id, todoId))).limit(1)
+    return todo
+})
+
+export const getLatestTodoId = cache(async() => {
+    const { userId } = await verifySession()
+    const [todo] = await db.select({ id: todoTable.id }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id)).limit(1)
+    return todo?.id
+})
+
 export const getSections = cache(async() => {
     await verifySession()
     return db.select({ id: sectionTable.id, name: sectionTable.name }).from(sectionTable).orderBy(asc(sectionTable.name))
@@ -69,15 +83,24 @@ export const getPages = cache(async() => {
         .orderBy(asc(pagetable.id))
 })
 
-// Every section with the pages the user can open, in sidebar order
-export const getPagesBySection = cache(async() => {
+// Every section with all of its pages, in sidebar order. canOpen is false for pages the user's role can't open.
+export const getAllPagesBySection = cache(async() => {
     await verifySession()
     const [role, sections, pages] = await Promise.all([
         getRole(),
         db.select({ id: sectionTable.id, section: sectionTable.name }).from(sectionTable).orderBy(asc(sectionTable.position), asc(sectionTable.id)),
         db.select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, sectionId: pagetable.sectionId }).from(pagetable).orderBy(asc(pagetable.position), asc(pagetable.id))
     ])
-    return sections.map((section) => ({ ...section, pages: pages.filter((page) => page.sectionId === section.id && canOpenRoute(page.route, role)) }))
+    return sections.map((section) => ({
+        ...section,
+        pages: pages.filter((page) => page.sectionId === section.id).map((page) => ({ ...page, canOpen: canOpenRoute(page.route, role) }))
+    }))
+})
+
+// Every section with the pages the user can open, in sidebar order
+export const getPagesBySection = cache(async() => {
+    const sections = await getAllPagesBySection()
+    return sections.map((section) => ({ ...section, pages: section.pages.filter((page) => page.canOpen) }))
 })
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]

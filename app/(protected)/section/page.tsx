@@ -1,11 +1,11 @@
 import { Suspense } from 'react'
 import SectionList from '@/app/components/ui/SectionList'
 import { SectionListSkeleton } from '@/app/components/ui/Skeletons'
-import { getPagesBySection, verifyAdmin } from '@/app/lib/dal'
+import { getAllPagesBySection, verifyAdmin } from '@/app/lib/dal'
 
 async function SectionListContent(){
     await verifyAdmin()
-    return <SectionList sections={await getPagesBySection()}/>
+    return <SectionList sections={await getAllPagesBySection()}/>
 }
 
 export default function Section(){

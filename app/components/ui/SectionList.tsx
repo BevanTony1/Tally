@@ -5,7 +5,7 @@ import TableEmptyRow from './TableEmptyRow'
 import TableSearch from './TableSearch'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
-type SectionItem = { id: number, section: string, pages: { id: number, name: string, route: string }[] }
+type SectionItem = { id: number, section: string, pages: { id: number, name: string, route: string, canOpen: boolean }[] }
 
 const searchColumns: SearchColumn<SectionItem>[] = [
     { key: 'name', label: 'Name', getText: ({ section }) => section },
@@ -33,7 +33,9 @@ export default function SectionList({ sections }: { sections: SectionItem[] }){
                                 <TableCell className='whitespace-normal'>
                                     {pages.length === 0 && <span className='text-muted-foreground'>No pages</span>}
                                     <div className='flex flex-wrap gap-x-3 gap-y-1'>
-                                        {pages.map((page) => <Link key={page.id} href={page.route} className='hover:underline'>{page.name}</Link>)}
+                                        {pages.map((page) => page.canOpen
+                                            ? <Link key={page.id} href={page.route} className='hover:underline'>{page.name}</Link>
+                                            : <span key={page.id} className='text-muted-foreground'>{page.name}</span>)}
                                     </div>
                                 </TableCell>
                             </TableRow>

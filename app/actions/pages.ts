@@ -9,7 +9,7 @@ import { documentTable, fieldTable, pagetable, sectionTable } from '@/db/schema'
 import { verifyAdmin } from '@/app/lib/dal'
 import { setToast } from '@/app/lib/toast'
 import { pageIconNames, type PageIconName } from '@/app/lib/page-icons'
-import { findRouteConflict } from '@/app/lib/page-routes'
+import { findRouteConflict, isReservedRoute } from '@/app/lib/page-routes'
 import { pageTypeNames } from '@/app/lib/page-types'
 
 const iconSchema = z.enum(pageIconNames, 'Choose an icon from the list')
@@ -44,6 +44,9 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
     }
 
     const { name, route, sectionId, icon, type } = parsedData.data
+    if(isReservedRoute(route)){
+        return { success: false, errors: { route: ['This route is already used by the app'] }, inputs }
+    }
     const [section] = await db.select({ id: sectionTable.id }).from(sectionTable).where(eq(sectionTable.id, sectionId)).limit(1)
     if(!section){
         return { success: false, errors: { sectionId: ['Section does not exist'] }, inputs }
