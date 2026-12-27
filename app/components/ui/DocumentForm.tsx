@@ -103,7 +103,8 @@ export default function DocumentForm({ page, fields, document }: DocumentFormPro
                 )}
                 {/* A new entry has no saved version to go back to */}
                 {document && <UndoResetButtons canUndo={Boolean(previous) && !isPending && !isDeleting} canReset={isChanged && !isPending && !isDeleting} onUndo={undo} onReset={handleReset}/>}
-                <Button type='submit' disabled={isPending || isDeleting}>{isPending ? 'Saving...' : 'Save'}</Button>
+                {/* A saved entry can only be saved again once something changed */}
+                <Button type='submit' disabled={isPending || isDeleting || (Boolean(document) && !isChanged)}>{isPending ? 'Saving...' : 'Save'}</Button>
             </FormHeader>
             {result?.message && <p role='status' className='text-red-500 text-sm'>{result.message}</p>}
             <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3'>
