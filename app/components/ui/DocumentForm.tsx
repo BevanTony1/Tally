@@ -83,8 +83,7 @@ export default function DocumentForm({ page, fields, document }: DocumentFormPro
 
     // The errors are about what was submitted, so they go too
     const [dismissedData, setDismissedData] = useState<typeof data>(null)
-    // "Saved" is only true until something changes
-    const result = data === dismissedData || (data?.success && isChanged) ? null : data
+    const result = data === dismissedData ? null : data
     const handleReset = () => {
         reset()
         setDismissedData(data)
@@ -98,14 +97,15 @@ export default function DocumentForm({ page, fields, document }: DocumentFormPro
     // The values live in state, so skip the reset React does after a form is submitted
     return(
         <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
-            <FormHeader title={isSingle ? page.name : document ? `${page.name} #${document.id}` : `New ${page.name}`}>
+            <FormHeader title={isSingle ? page.name : document ? `${page.name} #${document.id}` : `New ${page.name}`} isUpdated={Boolean(document) && isChanged}>
                 {!isSingle && document && (
                     <Button variant='destructive' onClick={handleDelete} disabled={isPending || isDeleting}>{isDeleting ? 'Deleting...' : 'Delete'}</Button>
                 )}
-                <UndoResetButtons canUndo={Boolean(previous) && !isPending && !isDeleting} canReset={isChanged && !isPending && !isDeleting} onUndo={undo} onReset={handleReset}/>
+                {/* A new entry has no saved version to go back to */}
+                {document && <UndoResetButtons canUndo={Boolean(previous) && !isPending && !isDeleting} canReset={isChanged && !isPending && !isDeleting} onUndo={undo} onReset={handleReset}/>}
                 <Button type='submit' disabled={isPending || isDeleting}>{isPending ? 'Saving...' : 'Save'}</Button>
             </FormHeader>
-            {result?.message && <p role='status' className={result.success ? 'text-sm' : 'text-red-500 text-sm'}>{result.message}</p>}
+            {result?.message && <p role='status' className='text-red-500 text-sm'>{result.message}</p>}
             <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3'>
                 {fields.map((field) => (
                     <div key={field.id} className={field.type === 'textarea' ? 'col-span-full grid content-start gap-2' : 'grid content-start gap-2'}>

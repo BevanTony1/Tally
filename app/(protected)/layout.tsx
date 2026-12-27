@@ -4,6 +4,14 @@ import { Separator } from "@/components/ui/separator";
 import NavBreadCrumbs from "../components/ui/NavBreadCrumbs";
 import CreateNewButton from "../components/ui/CreateNewButton";
 import SiteHeader from "../components/ui/SideHeader";
+import ToastMessage from "../components/ui/ToastMessage";
+import { Suspense } from "react";
+import { Toaster } from "@/components/ui/sonner";
+import { getToast } from "@/app/lib/toast";
+
+async function ActionToast(){
+  return <ToastMessage message={await getToast()}/>
+}
 
 export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
@@ -19,6 +27,10 @@ export default function DashboardLayout({ children }: LayoutProps<"/">) {
               {children}
               </div>
           </SidebarInset>
+          <Toaster/>
+          <Suspense fallback={null}>
+            <ActionToast/>
+          </Suspense>
         </SidebarProvider>
   );
 }

@@ -1,9 +1,10 @@
 'use client'
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel } from "@/components/ui/dropdown-menu"
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from "@/components/ui/sidebar"
+import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup } from "@/components/ui/dropdown-menu"
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import {Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
-import { useTransition } from "react"
+import { useState, useTransition } from "react"
 import { signout } from "@/app/actions/auth"
+import ThemeDialog from "./ThemeDialog"
 type AvatarSettingsProps = {
     user:{
         name: string,
@@ -13,6 +14,8 @@ type AvatarSettingsProps = {
 
 export default function AvatarSettings({user}: AvatarSettingsProps){
 
+    const { isMobile } = useSidebar()
+    const [themeOpen, setThemeOpen] = useState(false)
     const [isPending, startTransition] = useTransition()
     const handleSignOut = () => {
         startTransition(async () => {
@@ -35,16 +38,16 @@ export default function AvatarSettings({user}: AvatarSettingsProps){
                                 <span className="truncate text-xs text-muted-foreground">{user.email}</span>
                             </div>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent side="right">
+                            <DropdownMenuContent side={isMobile ? "bottom" : "right"}>
                                 <DropdownMenuGroup>
-                                    <DropdownMenuLabel>
-                                        <DropdownMenuItem disabled={isPending} onClick={() => {handleSignOut()}}>{!isPending ? 'Signout' : 'Signing Out...'}</DropdownMenuItem>
-                                    </DropdownMenuLabel>
+                                    <DropdownMenuItem onClick={() => setThemeOpen(true)}>Theme</DropdownMenuItem>
+                                    <DropdownMenuItem disabled={isPending} onClick={() => {handleSignOut()}}>{!isPending ? 'Signout' : 'Signing Out...'}</DropdownMenuItem>
                                 </DropdownMenuGroup>
                             </DropdownMenuContent>
                     </DropdownMenu>
                 </SidebarMenuItem>
             </SidebarMenu>
+            <ThemeDialog open={themeOpen} onOpenChange={setThemeOpen}/>
         </>
     )
 }

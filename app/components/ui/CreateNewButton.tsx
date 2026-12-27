@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import Link from 'next/link'
-import { PlusIcon } from '@/components/icons/lucide-plus'
+import { RiAddLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 
 type CreateNewButtonProps = {
@@ -11,13 +11,13 @@ type CreateNewButtonProps = {
 
 export default function CreateNewButton({
     label,
-    Icon = PlusIcon,
+    Icon = RiAddLine,
     href
 }: CreateNewButtonProps){
     return(
         <Button
           size={'sm'}
-          variant={'outline'}
+          variant={'default'}
           aria-label={label ?? 'Create new'}
           {...(href && { render: <Link href={href}/>, nativeButton: false })}
         >

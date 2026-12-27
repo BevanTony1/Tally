@@ -3,22 +3,32 @@ import Link from 'next/link'
 import { unstable_rethrow } from 'next/navigation'
 import { useOptimistic, useState, useTransition } from 'react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Settings } from 'lucide-react'
+import { RiSettings3Line } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import IconSelect from './IconSelect'
+import TableEmptyRow from './TableEmptyRow'
+import TableSearch from './TableSearch'
 import { updatePageIcon } from '@/app/actions/pages'
 import { toPageIconName, type PageIconName } from '@/app/lib/page-icons'
 import { pageTypes, toPageType } from '@/app/lib/page-types'
+import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
-type PageItem = { id: number, name: string, route: string, icon: string, type: string, titleId: number, title: string }
+type PageItem = { id: number, name: string, route: string, icon: string, type: string, sectionId: number, section: string }
 
-const allTitles = 'all'
+const allSections = 'all'
+
+const searchColumns: SearchColumn<PageItem>[] = [
+    { key: 'name', label: 'Name', getText: (page) => page.name },
+    { key: 'route', label: 'Route', getText: (page) => page.route },
+    { key: 'section', label: 'Section', getText: (page) => page.section },
+    { key: 'type', label: 'Type', getText: (page) => pageTypes[toPageType(page.type)].label }
+]
 
 type PageListProps = {
     pages: PageItem[]
-    titles: { id: number, name: string }[]
+    sections: { id: number, name: string }[]
 }
 
 function PageRow({ page }: { page: PageItem }){
@@ -46,7 +56,7 @@ function PageRow({ page }: { page: PageItem }){
                 <Link href={page.route} className='hover:underline'>{page.name}</Link>
             </TableCell>
             <TableCell className='text-muted-foreground'>{page.route}</TableCell>
-            <TableCell>{page.title}</TableCell>
+            <TableCell>{page.section}</TableCell>
             <TableCell>{pageTypes[toPageType(page.type)].label}</TableCell>
             <TableCell>
                 <IconSelect
@@ -66,42 +76,44 @@ function PageRow({ page }: { page: PageItem }){
                   render={<Link href={`/page/${page.id}`}/>}
                   aria-label={`Settings for ${page.name}`}
                 >
-                    <Settings/>
+                    <RiSettings3Line/>
                 </Button>
             </TableCell>
         </TableRow>
     )
 }
 
-export default function PageList({ pages, titles }: PageListProps){
-    const [titleFilter, setTitleFilter] = useState(allTitles)
+export default function PageList({ pages, sections }: PageListProps){
+    const [sectionFilter, setSectionFilter] = useState(allSections)
+    const sectionPages = sectionFilter === allSections
+        ? pages
+        : pages.filter((page) => String(page.sectionId) === sectionFilter)
+    const { results: visiblePages, search } = useTableSearch(sectionPages, searchColumns)
 
-    if(pages.length === 0){
-        return <p>No pages yet. <Link href='/page/new' className='underline'>Create a page</Link>.</p>
-    }
+    const emptyMessage = pages.length === 0 ? 'No pages yet.' : sectionPages.length === 0 ? 'No pages in this section.' : 'No pages match your search.'
 
     const filterItems = [
-        { value: allTitles, label: 'All titles' },
-        ...titles.map((title) => ({ value: String(title.id), label: title.name }))
+        { value: allSections, label: 'All sections' },
+        ...sections.map((section) => ({ value: String(section.id), label: section.name }))
     ]
-    const visiblePages = titleFilter === allTitles
-        ? pages
-        : pages.filter((page) => String(page.titleId) === titleFilter)
 
     return(
         <div className='flex flex-col gap-3'>
-            <div className='flex items-center gap-2'>
-                <Label htmlFor='title-filter'>Title</Label>
-                <Select items={filterItems} value={titleFilter} onValueChange={(value) => setTitleFilter(value ?? allTitles)}>
-                    <SelectTrigger id='title-filter' className='w-48'>
-                        <SelectValue/>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {filterItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+            <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
+                <TableSearch search={search} label='Search pages'/>
+                <div className='flex items-center gap-2'>
+                    <Label htmlFor='section-filter'>Section</Label>
+                    <Select items={filterItems} value={sectionFilter} onValueChange={(value) => setSectionFilter(value ?? allSections)}>
+                        <SelectTrigger id='section-filter' className='w-48'>
+                            <SelectValue/>
+                        </SelectTrigger>
+                        <SelectContent>
+                            {filterItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
             </div>
             <div className='rounded-lg border'>
                 <Table>
@@ -109,7 +121,7 @@ export default function PageList({ pages, titles }: PageListProps){
                         <TableRow>
                             <TableHead>Name</TableHead>
                             <TableHead>Route</TableHead>
-                            <TableHead>Title</TableHead>
+                            <TableHead>Section</TableHead>
                             <TableHead>Type</TableHead>
                             <TableHead className='w-40'>Icon</TableHead>
                             <TableHead className='w-12'><span className='sr-only'>Settings</span></TableHead>
@@ -118,9 +130,7 @@ export default function PageList({ pages, titles }: PageListProps){
                     <TableBody>
                         {visiblePages.map((page) => <PageRow key={page.id} page={page}/>)}
                         {visiblePages.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={6} className='h-24 text-center text-muted-foreground'>No pages under this title.</TableCell>
-                            </TableRow>
+                            <TableEmptyRow colSpan={6}>{emptyMessage}</TableEmptyRow>
                         )}
                     </TableBody>
                 </Table>

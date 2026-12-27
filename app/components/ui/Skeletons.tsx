@@ -45,9 +45,12 @@ const tableRows = ['w-24', 'w-16', 'w-20', 'w-28', 'w-20']
 export function PageListSkeleton(){
   return (
     <div role="status" aria-label="Loading pages" className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <Skeleton className="h-4 w-7"/>
-        <Skeleton className="h-8 w-48"/>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Skeleton className="h-8 w-full max-w-md"/>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-4 w-12"/>
+          <Skeleton className="h-8 w-48"/>
+        </div>
       </div>
       <div className="rounded-lg border">
         <Table>
@@ -55,7 +58,7 @@ export function PageListSkeleton(){
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Route</TableHead>
-              <TableHead>Title</TableHead>
+              <TableHead>Section</TableHead>
               <TableHead>Type</TableHead>
               <TableHead className="w-40">Icon</TableHead>
               <TableHead className="w-12"/>
@@ -79,17 +82,104 @@ export function PageListSkeleton(){
   )
 }
 
-function FormHeaderSkeleton({ hasDescription = false }: { hasDescription?: boolean }){
+export function SectionListSkeleton(){
+  return (
+    <div role="status" aria-label="Loading sections" className="flex flex-col gap-3">
+      <Skeleton className="h-8 w-full max-w-md"/>
+      <div className="rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Pages</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableRows.slice(0, 3).map((width) => (
+              <TableRow key={width}>
+                <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
+                <TableCell><Skeleton className="h-4 w-40"/></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+export function UserListSkeleton(){
+  return (
+    <div role="status" aria-label="Loading users" className="flex flex-col gap-3">
+      <Skeleton className="h-8 w-full max-w-md"/>
+      <div className="rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead className="w-40">Role</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableRows.slice(0, 3).map((width) => (
+              <TableRow key={width}>
+                <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
+                <TableCell><Skeleton className="h-4 w-40"/></TableCell>
+                <TableCell><Skeleton className="h-8 w-36"/></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+export function TodoListSkeleton(){
+  return (
+    <div role="status" aria-label="Loading todos" className="flex flex-col gap-3">
+      <Skeleton className="h-8 w-full max-w-md"/>
+      <div className="rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10"/>
+              <TableHead>Subject</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead className="w-32">Status</TableHead>
+              <TableHead className="w-12"/>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableRows.slice(0, 3).map((width) => (
+              <TableRow key={width}>
+                <TableCell><Skeleton className="size-4"/></TableCell>
+                <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
+                <TableCell><Skeleton className="h-4 w-40"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-12"/></TableCell>
+                <TableCell><Skeleton className="size-7"/></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+// Forms that update something also have a description, undo and reset
+function FormHeaderSkeleton({ isUpdate = false }: { isUpdate?: boolean }){
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="grid gap-1">
         <div className="flex h-6 items-center"><Skeleton className="h-4 w-36"/></div>
-        {hasDescription && <div className="flex h-5 items-center"><Skeleton className="h-3.5 w-20"/></div>}
+        {isUpdate && <div className="flex h-5 items-center"><Skeleton className="h-3.5 w-20"/></div>}
       </div>
       <div className="flex gap-2">
-        <Skeleton className="h-8 w-19"/>
-        <Skeleton className="h-8 w-20"/>
-        <Skeleton className="h-8 w-14"/>
+        {isUpdate && <Skeleton className="h-8 w-19"/>}
+        {isUpdate && <Skeleton className="h-8 w-20"/>}
+        <Skeleton className="h-8 w-16"/>
       </div>
     </div>
   )
@@ -101,9 +191,25 @@ export function PageFormSkeleton(){
       <FormHeaderSkeleton/>
       <Skeleton className="h-8 w-28"/>
       <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
-        {['w-20', 'w-12', 'w-8', 'w-8'].map((width, field) => (
+        {['w-20', 'w-12', 'w-12', 'w-8'].map((width, field) => (
           <div key={field} className="grid gap-2">
             <Skeleton className={`h-3.5 ${width}`}/>
+            <Skeleton className="h-8 w-full"/>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function FormSkeleton({ fields, isUpdate }: { fields: number, isUpdate?: boolean }){
+  return (
+    <div role="status" aria-label="Loading form" className="flex flex-col gap-6">
+      <FormHeaderSkeleton isUpdate={isUpdate}/>
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+        {Array.from({ length: fields }, (_, field) => (
+          <div key={field} className="grid gap-2">
+            <Skeleton className="h-3.5 w-20"/>
             <Skeleton className="h-8 w-full"/>
           </div>
         ))}
@@ -115,7 +221,7 @@ export function PageFormSkeleton(){
 export function PageSettingsSkeleton(){
   return (
     <div role="status" aria-label="Loading settings" className="flex flex-col gap-6">
-      <FormHeaderSkeleton hasDescription/>
+      <FormHeaderSkeleton isUpdate/>
       <div className="grid gap-2">
         <Skeleton className="mb-2 h-3.5 w-8"/>
         <div className="grid gap-x-8 gap-y-2 lg:grid-cols-2">

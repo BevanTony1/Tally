@@ -1,11 +1,16 @@
 import { Suspense } from 'react'
-import PageView from '@/app/components/ui/PageView'
-import { PageViewSkeleton } from '@/app/components/ui/Skeletons'
+import TodoList from '@/app/components/ui/TodoList'
+import { TodoListSkeleton } from '@/app/components/ui/Skeletons'
+import { getTodos } from '@/app/lib/dal'
 
-export default function Todo({ searchParams }: PageProps<'/todo'>){
+async function TodoListContent(){
+    return <TodoList todos={await getTodos()}/>
+}
+
+export default function Todo(){
     return(
-        <Suspense fallback={<PageViewSkeleton/>}>
-            <PageView path='/todo' searchParams={searchParams}/>
+        <Suspense fallback={<TodoListSkeleton/>}>
+            <TodoListContent/>
         </Suspense>
     )
 }

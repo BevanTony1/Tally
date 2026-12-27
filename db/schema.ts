@@ -1,5 +1,6 @@
-import { boolean, index, integer, jsonb, pgTable, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
+import type { Role } from '@/app/lib/roles'
 
 // When a row was created and last modified. Drizzle sets updatedAt on every update.
 const timestamps = {
@@ -12,10 +13,11 @@ export const userTable = pgTable('users', {
     name: varchar({ length: 255 }).notNull(),
     email: varchar({ length: 255 }).notNull().unique(),
     password: varchar({ length: 255}).notNull(),
+    role: varchar({ length: 50 }).$type<Role>().notNull().default('member'),
     ...timestamps,
 })
 
-export const titleTable = pgTable('titles', {
+export const sectionTable = pgTable('sections', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     name: varchar({ length: 255 }).notNull().unique(),
     position: integer().notNull().default(0),
@@ -26,7 +28,7 @@ export const pagetable = pgTable('pages', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     name: varchar({ length: 255 }).notNull().unique(),
     route: varchar({ length: 255 }).notNull().unique(),
-    titleId: integer('title_id').notNull().references(() => titleTable.id),
+    sectionId: integer('section_id').notNull().references(() => sectionTable.id),
     icon: varchar({ length: 50 }).notNull().default('list'),
     type: varchar({ length: 50 }).notNull().default('multiple'),
     position: integer().notNull().default(0),
@@ -52,3 +54,13 @@ export const documentTable = pgTable('documents', {
     data: jsonb().$type<DocumentData>().notNull(),
     ...timestamps,
 }, (table) => [index().on(table.pageId)])
+
+// Every user has their own list
+export const todoTable = pgTable('todos', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: integer('user_id').notNull().references(() => userTable.id, { onDelete: 'cascade' }),
+    subject: varchar({ length: 255 }).notNull(),
+    description: text().notNull().default(''),
+    done: boolean().notNull().default(false),
+    ...timestamps,
+}, (table) => [index().on(table.userId)])

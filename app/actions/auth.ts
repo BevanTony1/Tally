@@ -6,10 +6,11 @@ import bcrypt from "bcrypt";
 import { createSession, deleteSession } from '../lib/session';
 import { redirect, RedirectType } from 'next/navigation';
 import { eq } from 'drizzle-orm';
+import { emailSchema } from '../lib/new-user';
 
 const SignUpSchema = z.object({
     name: z.string().min(1, 'Name is required'),
-    email: z.email().refine(
+    email: emailSchema.refine(
         async (email) => {
             const [existing] = await db.select({id: userTable.email}).from(userTable).where(eq(userTable.email, email)).limit(1);
             return !existing
@@ -24,7 +25,7 @@ const SignUpSchema = z.object({
 })
 
 const SignInSchema = z.object({
-    email: z.string(),
+    email: z.string().trim().toLowerCase(),
     password: z.string().min(1, 'Password is required')
 })
 
@@ -51,6 +52,7 @@ export async function signup(prevState: unknown, formData: FormData){
     const user = await db.insert(userTable).values({
         name: name,
         email: email,
+        // Always a member, the first super admin comes from npm run create-super-admin
         password: hash
     }).returning({ userId: userTable.id })
     await createSession(user[0].userId)
