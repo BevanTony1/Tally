@@ -42,13 +42,16 @@ async function main(){
         if(!parsedEmail.success) throw new Error(parsedEmail.error.issues.map((issue) => issue.message).join('\n'))
         const email = parsedEmail.data
 
-        const [existing] = await db.select({ id: userTable.id, name: userTable.name, role: userTable.role }).from(userTable).where(eq(userTable.email, email)).limit(1)
+        const [existing] = await db.select({ id: userTable.id, name: userTable.name, role: userTable.role, createdAt: userTable.createdAt }).from(userTable).where(eq(userTable.email, email)).limit(1)
         if(existing){
             if(existing.role === 'super_admin'){
                 console.log(`${email} is already a super admin.`)
                 return
             }
-            const answer = await terminal.question(`${email} already has an account (${existing.name}, ${existing.role}). Make it a super admin? (y/N) `)
+            // Signup doesn't check who owns an email, so the account may belong to someone else
+            console.log(`${email} already has an account: ${existing.name}, ${existing.role}, created ${existing.createdAt.toLocaleString()}.`)
+            console.log('Anyone can sign up with any email. Whoever knows the password of this account becomes a super admin, so only continue if you know it is theirs.')
+            const answer = await terminal.question('Make it a super admin? (y/N) ')
             if(!/^y(es)?$/i.test(answer.trim())){
                 console.log('Nothing was changed.')
                 return
