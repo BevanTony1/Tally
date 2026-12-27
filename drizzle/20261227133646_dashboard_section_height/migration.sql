@@ -1,0 +1,1 @@
+ALTER TABLE "dashboard_sections" ADD COLUMN "height" integer DEFAULT 2 NOT NULL;

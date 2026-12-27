@@ -5,13 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableEmptyRow from './TableEmptyRow'
 import TableSearch from './TableSearch'
-import type { DocumentData, Field, FieldValue } from '@/app/lib/field-types'
+import { formatValue, type DocumentData, type Field } from '@/app/lib/field-types'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
-
-function formatValue(field: Field, value: FieldValue | undefined){
-    if(field.type === 'checkbox') return value ? 'Yes' : 'No'
-    return value === null || value === undefined ? '' : String(value)
-}
 
 type DocumentItem = { id: number, data: DocumentData }
 

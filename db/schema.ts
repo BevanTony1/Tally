@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Role } from '@/app/lib/roles'
 
@@ -54,6 +55,27 @@ export const documentTable = pgTable('documents', {
     data: jsonb().$type<DocumentData>().notNull(),
     ...timestamps,
 }, (table) => [index().on(table.pageId)])
+
+// What the dashboard shows, the same for everyone. Each section shows one page.
+export const dashboardSectionTable = pgTable('dashboard_sections', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    pageId: integer('page_id').notNull().unique().references(() => pagetable.id, { onDelete: 'cascade' }),
+    // Empty to use the name of the page
+    title: varchar({ length: 255 }).notNull().default(''),
+    // How many columns it takes up
+    width: integer().notNull().default(1),
+    // How many rows of the grid it takes up
+    height: integer().notNull().default(2),
+    position: integer().notNull().default(0),
+    ...timestamps,
+})
+
+// There is one dashboard, so this has one row at most. Without it the defaults apply.
+export const dashboardSettingsTable = pgTable('dashboard_settings', {
+    id: integer().primaryKey().default(1),
+    columns: integer().notNull().default(2),
+    ...timestamps,
+}, (table) => [check('dashboard_settings_one_row', sql`${table.id} = 1`)])
 
 // Every user has their own list
 export const todoTable = pgTable('todos', {

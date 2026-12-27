@@ -3,10 +3,11 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { documentTable, fieldTable, pagetable, sectionTable, todoTable, userTable } from '@/db/schema'
+import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, pagetable, sectionTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
 import { and, asc, desc, eq } from 'drizzle-orm'
-import { canOpenRoute } from './page-routes'
+import { defaultDashboardColumns } from './dashboard-grid'
+import { canOpenRoute, canShowOnDashboard } from './page-routes'
 import { canManagePages, canManageUsers } from './roles'
 
 export const verifySession = cache(async() => {
@@ -101,6 +102,22 @@ export const getAllPagesBySection = cache(async() => {
 export const getPagesBySection = cache(async() => {
     const sections = await getAllPagesBySection()
     return sections.map((section) => ({ ...section, pages: section.pages.filter((page) => page.canOpen) }))
+})
+
+// The number of columns, and the sections in order with the page each one shows
+export const getDashboard = cache(async() => {
+    await verifySession()
+    const [[settings], sections] = await Promise.all([
+        db.select({ columns: dashboardSettingsTable.columns }).from(dashboardSettingsTable).limit(1),
+        db.select({ title: dashboardSectionTable.title, width: dashboardSectionTable.width, height: dashboardSectionTable.height, page: { id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type } })
+            .from(dashboardSectionTable)
+            .innerJoin(pagetable, eq(dashboardSectionTable.pageId, pagetable.id))
+            .orderBy(asc(dashboardSectionTable.position), asc(dashboardSectionTable.id))
+    ])
+    return {
+        columns: settings?.columns ?? defaultDashboardColumns,
+        sections: sections.filter((section) => canShowOnDashboard(section.page))
+    }
 })
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]

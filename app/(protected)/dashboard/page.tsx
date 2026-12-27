@@ -1,36 +1,44 @@
-import { Suspense } from "react"
-import { verifySession } from '@/app/lib/dal'
+import { Suspense } from 'react'
+import Link from 'next/link'
+import { RiPencilLine } from '@remixicon/react'
+import { Button } from '@/components/ui/button'
+import DashboardSection from '@/app/components/ui/DashboardSection'
+import FormHeader from '@/app/components/ui/FormHeader'
 import { DashboardSkeleton } from '@/app/components/ui/Skeletons'
-import { db } from '@/db/index'
-import { userTable } from "@/db/schema"
-import { eq } from "drizzle-orm"
+import { gridClass, sectionClass } from '@/app/lib/dashboard-grid'
+import { getDashboard, getUserData } from '@/app/lib/dal'
+import { canManagePages } from '@/app/lib/roles'
 
 async function DashboardContent(){
+    const [user, { columns, sections }] = await Promise.all([getUserData(), getDashboard()])
+    const canEdit = canManagePages(user?.role)
 
-    const session = await verifySession()
-
-    const [user] = await db.select({name: userTable.name, email: userTable.email}).from(userTable).where(eq(userTable.id, session.userId)).limit(1)
-    return (
-        <div>
-            <div>Dashboard</div>
-                <div>
-                    Hello! {user.name}
-                </div>
+    return(
+        <div className='flex flex-col gap-6'>
+            <FormHeader title='Dashboard' description={user && `Hello! ${user.name}`}>
+                {canEdit && <Button variant='outline' nativeButton={false} render={<Link href='/dashboard/edit'/>}><RiPencilLine/> Edit dashboard</Button>}
+            </FormHeader>
+            {sections.length === 0
+                ? (
+                    <p className='rounded-lg border p-8 text-center text-sm text-muted-foreground'>
+                        {canEdit ? 'No sections yet. Edit the dashboard to choose which pages to show.' : 'There is nothing on the dashboard yet.'}
+                    </p>
+                )
+                : (
+                    <div className='@container'>
+                        <div className={gridClass(columns)}>
+                            {sections.map((section) => <DashboardSection key={section.page.id} title={section.title} page={section.page} className={sectionClass(section.width, section.height, columns)}/>)}
+                        </div>
+                    </div>
+                )}
         </div>
     )
 }
 
-
-export default async function Dashboard(){
-
-
+export default function Dashboard(){
     return(
-        <>
-            <div>
-                <Suspense fallback={<DashboardSkeleton/>}>
-                    <DashboardContent/>
-                </Suspense>
-            </div>
-        </>
+        <Suspense fallback={<DashboardSkeleton/>}>
+            <DashboardContent/>
+        </Suspense>
     )
 }

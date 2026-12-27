@@ -2,7 +2,7 @@ import { toPageType } from './page-types'
 import { canManagePages, canManageUsers, type Role } from './roles'
 
 // Pages with a screen written in code, so fields don't apply to them
-const builtInRoutes = ['/dashboard', '/todo', '/page', '/section', '/section/new', '/user', '/user/new', '/signin', '/signup']
+const builtInRoutes = ['/dashboard', '/dashboard/edit', '/todo', '/page', '/section', '/section/new', '/user', '/user/new', '/signin', '/signup']
 
 // These also own the level below them: /page/new and the settings of a page, like /page/2
 export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || /^\/(page|todo)\/[^/]+$/.test(route)
@@ -23,6 +23,9 @@ type PageRoute = { route: string, type: string }
 
 // Whether a page shows its entries as a list, with a screen for each one below its route
 export const isListPage = (page: PageRoute) => toPageType(page.type) === 'multiple' && !isBuiltInRoute(page.route)
+
+// Whether a dashboard section can show a page: only lists, so no single forms or screens that manage the app
+export const canShowOnDashboard = (page: PageRoute) => page.route === '/todo' || isListPage(page)
 
 // Splits the route of an entry screen, like /todo/new or /todo/5, into its list and the entry
 export function parseEntryRoute(route: string){

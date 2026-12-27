@@ -1,0 +1,57 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { DashboardCard, DashboardCardContent } from './DashboardCard'
+import { DashboardSectionSkeleton } from './Skeletons'
+import { previewSections } from '@/app/actions/dashboard'
+import { gridClass, sectionClass, type SectionData } from '@/app/lib/dashboard-grid'
+
+type DashboardPreviewProps = {
+    columns: number
+    sections: { pageId: number, title: string, width: number, height: number }[]
+    pages: { id: number, name: string, route: string }[]
+}
+
+// Shows the dashboard as it will be once it is saved
+export default function DashboardPreview({ columns, sections, pages }: DashboardPreviewProps){
+    const [data, setData] = useState<Record<number, SectionData>>({})
+    const [hasError, setHasError] = useState(false)
+
+    // Undo can bring back a section while the preview is open, so this isn't only done once
+    const missing = sections.map((section) => section.pageId).filter((pageId) => !data[pageId]).join()
+    useEffect(() => {
+        if(!missing) return
+        let isCurrent = true
+        previewSections(missing.split(',').map(Number)).then((loaded) => {
+            if(!isCurrent) return
+            setData((current) => ({ ...current, ...loaded }))
+            setHasError(false)
+        }, () => {
+            if(isCurrent) setHasError(true)
+        })
+        return () => { isCurrent = false }
+    }, [missing])
+
+    if(sections.length === 0){
+        return <p className='rounded-lg border p-8 text-center text-sm text-muted-foreground'>There is nothing on the dashboard yet.</p>
+    }
+
+    return(
+        // Links don't open here, because that would leave the unsaved changes behind
+        <div className='@container' onClickCapture={(event) => event.preventDefault()}>
+            <div className={gridClass(columns)}>
+                {sections.map((section) => {
+                    const page = pages.find((page) => page.id === section.pageId)
+                    return page && (
+                        <DashboardCard key={page.id} title={section.title.trim() || page.name} route={page.route} className={sectionClass(section.width, section.height, columns)}>
+                            {data[page.id]
+                                ? <DashboardCardContent data={data[page.id]} route={page.route}/>
+                                : hasError
+                                    ? <p className='px-4 text-red-500'>Could not load the preview.</p>
+                                    : <DashboardSectionSkeleton/>}
+                        </DashboardCard>
+                    )
+                })}
+            </div>
+        </div>
+    )
+}

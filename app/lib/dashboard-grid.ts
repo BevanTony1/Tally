@@ -1,0 +1,37 @@
+export const maxDashboardColumns = 4
+export const defaultDashboardColumns = 2
+export const maxSectionHeight = 4
+export const defaultSectionHeight = 2
+
+// What a section shows of its page. The first cell of a row links to the row's own screen.
+export type SectionData = {
+    // Empty when the page has no fields
+    columns: { key: string, label: string }[]
+    // Done rows are crossed out.
+    rows: { id: number, cells: string[], isDone?: boolean }[]
+    // Whether the page has more entries than these
+    hasMore: boolean
+    emptyMessage: string
+}
+
+// The dashboard has as many columns as chosen, as long as they fit. The classes go by the space there is, so they need a
+// parent with @container. They are written out in full, because Tailwind only finds whole class names.
+const gridClasses = [
+    'grid-cols-1',
+    'grid-cols-1 @xl:grid-cols-2',
+    'grid-cols-1 @xl:grid-cols-2 @3xl:grid-cols-3',
+    'grid-cols-1 @xl:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4'
+]
+
+// A section is never wider than the columns that are shown
+const widthClasses = [
+    'col-span-1',
+    'col-span-1 @xl:col-span-2',
+    'col-span-1 @xl:col-span-2 @3xl:col-span-3',
+    'col-span-1 @xl:col-span-2 @3xl:col-span-3 @5xl:col-span-4'
+]
+
+const heightClasses = ['row-span-1', 'row-span-2', 'row-span-3', 'row-span-4']
+
+export const gridClass = (columns: number) => `grid gap-4 auto-rows-[10rem] ${gridClasses[columns - 1]}`
+export const sectionClass = (width: number, height: number, columns: number) => `${widthClasses[Math.min(width, columns) - 1]} ${heightClasses[height - 1]}`
