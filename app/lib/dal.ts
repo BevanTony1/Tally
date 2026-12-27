@@ -49,10 +49,11 @@ export const getUsers = cache(async() => {
     return db.select({ id: userTable.id, name: userTable.name, email: userTable.email, role: userTable.role }).from(userTable).orderBy(asc(userTable.id))
 })
 
-// The todos of the current user, newest first
-export const getTodos = cache(async() => {
+// The todos of the current user, newest first. All of them without a limit.
+export const getTodos = cache(async(limit?: number) => {
     const { userId } = await verifySession()
-    return db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id))
+    const query = db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id))
+    return limit === undefined ? await query : await query.limit(limit)
 })
 
 // Only finds todos of the current user

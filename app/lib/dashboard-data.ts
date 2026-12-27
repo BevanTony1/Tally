@@ -10,8 +10,9 @@ const rowLimit = 50
 
 // The newest entries of a page, or the user's own todos
 export async function getSectionData(page: { id: number, route: string }): Promise<SectionData> {
+    // One more than is shown tells whether there are more
     if(page.route === '/todo'){
-        const todos = await getTodos()
+        const todos = await getTodos(rowLimit + 1)
         return {
             columns: [{ key: 'subject', label: 'Subject' }, { key: 'description', label: 'Description' }],
             rows: todos.slice(0, rowLimit).map((todo) => ({ id: todo.id, cells: [todo.subject, todo.description], isDone: todo.done })),
@@ -20,7 +21,6 @@ export async function getSectionData(page: { id: number, route: string }): Promi
         }
     }
 
-    // One more than is shown tells whether there are more
     const [fields, documents] = await Promise.all([getFields(page.id), getDocuments(page.id, rowLimit + 1)])
     const columns = fields.slice(0, columnLimit)
     return {

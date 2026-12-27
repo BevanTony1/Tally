@@ -13,17 +13,19 @@ type DashboardPreviewProps = {
 
 // Shows the dashboard as it will be once it is saved
 export default function DashboardPreview({ columns, sections, pages }: DashboardPreviewProps){
-    const [data, setData] = useState<Record<number, SectionData>>({})
+    // Null for pages that can't be shown anymore, like one that became a single form since this screen was opened
+    const [data, setData] = useState<Record<number, SectionData | null>>({})
     const [hasError, setHasError] = useState(false)
 
     // Undo can bring back a section while the preview is open, so this isn't only done once
-    const missing = sections.map((section) => section.pageId).filter((pageId) => !data[pageId]).join()
+    const missing = sections.map((section) => section.pageId).filter((pageId) => data[pageId] === undefined).join()
     useEffect(() => {
         if(!missing) return
         let isCurrent = true
-        previewSections(missing.split(',').map(Number)).then((loaded) => {
+        const pageIds = missing.split(',').map(Number)
+        previewSections(pageIds).then((loaded) => {
             if(!isCurrent) return
-            setData((current) => ({ ...current, ...loaded }))
+            setData((current) => ({ ...current, ...Object.fromEntries(pageIds.map((pageId) => [pageId, loaded[pageId] ?? null])) }))
             setHasError(false)
         }, () => {
             if(isCurrent) setHasError(true)
@@ -41,10 +43,11 @@ export default function DashboardPreview({ columns, sections, pages }: Dashboard
             <div className={gridClass(columns)}>
                 {sections.map((section) => {
                     const page = pages.find((page) => page.id === section.pageId)
-                    return page && (
+                    const sectionData = data[section.pageId]
+                    return page && sectionData !== null && (
                         <DashboardCard key={page.id} title={section.title.trim() || page.name} route={page.route} className={sectionClass(section.width, section.height, columns)}>
-                            {data[page.id]
-                                ? <DashboardCardContent data={data[page.id]} route={page.route}/>
+                            {sectionData
+                                ? <DashboardCardContent data={sectionData} route={page.route}/>
                                 : hasError
                                     ? <p className='px-4 text-red-500'>Could not load the preview.</p>
                                     : <DashboardSectionSkeleton/>}

@@ -115,6 +115,7 @@ export default function DashboardTile({ section, preview, page, columns, disable
                   value={section.title}
                   onChange={(event) => onTitleChange(event.target.value)}
                   maxLength={255}
+                  readOnly={disabled}
                 />
                 {columns > 1 && (
                     <>

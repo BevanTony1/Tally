@@ -31,6 +31,7 @@ type Drag = {
     // Whether the pointer asks for more or less than there can be, so scrolling has no use
     isAtLimit: boolean
     frame: number
+    clearPreview: () => void
 }
 
 type SectionResizeOptions = {
@@ -50,6 +51,9 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
         if(!dragRef.current) return
         cancelAnimationFrame(dragRef.current.frame)
         document.body.style.paddingBottom = ''
+        // Otherwise the section keeps the size it had when dragging was cut off
+        dragRef.current.clearPreview()
+        dragRef.current = null
     }, [])
 
     const toSize = (edge: Edge, value: number): Partial<SectionSize> => edge === 'bottom' ? { height: value } : { width: value }
@@ -117,7 +121,8 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
             pointer: { x: event.clientX, y: event.clientY },
             grabbedAt: edge === 'bottom' ? event.clientY - place.bottom : event.clientX - place[edge],
             isAtLimit: false,
-            frame: 0
+            frame: 0,
+            clearPreview: () => onPreview(null)
         }
         dragRef.current = drag
         setIsResizing(true)
