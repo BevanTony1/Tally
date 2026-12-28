@@ -1,12 +1,12 @@
 ---
 name: coderabbit-review
-description: Handle CodeRabbit's review of a pull request - judge each suggestion against what the PR is building, fix the ones that make sense, push, and reply to CodeRabbit on each thread, then merge the PR once nothing is left unanswered. Use right after creating a PR in this repo, when a CodeRabbit review arrives on an open PR, or when the user asks to check, address or reply to CodeRabbit or PR review comments.
+description: Handle CodeRabbit's review of a pull request - judge each suggestion against what the PR is building, fix the ones that make sense, push, and reply to CodeRabbit on each thread, then merge the PR once nothing is left unanswered and delete its branch. Use right after creating a PR in this repo, when a CodeRabbit review arrives on an open PR, or when the user asks to check, address or reply to CodeRabbit or PR review comments.
 argument-hint: "[pr-number]"
 ---
 
 # CodeRabbit review
 
-Using this skill covers committing the fixes, pushing them to the PR's branch, replying on the CodeRabbit threads, and merging the PR when step 7 allows it. It does not cover force-pushing, resolving or dismissing reviews, or replying to people.
+Using this skill covers committing the fixes, pushing them to the PR's branch, replying on the CodeRabbit threads, merging the PR when step 7 allows it, and deleting its branch after that. It does not cover force-pushing, resolving or dismissing reviews, or replying to people.
 
 ## 1. Find the PR and its state
 
@@ -119,10 +119,21 @@ Squash, like the earlier PRs, with a short summary as the body. Keep the migrati
 gh pr merge <number> --squash --match-head-commit <head> --subject "<PR title> (#<number>)" --body-file <file>
 ```
 
-Then confirm that the state is `MERGED`, and update the default branch locally with `git switch` and `git pull --ff-only`, unless uncommitted changes are in the way. Leave the PR's branch in place.
+Then confirm that the state is `MERGED`, and update the default branch locally with `git switch` and `git pull --ff-only`, unless uncommitted changes are in the way.
+
+Once it is merged, delete the PR's branch on GitHub and locally, without asking. Only that branch, and only after checking that nothing gets lost:
+
+- `gh pr view <number> --json state,headRefName,headRefOid,isCrossRepository` says `MERGED`, the branch isn't the default branch, and it isn't from a fork.
+- No open PR builds on it: `gh pr list --base <branch>` is empty.
+- After `git fetch`, both `origin/<branch>` and the local branch are at `headRefOid`. A different commit means there is work that wasn't merged: keep the branch and tell the user.
+
+```bash
+git push origin --delete <branch>   # skip when GitHub already deleted it
+git branch -D <branch>              # from the default branch; -d refuses after a squash
+```
 
 ## 8. Report
 
-Tell the user, briefly: whether it was merged, or what is in the way, what was fixed (with the commit), what was skipped and why, what needs their decision, any pending migration, and any check that failed or was not run.
+Tell the user, briefly: whether it was merged and its branch deleted, or what is in the way, what was fixed (with the commit), what was skipped and why, what needs their decision, any pending migration, and any check that failed or was not run.
 
 Do one pass over the review. If CodeRabbit raises something new afterwards, don't merge. Report it, and handle it when the user asks.
