@@ -1,12 +1,12 @@
 ---
 name: coderabbit-review
-description: Handle CodeRabbit's review of a pull request - judge each suggestion against what the PR is building, fix the ones that make sense, push, and reply to CodeRabbit on each fixed thread. Use right after creating a PR in this repo, when a CodeRabbit review arrives on an open PR, or when the user asks to check, address or reply to CodeRabbit or PR review comments.
+description: Handle CodeRabbit's review of a pull request - judge each suggestion against what the PR is building, fix the ones that make sense, push, and reply to CodeRabbit on each thread, then merge the PR once nothing is left unanswered. Use right after creating a PR in this repo, when a CodeRabbit review arrives on an open PR, or when the user asks to check, address or reply to CodeRabbit or PR review comments.
 argument-hint: "[pr-number]"
 ---
 
 # CodeRabbit review
 
-Using this skill covers committing the fixes, pushing them to the PR's branch, and replying on the CodeRabbit threads that were fixed. It does not cover merging, force-pushing, resolving or dismissing reviews, or replying to people.
+Using this skill covers committing the fixes, pushing them to the PR's branch, replying on the CodeRabbit threads, and merging the PR when step 7 allows it. It does not cover force-pushing, resolving or dismissing reviews, or replying to people.
 
 ## 1. Find the PR and its state
 
@@ -48,7 +48,7 @@ Findings marked "Also flagged inline" repeat a thread; count them once.
 
   Exit code 8 means it timed out: tell the user no review came and stop. If this `gh` has no `event` command, say the review is pending and stop.
 
-**Review with nothing open:** say so and stop.
+**Review with nothing open:** go to step 7.
 
 ## 3. Judge each suggestion
 
@@ -87,11 +87,41 @@ gh api "repos/{owner}/{repo}/pulls/<number>/comments/<reply_to>/replies" -f body
 - Put a body containing a single quote in a file and pass `-F body=@<file>`.
 - Do not reply again where a reply already says it was fixed.
 - For fixed findings that had no inline thread, post one PR comment covering them all.
-- Do not post on **Skip** or **Ask** threads; report them to the user, who can choose to have the reason posted.
+- On **Skip** threads, reply once with the specific reason, without saying it was added. A skipped finding with no inline thread goes in the PR comment.
+- Do not post on **Ask** threads. Report them to the user. They count as unanswered, so the PR isn't merged.
 - Leave resolving threads to CodeRabbit or the user.
 
-## 7. Report
+## 7. Merge when nothing is unanswered
 
-Tell the user, briefly: what was fixed (with the commit), what was skipped and why, what needs their decision, any pending migration, and any check that failed or was not run.
+Merge without asking, but only when every point below is true. Check right before merging:
 
-Do one pass. If CodeRabbit reviews the new commit, handle that only when the user asks.
+```bash
+bash .claude/skills/coderabbit-review/scripts/merge-check.sh <number>
+```
+
+- The PR is open, not a draft, by the user, and goes into the repository's default branch.
+- CodeRabbit has reviewed it. No comments because no review came doesn't count.
+- No finding is waiting for the user's decision (**Ask**).
+- Every `thread` and unanswered `comment` it lists needs no answer. Read each one. CodeRabbit's summary, a status message, a reply that only confirms or thanks, or a review whose findings were all replied to needs none. A question, a new finding or an objection does. Not sure means unanswered.
+- No person is in `changes_requested_by`. CodeRabbit can still be there, because its status stays until it reviews again.
+- `mergeable` is `MERGEABLE`, `mergeStateStatus` is `CLEAN`, and no check is unfinished or failed.
+- The type check, lint and build passed for the commit being merged, apart from failures that were there before.
+- `head` is the commit you checked, everything is pushed, and there are no uncommitted changes that belong to this PR.
+
+CodeRabbit often answers a reply within a minute. After replying, wait about a minute before the check.
+
+If anything isn't true, don't merge. Say what is in the way. Never use `--admin`, and never dismiss a review or resolve a thread to get there.
+
+Squash, like the earlier PRs, with a short summary as the body. Keep the migration note and the co-author line if the commits have them:
+
+```bash
+gh pr merge <number> --squash --match-head-commit <head> --subject "<PR title> (#<number>)" --body-file <file>
+```
+
+Then confirm that the state is `MERGED`, and update the default branch locally with `git switch` and `git pull --ff-only`, unless uncommitted changes are in the way. Leave the PR's branch in place.
+
+## 8. Report
+
+Tell the user, briefly: whether it was merged, or what is in the way, what was fixed (with the commit), what was skipped and why, what needs their decision, any pending migration, and any check that failed or was not run.
+
+Do one pass over the review. If CodeRabbit raises something new afterwards, don't merge. Report it, and handle it when the user asks.
