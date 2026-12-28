@@ -32,7 +32,7 @@ export default function DocumentList({ page, fields, documents, pageNumber, hasO
     const hasMorePages = pageNumber > 1 || hasOlder
 
     return(
-        <div className='grid gap-3'>
+        <div className='flex flex-col gap-3'>
             {/* Only the entries of this page are loaded, so only those are searched */}
             <TableSearch search={search} label={hasMorePages ? 'Search this page' : 'Search entries'}/>
             <div className='rounded-lg border'>
