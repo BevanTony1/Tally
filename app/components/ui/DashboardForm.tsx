@@ -4,6 +4,7 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, pointerWithin
 import { arrayMove, SortableContext, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { RiAddLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
+import { ButtonGroup } from '@/components/ui/button-group'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -11,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import DashboardPreview from './DashboardPreview'
 import DashboardTile, { PageIcon, type Section } from './DashboardTile'
 import FormHeader from './FormHeader'
+import StopEditingButton from './StopEditingButton'
 import UndoResetButtons from './UndoResetButtons'
 import { saveDashboard } from '@/app/actions/dashboard'
 import { defaultSectionHeight, gridClass, maxDashboardColumns } from '@/app/lib/dashboard-grid'
@@ -38,10 +40,12 @@ type DashboardFormProps = {
 export default function DashboardForm({ dashboard: saved, pages }: DashboardFormProps){
     const dndId = useId()
     const columnsId = useId()
+    // Goes up when changes are discarded, because the form can still be there when the user comes back
+    const [discardCount, setDiscardCount] = useState(0)
     const { value: { columns, sections }, previous, isChanged, change, undo, reset } = useFormHistory({
         saved,
         // Starts over once something was saved, here or by someone else
-        version: JSON.stringify(saved)
+        version: `${discardCount} ${JSON.stringify(saved)}`
     })
     const [data, action, isPending] = useActionState(() => saveDashboard({ columns, sections }, saved), null)
 
@@ -50,6 +54,11 @@ export default function DashboardForm({ dashboard: saved, pages }: DashboardForm
     const result = data === dismissedData ? null : data
     const handleReset = () => {
         reset()
+        setDismissedData(data)
+    }
+
+    const handleDiscard = () => {
+        setDiscardCount((count) => count + 1)
         setDismissedData(data)
     }
 
@@ -76,8 +85,11 @@ export default function DashboardForm({ dashboard: saved, pages }: DashboardForm
     return(
         <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
             <FormHeader title='Edit dashboard' description='Everyone sees the same sections, in this order.' isUpdated={isChanged}>
-                <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
-                <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
+                <ButtonGroup aria-label='Dashboard changes'>
+                    <StopEditingButton href='/dashboard' isChanged={isChanged} disabled={isPending} onDiscard={handleDiscard}/>
+                    <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
+                    <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
+                </ButtonGroup>
             </FormHeader>
             {result?.message && <p role='status' className='text-red-500 text-sm'>{result.message}</p>}
             <Tabs defaultValue='edit' className='gap-6'>
