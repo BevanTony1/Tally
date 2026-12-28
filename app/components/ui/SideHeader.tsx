@@ -10,7 +10,7 @@ async function CreateButton(){
     const [pages, idsWithFields] = await Promise.all([getPages(), getPageIdsWithFields()])
     // Without fields there is nothing to fill in
     const listRoutes = pages.filter((page) => isListPage(page) && idsWithFields.includes(page.id)).map((page) => page.route)
-    return <HeaderCreateButton listRoutes={['/page', '/section', '/todo', '/user', ...listRoutes]}/>
+    return <HeaderCreateButton listRoutes={['/page', '/todo', '/user', ...listRoutes]}/>
 }
 
 async function BreadCrumbs(){

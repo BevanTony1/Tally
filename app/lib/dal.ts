@@ -85,8 +85,8 @@ export const getPages = cache(async() => {
         .orderBy(asc(pagetable.id))
 })
 
-// Every section with all of its pages, in sidebar order. canOpen is false for pages the user's role can't open.
-export const getAllPagesBySection = cache(async() => {
+// Every section with the pages the user can open, in sidebar order
+export const getPagesBySection = cache(async() => {
     await verifySession()
     const [role, sections, pages] = await Promise.all([
         getRole(),
@@ -95,14 +95,8 @@ export const getAllPagesBySection = cache(async() => {
     ])
     return sections.map((section) => ({
         ...section,
-        pages: pages.filter((page) => page.sectionId === section.id).map((page) => ({ ...page, canOpen: canOpenRoute(page.route, role) }))
+        pages: pages.filter((page) => page.sectionId === section.id && canOpenRoute(page.route, role))
     }))
-})
-
-// Every section with the pages the user can open, in sidebar order
-export const getPagesBySection = cache(async() => {
-    const sections = await getAllPagesBySection()
-    return sections.map((section) => ({ ...section, pages: section.pages.filter((page) => page.canOpen) }))
 })
 
 // The number of columns, and the sections in order with the page each one shows
