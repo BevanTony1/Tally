@@ -82,32 +82,6 @@ export function PageListSkeleton(){
   )
 }
 
-export function SectionListSkeleton(){
-  return (
-    <div role="status" aria-label="Loading sections" className="flex flex-col gap-3">
-      <Skeleton className="h-8 w-full max-w-md"/>
-      <div className="rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Pages</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {tableRows.slice(0, 3).map((width) => (
-              <TableRow key={width}>
-                <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
-                <TableCell><Skeleton className="h-4 w-40"/></TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </div>
-  )
-}
-
 export function UserListSkeleton(){
   return (
     <div role="status" aria-label="Loading users" className="flex flex-col gap-3">

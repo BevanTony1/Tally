@@ -1,7 +1,6 @@
 'use client'
 import { useActionState, useState } from 'react'
 import { flushSync } from 'react-dom'
-import Link from 'next/link'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -56,7 +55,7 @@ export default function PageForm({ sections }: PageFormProps){
     const items = sections.map((section) => ({ value: String(section.id), label: section.name }))
 
     if(sections.length === 0){
-        return <p>Pages are grouped into sections. <Link href='/section/new' className='underline'>Create a section</Link> first.</p>
+        return <p>Pages are grouped into sections. Add a section with Edit sidebar first.</p>
     }
 
     // The values live in state, so skip the reset React does after a form is submitted

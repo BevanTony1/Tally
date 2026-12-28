@@ -2,20 +2,20 @@ import { toPageType } from './page-types'
 import { canManagePages, canManageUsers, type Role } from './roles'
 
 // Pages with a screen written in code, so fields don't apply to them
-const builtInRoutes = ['/dashboard', '/dashboard/edit', '/todo', '/page', '/section', '/section/new', '/user', '/user/new', '/signin', '/signup']
+const builtInRoutes = ['/dashboard', '/dashboard/edit', '/todo', '/page', '/user', '/user/new', '/signin', '/signup']
 
 // These also own the level below them: /page/new and the settings of a page, like /page/2
 export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || /^\/(page|todo)\/[^/]+$/.test(route)
 
 // Routes a new page can't have, because another screen would open instead. The main screens are left out, so they can be added to the sidebar.
-export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !['/dashboard', '/todo', '/page', '/section', '/user'].includes(route)
+export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !['/dashboard', '/todo', '/page', '/user'].includes(route)
 
 // Whether to show a link to a route. The screens check the role themselves, with verifyAdmin or verifySuperAdmin.
 export function canOpenRoute(route: string, role: Role | undefined){
     // Only the screens written in code, everyone can open other pages below these routes, like /user/reports
     if(!isBuiltInRoute(route)) return true
     if(/^\/user(\/|$)/.test(route)) return canManageUsers(role)
-    if(/^\/(page|section)(\/|$)/.test(route)) return canManagePages(role)
+    if(/^\/page(\/|$)/.test(route)) return canManagePages(role)
     return true
 }
 

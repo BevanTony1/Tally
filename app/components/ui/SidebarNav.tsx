@@ -1,5 +1,5 @@
 'use client'
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from "react"
 import Link from "next/link"
 import {
   closestCenter,
@@ -18,8 +18,10 @@ import {
   verticalListSortingStrategy
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { RiDraggable, RiPencilLine } from "@remixicon/react"
+import { RiAddLine, RiDeleteBinLine, RiDraggable, RiPencilLine } from "@remixicon/react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -28,11 +30,13 @@ import {
   SidebarMenuItem,
   useSidebar
 } from "@/components/ui/sidebar"
-import { saveSidebarOrder } from "@/app/actions/sidebar"
+import { saveSidebarOrder, type SidebarOrder } from "@/app/actions/sidebar"
 import { pageIcons, toPageIconName } from "@/app/lib/page-icons"
 import { cn } from "@/lib/utils"
+import { useFormHistory } from "@/hooks/use-form-history"
 
 type NavPage = { id: number, name: string, route: string, icon: string }
+// Sections added while editing have a negative id until they are saved
 type NavGroup = { id: number, section: string, pages: NavPage[] }
 
 // While editing, sections and pages are one flat list: a page belongs to the closest section above it
@@ -56,7 +60,14 @@ function toGroups(rows: NavRow[]): NavGroup[] {
   return groups
 }
 
-const toOrder = (groups: NavGroup[]) => groups.map((group) => ({ sectionId: group.id, pageIds: group.pages.map((page) => page.id) }))
+const isNewSection = (id: number) => id < 0
+const getPageIds = (group: NavGroup) => group.pages.map((page) => page.id)
+const toOriginalOrder = (groups: NavGroup[]) => groups.map((group) => ({ sectionId: group.id, name: group.section, pageIds: getPageIds(group) }))
+const toOrder = (groups: NavGroup[]): SidebarOrder => groups.map((group) => (
+  isNewSection(group.id)
+    ? { newSection: group.section, pageIds: getPageIds(group) }
+    : { sectionId: group.id, name: group.section, pageIds: getPageIds(group) }
+))
 
 function moveRow(groups: NavGroup[], activeKey: string, overKey: string): NavGroup[] {
   const rows = toRows(groups)
@@ -78,8 +89,37 @@ function PageIcon({ name }: { name: string }){
   return <Icon/>
 }
 
-function EditableRow({ row, disabled }: { row: NavRow, disabled: boolean }){
+type EditableRowProps = {
+  row: NavRow
+  disabled: boolean
+  isInvalid: boolean
+  // Only used for sections
+  onRename: (name: string) => void
+  onRemove: () => void
+}
+
+function EditableRow({ row, disabled, isInvalid, onRename, onRemove }: EditableRowProps){
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.key, disabled })
+  // The name when renaming started, or null when not renaming
+  const [nameBefore, setNameBefore] = useState<string | null>(null)
+  const renameButton = useRef<HTMLButtonElement>(null)
+  const isRenaming = nameBefore !== null
+
+  const stopRenaming = () => {
+    // Without a name there would be nothing left to see
+    if (nameBefore !== null && !row.name.trim()) onRename(nameBefore)
+    setNameBefore(null)
+  }
+
+  const handleRenameKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== 'Escape') return
+    event.preventDefault()
+    // Escape shouldn't also close the sidebar on mobile
+    event.stopPropagation()
+    if (event.key === 'Escape' && nameBefore !== null) onRename(nameBefore)
+    // Leaving the input stops renaming
+    renameButton.current?.focus()
+  }
 
   return (
     <li
@@ -87,7 +127,7 @@ function EditableRow({ row, disabled }: { row: NavRow, disabled: boolean }){
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         'flex h-8 items-center gap-2 rounded-md bg-sidebar pr-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0',
-        row.type === 'section' ? 'mt-2 text-xs font-medium text-sidebar-foreground/70' : 'pl-2',
+        row.type === 'section' ? 'mt-2 pr-0 text-xs font-medium text-sidebar-foreground/70' : 'pl-2',
         isDragging && 'relative z-10 bg-sidebar-accent shadow-md'
       )}
     >
@@ -101,19 +141,64 @@ function EditableRow({ row, disabled }: { row: NavRow, disabled: boolean }){
       >
         <RiDraggable/>
       </button>
-      {row.type === 'page' && <PageIcon name={row.page.icon}/>}
-      <span className="truncate">{row.name}</span>
+      {row.type === 'page' ? (
+        <>
+          <PageIcon name={row.page.icon}/>
+          <span className="truncate">{row.name}</span>
+        </>
+      ) : (
+        <>
+          {isRenaming ? (
+            <Input
+              autoFocus
+              value={row.name}
+              onChange={(event) => onRename(event.target.value)}
+              onBlur={stopRenaming}
+              onKeyDown={handleRenameKey}
+              aria-label="Section name"
+              aria-invalid={isInvalid}
+              maxLength={255}
+              disabled={disabled}
+              className="h-7 px-2 text-xs md:text-xs"
+            />
+          ) : (
+            <span className={cn('flex-1 truncate', isInvalid && 'text-destructive')}>{row.name}</span>
+          )}
+          <div className="flex shrink-0 items-center">
+            <Button
+              ref={renameButton}
+              size="icon-xs"
+              variant="ghost"
+              // Keeps the focus in the input, so a click while renaming doesn't stop and start again
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => isRenaming ? stopRenaming() : setNameBefore(row.name)}
+              disabled={disabled}
+              aria-label={`Rename ${row.name}`}
+              aria-pressed={isRenaming}
+            >
+              <RiPencilLine/>
+            </Button>
+            <Button size="icon-xs" variant="ghost" onClick={onRemove} disabled={disabled} aria-label={`Delete ${row.name}`}>
+              <RiDeleteBinLine/>
+            </Button>
+          </div>
+        </>
+      )}
     </li>
   )
 }
 
 export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], canEdit: boolean }){
   const { state, isMobile, setOpenMobile } = useSidebar()
-  // The arrangement being edited, or null when not editing
-  const [draft, setDraft] = useState<NavGroup[] | null>(null)
+  const [isEditing, setIsEditing] = useState(false)
+  // Goes up every time editing starts, so the draft starts over
+  const [editCount, setEditCount] = useState(0)
   // The arrangement when editing started
   const [original, setOriginal] = useState(groups)
+  // The arrangement being edited, and the name typed for a new section
+  const { value: draft, isChanged, change } = useFormHistory({ saved: { groups: original, newSection: '' }, version: editCount })
   const [error, setError] = useState<string | null>(null)
+  const [sectionError, setSectionError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -122,23 +207,76 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
 
   const startEditing = () => {
     setOriginal(groups)
-    setDraft(groups)
+    setEditCount((count) => count + 1)
+    setIsEditing(true)
   }
 
   const stopEditing = () => {
-    setDraft(null)
+    setIsEditing(false)
     setError(null)
+    setSectionError(null)
   }
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over) return
-    setDraft((current) => current && moveRow(current, String(active.id), String(over.id)))
+    change({ groups: moveRow(draft.groups, String(active.id), String(over.id)) })
   }
 
+  // Adds the typed section to the end of the draft. Returns the new groups, or null when the name is taken.
+  const addSection = () => {
+    const name = draft.newSection.trim()
+    if (!name) return draft.groups
+    if (draft.groups.some((group) => group.section.trim() === name)) {
+      setSectionError('Section already exists')
+      return null
+    }
+    const id = Math.min(0, ...draft.groups.map((group) => group.id)) - 1
+    const added = [...draft.groups, { id, section: name, pages: [] }]
+    change({ groups: added, newSection: '' })
+    setSectionError(null)
+    return added
+  }
+
+  const handleAddSection = (event: FormEvent) => {
+    event.preventDefault()
+    addSection()
+  }
+
+  const renameSection = (id: number, name: string) => {
+    change({ groups: draft.groups.map((group) => group.id === id ? { ...group, section: name } : group) }, `section-${id}`)
+    setError(null)
+  }
+
+  const removeSection = (id: number) => {
+    const section = draft.groups.find((group) => group.id === id)
+    // No page can be left without a section
+    if (section && section.pages.length > 0) {
+      setError(`Move the pages of "${section.section}" to another section first`)
+      return
+    }
+    change({ groups: draft.groups.filter((group) => group.id !== id) })
+    setError(null)
+  }
+
+  const isDuplicate = (name: string, groups: NavGroup[]) => groups.filter((group) => group.section.trim() === name.trim()).length > 1
+  const isInvalidName = (name: string) => !name.trim() || isDuplicate(name, draft.groups)
+
   const handleSave = () => {
-    if (!draft) return
+    // Includes a section that was typed but not added yet
+    const edited = addSection()
+    if (!edited) return
+    if (edited.some((group) => !group.section.trim())) {
+      setError('Section name is required')
+      return
+    }
+    const duplicate = edited.find((group) => isDuplicate(group.section, edited))
+    if (duplicate) {
+      setError(`Section "${duplicate.section.trim()}" already exists`)
+      return
+    }
+    setError(null)
     startTransition(async () => {
-      const result = await saveSidebarOrder(toOrder(draft), toOrder(original))
+      const result = await saveSidebarOrder(toOrder(edited), toOriginalOrder(original))
       startTransition(() => {
         if (result.success) stopEditing()
         else setError(result.message)
@@ -147,22 +285,53 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
   }
 
   // There is no room to drag rows while the sidebar is collapsed to icons
-  if (draft && (isMobile || state === 'expanded')) {
-    const rows = toRows(draft)
+  if (isEditing && (isMobile || state === 'expanded')) {
+    const rows = toRows(draft.groups)
     return (
       <SidebarGroup>
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={handleSave} disabled={isPending}>{isPending ? 'Saving...' : 'Save'}</Button>
+          <Button size="sm" onClick={handleSave} disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
           <Button size="sm" variant="outline" onClick={stopEditing} disabled={isPending}>Cancel</Button>
         </div>
         {error && <p className="pt-2 text-sm text-red-500">{error}</p>}
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={rows.map((row) => row.key)} strategy={verticalListSortingStrategy}>
             <ul className="flex flex-col">
-              {rows.map((row) => <EditableRow key={row.key} row={row} disabled={isPending}/>)}
+              {rows.map((row) => (
+                <EditableRow
+                  key={row.key}
+                  row={row}
+                  disabled={isPending}
+                  isInvalid={row.type === 'section' && isInvalidName(row.name)}
+                  onRename={(name) => renameSection(row.id, name)}
+                  onRemove={() => removeSection(row.id)}
+                />
+              ))}
             </ul>
           </SortableContext>
         </DndContext>
+        <form onSubmit={handleAddSection} className="pt-3">
+          <InputGroup>
+            <InputGroupInput
+              value={draft.newSection}
+              onChange={(event) => {
+                change({ newSection: event.target.value }, 'newSection')
+                setSectionError(null)
+              }}
+              placeholder="New section"
+              aria-label="New section"
+              aria-invalid={Boolean(sectionError)}
+              maxLength={255}
+              disabled={isPending}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton type="submit" size="icon-xs" aria-label="Add section" disabled={isPending}>
+                <RiAddLine/>
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+          {sectionError && <p className="pt-2 text-sm text-red-500">{sectionError}</p>}
+        </form>
       </SidebarGroup>
     )
   }
@@ -183,7 +352,7 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
           </SidebarMenu>
         </SidebarGroup>
       ))}
-      {canEdit && groups.length > 0 && (
+      {canEdit && (
         <SidebarGroup className="mt-auto group-data-[collapsible=icon]:hidden">
           <SidebarMenu>
             <SidebarMenuItem>
