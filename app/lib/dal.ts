@@ -108,13 +108,15 @@ export const getPagesBySection = cache(async() => {
 // The number of columns, and the sections in order with the page each one shows
 export const getDashboard = cache(async() => {
     await verifySession()
-    const [[settings], sections] = await Promise.all([
-        db.select({ columns: dashboardSettingsTable.columns }).from(dashboardSettingsTable).limit(1),
-        db.select({ title: dashboardSectionTable.title, width: dashboardSectionTable.width, height: dashboardSectionTable.height, page: { id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type } })
+    // Both from the same moment, so a save in between can't mix old columns with new sections
+    const { settings, sections } = await db.transaction(async (tx) => {
+        const [settings] = await tx.select({ columns: dashboardSettingsTable.columns }).from(dashboardSettingsTable).limit(1)
+        const sections = await tx.select({ title: dashboardSectionTable.title, width: dashboardSectionTable.width, height: dashboardSectionTable.height, page: { id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type } })
             .from(dashboardSectionTable)
             .innerJoin(pagetable, eq(dashboardSectionTable.pageId, pagetable.id))
             .orderBy(asc(dashboardSectionTable.position), asc(dashboardSectionTable.id))
-    ])
+        return { settings, sections }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
     return {
         columns: settings?.columns ?? defaultDashboardColumns,
         sections: sections.filter((section) => canShowOnDashboard(section.page))
