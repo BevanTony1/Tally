@@ -6,7 +6,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { documentTable, pagetable } from '@/db/schema'
-import { selectFields, verifySession } from '@/app/lib/dal'
+import { getUserData, selectFields, verifySession } from '@/app/lib/dal'
+import { canEditEntries } from '@/app/lib/roles'
 import { setToast } from '@/app/lib/toast'
 import { parseDocument } from '@/app/lib/parse-document'
 import type { DocumentData } from '@/app/lib/field-types'
@@ -22,6 +23,7 @@ export type DocumentFormState = {
 
 const outdatedMessage = 'This page was changed somewhere else. Reload it and try again.'
 
+// Everyone can create a document, only admins can change a saved one.
 // Single pages keep one document. Multiple pages create one when documentId is null.
 export async function saveDocument(pageId: number, documentId: number | null, prevState: DocumentFormState, formData: FormData): Promise<DocumentFormState> {
     await verifySession()
@@ -31,6 +33,9 @@ export async function saveDocument(pageId: number, documentId: number | null, pr
         return { success: false, message: 'Could not save' }
     }
     const ids = parsedIds.data
+    if(ids.documentId !== null && !canEditEntries((await getUserData())?.role)){
+        return { success: false, message: 'Only admins can edit saved entries' }
+    }
 
     const { result, redirectTo } = await db.transaction(async (tx): Promise<{ result: DocumentFormState, redirectTo?: string }> => {
         // Locking the page keeps its type and fields the same until this is saved, and stops two first saves of a single page
@@ -78,6 +83,7 @@ export async function saveDocument(pageId: number, documentId: number | null, pr
 
 export async function deleteDocument(pageId: number, documentId: number): Promise<void> {
     await verifySession()
+    if(!canEditEntries((await getUserData())?.role)) redirect('/dashboard')
 
     const [page] = await db.select({ id: pagetable.id, route: pagetable.route }).from(pagetable).where(eq(pagetable.id, idSchema.parse(pageId))).limit(1)
     if(!page) return

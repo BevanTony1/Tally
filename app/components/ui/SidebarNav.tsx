@@ -394,13 +394,9 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
       ))}
       {canEdit && (
         <SidebarGroup className="mt-auto group-data-[collapsible=icon]:hidden">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={startEditing} className="text-sidebar-foreground/70">
-                <RiPencilLine/> <span>Edit sidebar</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+          <Button size="xs" variant="ghost" className="self-start text-sidebar-foreground/70" onClick={startEditing}>
+            <RiPencilLine/> Edit sidebar
+          </Button>
         </SidebarGroup>
       )}
     </>

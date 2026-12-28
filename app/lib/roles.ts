@@ -12,5 +12,8 @@ export const roleNames = Object.keys(roles) as Role[]
 // Pages, sections and the sidebar
 export const canManagePages = (role: Role | undefined) => role === 'admin' || role === 'super_admin'
 
+// Editing and deleting saved entries. Everyone can create them.
+export const canEditEntries = (role: Role | undefined) => role === 'admin' || role === 'super_admin'
+
 // Users and their roles
 export const canManageUsers = (role: Role | undefined) => role === 'super_admin'

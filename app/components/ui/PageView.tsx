@@ -1,8 +1,10 @@
 import { notFound } from 'next/navigation'
+import DocumentDetails from './DocumentDetails'
 import DocumentForm from './DocumentForm'
 import DocumentList from './DocumentList'
-import { getDocument, getDocuments, getFields, getPages, getSingleDocument } from '@/app/lib/dal'
+import { getDocument, getDocuments, getFields, getPages, getSingleDocument, getUserData } from '@/app/lib/dal'
 import { isListPage, parseEntryRoute } from '@/app/lib/page-routes'
+import { canEditEntries } from '@/app/lib/roles'
 
 const listLimit = 100
 
@@ -16,6 +18,7 @@ type PageViewProps = {
 //   /todo?page=2  older entries of the list
 //   /todo/new     a new document
 //   /todo/5       an existing document
+// Saved documents are read-only for members.
 export default async function PageView({ path, searchParams }: PageViewProps){
     const pages = await getPages()
     const exactPage = pages.find((page) => page.route === path)
@@ -32,7 +35,9 @@ export default async function PageView({ path, searchParams }: PageViewProps){
         return <p>{page.name} has nothing to show yet.</p>
     }
 
+    const canEdit = canEditEntries((await getUserData())?.role)
     if(document){
+        if(!canEdit) return <DocumentDetails title={`${page.name} #${document.id}`} fields={fields} data={document.data}/>
         // The key starts a fresh form once the entry was saved
         return <DocumentForm key={`${document.id}-${document.updatedAt.getTime()}`} page={page} fields={fields} document={document}/>
     }
@@ -42,7 +47,9 @@ export default async function PageView({ path, searchParams }: PageViewProps){
         return <DocumentForm key={`new-${latest?.id}`} page={page} fields={fields}/>
     }
     if(page.type === 'single'){
-        return <DocumentForm page={page} fields={fields} document={await getSingleDocument(page.id)}/>
+        const saved = await getSingleDocument(page.id)
+        if(saved && !canEdit) return <DocumentDetails title={page.name} fields={fields} data={saved.data}/>
+        return <DocumentForm page={page} fields={fields} document={saved}/>
     }
 
     const { page: pageParam } = await searchParams
