@@ -41,6 +41,7 @@ Findings marked "Also flagged inline" repeat a thread; count them once.
 
 - If it says the review was skipped (this repo has not been getting automatic reviews), it will not arrive by itself. Ask the user whether to request one by commenting `@coderabbitai review`; post that only on their yes.
 - Request at most one review per PR. Before asking the user or posting, look through the PR's comments and reviews: if a review was already requested, is running or has arrived, don't request another. That includes `@coderabbitai full review`, the "Trigger review" checkbox, and asking again after pushing fixes. Only a new request from the user for another review changes this.
+- A request that CodeRabbit refused with "Review limit reached" doesn't count, because no review ran. Its comment says when the next one is available. Tell the user, wait for that time in the background plus a few minutes, check that no review arrived or was requested since, and then request it once more. The user's yes to the first request covers this one. If it is refused again, stop and ask the user. If the session can't wait that long, say when to come back.
 - If a review is on its way, wait in the background instead of polling. Start the listener, then check once more, since it misses reviews submitted before it started:
 
   ```bash
