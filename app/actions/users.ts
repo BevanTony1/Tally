@@ -2,14 +2,14 @@
 
 import * as z from 'zod'
 import bcrypt from 'bcrypt'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, DrizzleQueryError, eq, ne, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { userTable } from '@/db/schema'
 import { verifySuperAdmin } from '@/app/lib/dal'
 import { setToast } from '@/app/lib/toast'
-import { newUserSchema } from '@/app/lib/new-user'
+import { emailSchema, nameSchema, newPasswordSchema, newUserSchema, type PasswordFormState } from '@/app/lib/new-user'
 import { roleNames, type Role } from '@/app/lib/roles'
 
 const createUserSchema = newUserSchema.extend({ role: z.enum(roleNames, 'Choose a role') })
@@ -85,4 +85,99 @@ export async function updateUserRole(userId: number, role: Role): Promise<{ succ
     revalidatePath('/', 'layout')
     await setToast('Role saved')
     return { success: true }
+}
+
+const idSchema = z.int().positive().max(2147483647)
+const updateUserSchema = z.object({ name: nameSchema, email: emailSchema })
+
+export type UserEditFormState = {
+    message?: string
+    errors?: { name?: string[], email?: string[] }
+    inputs: { name: string, email: string }
+} | null
+
+const isUniqueViolation = (error: unknown) => error instanceof DrizzleQueryError && (error.cause as { code?: string } | undefined)?.code === '23505'
+
+export async function updateUser(userId: number, prevState: UserEditFormState, formData: FormData): Promise<UserEditFormState> {
+    const session = await verifySuperAdmin()
+
+    const inputs = { name: String(formData.get('name') ?? ''), email: String(formData.get('email') ?? '') }
+    const parsedId = idSchema.safeParse(userId)
+    if(!parsedId.success){
+        return { message: 'Could not save', inputs }
+    }
+    const parsedData = updateUserSchema.safeParse(inputs)
+    if(!parsedData.success){
+        return { errors: z.flattenError(parsedData.error).fieldErrors, inputs }
+    }
+
+    const emailInUse = { errors: { email: ['Email is already in use'] }, inputs }
+    let updated
+    try {
+        updated = await db.transaction(async (tx) => {
+            if(!await lockSuperAdmin(tx, session.userId)) return null
+            return tx.update(userTable).set(parsedData.data).where(eq(userTable.id, parsedId.data)).returning({ id: userTable.id })
+        })
+    } catch (error) {
+        // The email is the only value that has to be unique
+        if(isUniqueViolation(error)) return emailInUse
+        throw error
+    }
+    if(!updated) redirect('/dashboard')
+    if(updated.length === 0){
+        return { message: 'This user no longer exists', inputs }
+    }
+
+    revalidatePath('/', 'layout')
+    await setToast('User saved')
+    redirect('/user')
+}
+
+// For someone who forgot their password. Signs them out everywhere.
+export async function setUserPassword(userId: number, prevState: PasswordFormState, formData: FormData): Promise<PasswordFormState> {
+    const session = await verifySuperAdmin()
+
+    const parsedId = idSchema.safeParse(userId)
+    if(!parsedId.success){
+        return { message: 'Could not set the password' }
+    }
+    // Their own needs the current password, on the profile screen
+    if(parsedId.data === session.userId){
+        return { message: 'Change your own password on your profile' }
+    }
+    const parsedData = newPasswordSchema.safeParse(Object.fromEntries(formData))
+    if(!parsedData.success){
+        return { errors: z.flattenError(parsedData.error).fieldErrors }
+    }
+
+    const hash = await bcrypt.hash(parsedData.data.password, 10)
+    const updated = await db.transaction(async (tx) => {
+        if(!await lockSuperAdmin(tx, session.userId)) return null
+        return tx.update(userTable).set({ password: hash, sessionVersion: sql`${userTable.sessionVersion} + 1` })
+            .where(eq(userTable.id, parsedId.data)).returning({ id: userTable.id })
+    })
+    if(!updated) redirect('/dashboard')
+    if(updated.length === 0){
+        return { message: 'This user no longer exists' }
+    }
+
+    revalidatePath('/', 'layout')
+    await setToast('Password set')
+    return null
+}
+
+// Their todos are deleted too
+export async function deleteUser(userId: number): Promise<void> {
+    const session = await verifySuperAdmin()
+
+    const deleted = await db.transaction(async (tx) => {
+        if(!await lockSuperAdmin(tx, session.userId)) return null
+        // Never their own account, so there is always a super admin left
+        return tx.delete(userTable).where(and(eq(userTable.id, idSchema.parse(userId)), ne(userTable.id, session.userId))).returning({ id: userTable.id })
+    })
+    if(!deleted) redirect('/dashboard')
+
+    revalidatePath('/', 'layout')
+    if(deleted.length > 0) await setToast('User deleted')
+    redirect('/user')
 }
