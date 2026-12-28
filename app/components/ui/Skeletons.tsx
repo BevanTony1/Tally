@@ -233,11 +233,25 @@ export function PageSettingsSkeleton(){
   )
 }
 
+export function DashboardSectionSkeleton(){
+  return (
+    <div role="status" aria-label="Loading section" className="grid gap-3 px-4">
+      {['w-32', 'w-24', 'w-40'].map((width) => <Skeleton key={width} className={`h-4 ${width}`}/>)}
+    </div>
+  )
+}
+
 export function DashboardSkeleton(){
   return (
-    <div role="status" aria-label="Loading dashboard">
-      <div className="flex h-6 items-center"><Skeleton className="h-4 w-20"/></div>
-      <div className="flex h-6 items-center"><Skeleton className="h-4 w-32"/></div>
+    <div role="status" aria-label="Loading dashboard" className="flex flex-col gap-6">
+      <div className="grid gap-1">
+        <div className="flex h-6 items-center"><Skeleton className="h-4 w-20"/></div>
+        <div className="flex h-5 items-center"><Skeleton className="h-3.5 w-32"/></div>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Skeleton className="h-48 w-full rounded-xl"/>
+        <Skeleton className="h-48 w-full rounded-xl"/>
+      </div>
     </div>
   )
 }

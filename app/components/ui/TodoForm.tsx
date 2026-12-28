@@ -48,7 +48,8 @@ export default function TodoForm({ todo }: TodoFormProps){
                         <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
                     </>
                 )}
-                <Button type='submit' disabled={isPending}>{todo ? (isSaving ? 'Saving...' : 'Save') : (isSaving ? 'Submitting...' : 'Submit')}</Button>
+                {/* A saved todo can only be saved again once something changed */}
+                <Button type='submit' disabled={isPending || (Boolean(todo) && !isChanged)}>{todo ? (isSaving ? 'Saving...' : 'Save') : (isSaving ? 'Submitting...' : 'Submit')}</Button>
             </FormHeader>
             {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
             <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>

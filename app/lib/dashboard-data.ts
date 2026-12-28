@@ -1,0 +1,32 @@
+import 'server-only'
+import { getDocuments, getFields, getTodos } from './dal'
+import type { SectionData } from './dashboard-grid'
+import { formatValue } from './field-types'
+
+// A section is a preview, the page itself shows every field
+const columnLimit = 4
+// The entries scroll inside the section, so this doesn't depend on its height
+const rowLimit = 50
+
+// The newest entries of a page, or the user's own todos
+export async function getSectionData(page: { id: number, route: string }): Promise<SectionData> {
+    // One more than is shown tells whether there are more
+    if(page.route === '/todo'){
+        const todos = await getTodos(rowLimit + 1)
+        return {
+            columns: [{ key: 'subject', label: 'Subject' }, { key: 'description', label: 'Description' }],
+            rows: todos.slice(0, rowLimit).map((todo) => ({ id: todo.id, cells: [todo.subject, todo.description], isDone: todo.done })),
+            hasMore: todos.length > rowLimit,
+            emptyMessage: 'No todos yet.'
+        }
+    }
+
+    const [fields, documents] = await Promise.all([getFields(page.id), getDocuments(page.id, rowLimit + 1)])
+    const columns = fields.slice(0, columnLimit)
+    return {
+        columns: columns.map((field) => ({ key: String(field.id), label: field.label })),
+        rows: documents.slice(0, rowLimit).map((document) => ({ id: document.id, cells: columns.map((field) => formatValue(field, document.data[field.id])) })),
+        hasMore: documents.length > rowLimit,
+        emptyMessage: 'No entries yet.'
+    }
+}

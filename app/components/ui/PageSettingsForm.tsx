@@ -34,7 +34,7 @@ export default function PageSettingsForm({ page }: PageSettingsFormProps){
         <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
             <FormHeader title={`${page.name} settings`} description={page.route} isUpdated={isChanged}>
                 <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
-                <Button type='submit' disabled={isPending}>{isPending ? 'Saving...' : 'Save'}</Button>
+                <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
             </FormHeader>
             {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
             <PageTypeField className='gap-x-8 lg:grid-cols-2' value={value.type} onChange={(type) => change({ type })}/>

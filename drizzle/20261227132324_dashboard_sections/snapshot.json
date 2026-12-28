@@ -1,0 +1,217 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "90faa35e-2e0d-4ec3-ae37-00c80142cb4d",
+  "prevIds": [
+    "39728361-fcf2-46ba-98ac-9f5ee5e289e9"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "dashboard_sections"
+      ],
+      "writes": [
+        "s|tbl|public.dashboard_sections",
+        "n|tbl|public.dashboard_sections",
+        "e|tbl|public.dashboard_sections",
+        "n|rel|public.dashboard_sections",
+        "n|type|public.dashboard_sections",
+        "n|rel|public.dashboard_sections_pkey",
+        "n|rel|public.dashboard_sections_page_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dashboard_sections"
+      ],
+      "writes": [
+        "s|fk|public.dashboard_sections.dashboard_sections_page_id_pages_id_fkey",
+        "n|fk|public.dashboard_sections.dashboard_sections_page_id_pages_id_fkey",
+        "e|fk|public.dashboard_sections.dashboard_sections_page_id_pages_id_fkey",
+        "n|con|public.dashboard_sections.dashboard_sections_page_id_pages_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.dashboard_sections",
+        "n|sch|public",
+        "n|tbl|public.pages",
+        "n|sch|public",
+        "n|col|public.dashboard_sections.page_id",
+        "n|col|public.pages.id",
+        "e|uniqueness|public.pages.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "dashboard_sections",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "dashboard_sections_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "page_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "title",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "dashboard_sections_page_id_pages_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "page_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pages",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "dashboard_sections_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "dashboard_sections_page_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "page_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

@@ -3,10 +3,11 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { documentTable, fieldTable, pagetable, sectionTable, todoTable, userTable } from '@/db/schema'
+import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, pagetable, sectionTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
 import { and, asc, desc, eq } from 'drizzle-orm'
-import { canOpenRoute } from './page-routes'
+import { defaultDashboardColumns } from './dashboard-grid'
+import { canOpenRoute, canShowOnDashboard } from './page-routes'
 import { canManagePages, canManageUsers } from './roles'
 
 export const verifySession = cache(async() => {
@@ -48,10 +49,11 @@ export const getUsers = cache(async() => {
     return db.select({ id: userTable.id, name: userTable.name, email: userTable.email, role: userTable.role }).from(userTable).orderBy(asc(userTable.id))
 })
 
-// The todos of the current user, newest first
-export const getTodos = cache(async() => {
+// The todos of the current user, newest first. All of them without a limit.
+export const getTodos = cache(async(limit?: number) => {
     const { userId } = await verifySession()
-    return db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id))
+    const query = db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id))
+    return limit === undefined ? await query : await query.limit(limit)
 })
 
 // Only finds todos of the current user
@@ -101,6 +103,24 @@ export const getAllPagesBySection = cache(async() => {
 export const getPagesBySection = cache(async() => {
     const sections = await getAllPagesBySection()
     return sections.map((section) => ({ ...section, pages: section.pages.filter((page) => page.canOpen) }))
+})
+
+// The number of columns, and the sections in order with the page each one shows
+export const getDashboard = cache(async() => {
+    await verifySession()
+    // Both from the same moment, so a save in between can't mix old columns with new sections
+    const { settings, sections } = await db.transaction(async (tx) => {
+        const [settings] = await tx.select({ columns: dashboardSettingsTable.columns }).from(dashboardSettingsTable).limit(1)
+        const sections = await tx.select({ title: dashboardSectionTable.title, width: dashboardSectionTable.width, height: dashboardSectionTable.height, page: { id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type } })
+            .from(dashboardSectionTable)
+            .innerJoin(pagetable, eq(dashboardSectionTable.pageId, pagetable.id))
+            .orderBy(asc(dashboardSectionTable.position), asc(dashboardSectionTable.id))
+        return { settings, sections }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+    return {
+        columns: settings?.columns ?? defaultDashboardColumns,
+        sections: sections.filter((section) => canShowOnDashboard(section.page))
+    }
 })
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]

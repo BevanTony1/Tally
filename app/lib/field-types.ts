@@ -25,4 +25,10 @@ export type FieldValue = string | number | boolean | null
 // A document's values by field id, so renaming a field keeps its values
 export type DocumentData = Record<string, FieldValue>
 
+// How a value looks in lists
+export function formatValue(field: Field, value: FieldValue | undefined){
+  if(field.type === 'checkbox') return value ? 'Yes' : 'No'
+  return value === null || value === undefined ? '' : String(value)
+}
+
 export const fieldInputName = (fieldId: number) => `field-${fieldId}`
