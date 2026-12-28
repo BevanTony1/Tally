@@ -40,6 +40,7 @@ Findings marked "Also flagged inline" repeat a thread; count them once.
 **No review yet:** read CodeRabbit's PR comments (`gh api --paginate "repos/{owner}/{repo}/issues/<number>/comments"`).
 
 - If it says the review was skipped (this repo has not been getting automatic reviews), it will not arrive by itself. Ask the user whether to request one by commenting `@coderabbitai review`; post that only on their yes.
+- Request at most one review per PR. Before asking the user or posting, look through the PR's comments and reviews: if a review was already requested, is running or has arrived, don't request another. That includes `@coderabbitai full review`, the "Trigger review" checkbox, and asking again after pushing fixes. Only a new request from the user for another review changes this.
 - If a review is on its way, wait in the background instead of polling. Start the listener, then check once more, since it misses reviews submitted before it started:
 
   ```bash
