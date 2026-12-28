@@ -1,5 +1,6 @@
 'use client'
 import { useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from "react"
+import { flushSync } from "react-dom"
 import Link from "next/link"
 import {
   closestCenter,
@@ -199,6 +200,9 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
   const { value: draft, isChanged, change } = useFormHistory({ saved: { groups: original, newSection: '' }, version: editCount })
   const [error, setError] = useState<string | null>(null)
   const [sectionError, setSectionError] = useState<string | null>(null)
+  // Whether the input for a new section is open
+  const [isAdding, setIsAdding] = useState(false)
+  const addButton = useRef<HTMLButtonElement>(null)
   const [isPending, startTransition] = useTransition()
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -213,6 +217,7 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
 
   const stopEditing = () => {
     setIsEditing(false)
+    setIsAdding(false)
     setError(null)
     setSectionError(null)
   }
@@ -234,12 +239,29 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
     const added = [...draft.groups, { id, section: name, pages: [] }]
     change({ groups: added, newSection: '' })
     setSectionError(null)
+    setIsAdding(false)
     return added
+  }
+
+  const closeAdding = () => {
+    // The button has to be there before it can get the focus
+    flushSync(() => setIsAdding(false))
+    addButton.current?.focus()
   }
 
   const handleAddSection = (event: FormEvent) => {
     event.preventDefault()
-    addSection()
+    if (addSection()) closeAdding()
+  }
+
+  const handleAddKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    // Escape shouldn't also close the sidebar on mobile
+    event.stopPropagation()
+    if (draft.newSection) change({ newSection: '' })
+    setSectionError(null)
+    closeAdding()
   }
 
   const renameSection = (id: number, name: string) => {
@@ -310,28 +332,46 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
             </ul>
           </SortableContext>
         </DndContext>
-        <form onSubmit={handleAddSection} className="pt-3">
-          <InputGroup>
-            <InputGroupInput
-              value={draft.newSection}
-              onChange={(event) => {
-                change({ newSection: event.target.value }, 'newSection')
-                setSectionError(null)
-              }}
-              placeholder="New section"
-              aria-label="New section"
-              aria-invalid={Boolean(sectionError)}
-              maxLength={255}
-              disabled={isPending}
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton type="submit" size="icon-xs" aria-label="Add section" disabled={isPending}>
-                <RiAddLine/>
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-          {sectionError && <p className="pt-2 text-sm text-red-500">{sectionError}</p>}
-        </form>
+        {isAdding ? (
+          <form onSubmit={handleAddSection} className="pt-3">
+            <InputGroup className="h-7">
+              <InputGroupInput
+                autoFocus
+                value={draft.newSection}
+                onChange={(event) => {
+                  change({ newSection: event.target.value }, 'newSection')
+                  setSectionError(null)
+                }}
+                // A typed name stays, so it isn't lost and Save can include it
+                onBlur={() => { if (!draft.newSection.trim()) setIsAdding(false) }}
+                onKeyDown={handleAddKey}
+                placeholder="New section"
+                className="h-full px-2 text-xs md:text-xs"
+                aria-label="New section"
+                aria-invalid={Boolean(sectionError)}
+                maxLength={255}
+                disabled={isPending}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton type="submit" size="icon-xs" aria-label="Add section" disabled={isPending}>
+                  <RiAddLine/>
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+            {sectionError && <p className="pt-2 text-sm text-red-500">{sectionError}</p>}
+          </form>
+        ) : (
+          <Button
+            ref={addButton}
+            size="xs"
+            variant="ghost"
+            className="mt-2 self-start text-sidebar-foreground/70"
+            onClick={() => setIsAdding(true)}
+            disabled={isPending}
+          >
+            <RiAddLine/> Add section
+          </Button>
+        )}
       </SidebarGroup>
     )
   }
