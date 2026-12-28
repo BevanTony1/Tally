@@ -1,6 +1,7 @@
 'use client'
 import { useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { ButtonGroup } from '@/components/ui/button-group'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -36,19 +37,21 @@ export default function TodoForm({ todo }: TodoFormProps){
     return(
         <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
             <FormHeader title={todo ? `Todo #${todo.id}` : value.subject.trim() || 'New todo'} description={todo?.subject} isUpdated={Boolean(todo) && isChanged}>
-                {todo && (
-                    <>
-                        <DeleteDialog
-                          title='Delete this todo?'
-                          description={<><span className='font-medium text-foreground'>{todo.subject}</span> will be deleted. This can&apos;t be undone.</>}
-                          disabled={isPending}
-                          onDelete={() => deleteTodo(todo.id)}
-                        />
-                        <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
-                    </>
-                )}
-                {/* A saved todo can only be saved again once something changed */}
-                <Button type='submit' disabled={isPending || (Boolean(todo) && !isChanged)}>{todo ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
+                <ButtonGroup aria-label='Todo actions'>
+                    {todo && (
+                        <>
+                            <DeleteDialog
+                              title='Delete this todo?'
+                              description={<><span className='font-medium text-foreground'>{todo.subject}</span> will be deleted. This can&apos;t be undone.</>}
+                              disabled={isPending}
+                              onDelete={() => deleteTodo(todo.id)}
+                            />
+                            <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
+                        </>
+                    )}
+                    {/* A saved todo can only be saved again once something changed */}
+                    <Button type='submit' disabled={isPending || (Boolean(todo) && !isChanged)}>{todo ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
+                </ButtonGroup>
             </FormHeader>
             {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
             <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
