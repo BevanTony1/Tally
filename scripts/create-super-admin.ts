@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises'
 import { Writable } from 'node:stream'
 import bcrypt from 'bcrypt'
 import { drizzle } from 'drizzle-orm/node-postgres'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { Pool } from 'pg'
 import { emailSchema, newUserSchema } from '../app/lib/new-user'
 import { userTable } from '../db/schema'
@@ -42,7 +42,7 @@ async function main(){
         if(!parsedEmail.success) throw new Error(parsedEmail.error.issues.map((issue) => issue.message).join('\n'))
         const email = parsedEmail.data
 
-        const [existing] = await db.select({ id: userTable.id, name: userTable.name, role: userTable.role, createdAt: userTable.createdAt }).from(userTable).where(eq(userTable.email, email)).limit(1)
+        const [existing] = await db.select({ id: userTable.id, name: userTable.name, role: userTable.role, password: userTable.password, createdAt: userTable.createdAt }).from(userTable).where(eq(userTable.email, email)).limit(1)
         if(existing){
             if(existing.role === 'super_admin'){
                 console.log(`${email} is already a super admin.`)
@@ -56,8 +56,10 @@ async function main(){
                 console.log('Nothing was changed.')
                 return
             }
-            const updated = await db.update(userTable).set({ role: 'super_admin' }).where(eq(userTable.id, existing.id)).returning({ id: userTable.id })
-            if(updated.length === 0) throw new Error('This account no longer exists')
+            // Only if it is still the account that was just confirmed, its email or password may have changed meanwhile
+            const updated = await db.update(userTable).set({ role: 'super_admin' })
+                .where(and(eq(userTable.id, existing.id), eq(userTable.email, email), eq(userTable.password, existing.password))).returning({ id: userTable.id })
+            if(updated.length === 0) throw new Error('This account was changed or deleted meanwhile. Nothing was changed, run this again.')
             console.log(`${email} is now a super admin. The password stays the same.`)
             return
         }

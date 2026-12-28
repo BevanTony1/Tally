@@ -14,7 +14,9 @@ export default function ProfileForm({ user }: { user: { name: string, email: str
     const { value, previous, isChanged, change, undo, reset } = useFormHistory({
         saved: { name: user.name },
         // Without JavaScript the page reloads, so what was typed comes back from the server
-        initial: data?.inputs
+        initial: data?.inputs,
+        // The saved name can be the same as before, when only spaces around it were removed
+        version: data?.savedAt
     })
 
     // The errors are about what was submitted, so they go too

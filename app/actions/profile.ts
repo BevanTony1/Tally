@@ -15,7 +15,9 @@ import { setToast } from '@/app/lib/toast'
 
 type ProfileFormState = {
     errors?: { name?: string[] }
-    inputs: { name: string }
+    inputs?: { name: string }
+    // When it was last saved, so the form starts over after every save
+    savedAt?: number
 } | null
 
 export async function updateProfile(prevState: ProfileFormState, formData: FormData): Promise<ProfileFormState> {
@@ -24,13 +26,13 @@ export async function updateProfile(prevState: ProfileFormState, formData: FormD
     const inputs = { name: String(formData.get('name') ?? '') }
     const parsedData = z.object({ name: nameSchema }).safeParse(inputs)
     if(!parsedData.success){
-        return { errors: z.flattenError(parsedData.error).fieldErrors, inputs }
+        return { errors: z.flattenError(parsedData.error).fieldErrors, inputs, savedAt: prevState?.savedAt }
     }
 
     await db.update(userTable).set(parsedData.data).where(eq(userTable.id, userId))
     revalidatePath('/', 'layout')
     await setToast('Profile saved')
-    return null
+    return { savedAt: Date.now() }
 }
 
 // Signs the user out everywhere else
