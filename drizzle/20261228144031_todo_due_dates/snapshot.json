@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "11433203-f23b-4811-baf6-f4c18c31e9dc",
+  "prevIds": [
+    "f40f25e9-e432-43c8-b8fa-42febb899387"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "todos",
+        "due_date"
+      ],
+      "writes": [
+        "s|col|public.todos.due_date",
+        "n|col|public.todos.due_date",
+        "e|col|public.todos.due_date"
+      ],
+      "reads": [
+        "n|tbl|public.todos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "todos",
+        "priority"
+      ],
+      "writes": [
+        "s|col|public.todos.priority",
+        "n|col|public.todos.priority",
+        "e|col|public.todos.priority"
+      ],
+      "reads": [
+        "n|tbl|public.todos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "todo_order"
+      ],
+      "writes": [
+        "s|col|public.users.todo_order",
+        "n|col|public.users.todo_order",
+        "e|col|public.users.todo_order"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "todos",
+        "name": "due_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "todos",
+        "name": "priority",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'medium'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "todo_order",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'newest'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -9,12 +9,12 @@ async function EditTodoContent({ params }: { params: Promise<{ id: string }> }){
     const todo = /^[1-9]\d{0,8}$/.test(id) ? await getTodo(Number(id)) : undefined
     if(!todo) notFound()
     // The key starts a fresh form once something was saved
-    return <TodoForm key={`${todo.id}-${todo.updatedAt.getTime()}`} todo={{ id: todo.id, subject: todo.subject, description: todo.description, done: todo.done }}/>
+    return <TodoForm key={`${todo.id}-${todo.updatedAt.getTime()}`} todo={{ id: todo.id, subject: todo.subject, description: todo.description, dueDate: todo.dueDate, priority: todo.priority, done: todo.done }}/>
 }
 
 export default function EditTodo({ params }: PageProps<'/todo/[id]'>){
     return(
-        <Suspense fallback={<FormSkeleton fields={3} isUpdate/>}>
+        <Suspense fallback={<FormSkeleton fields={5} isUpdate/>}>
             <EditTodoContent params={params}/>
         </Suspense>
     )

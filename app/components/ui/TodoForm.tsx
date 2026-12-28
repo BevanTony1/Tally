@@ -5,22 +5,32 @@ import { ButtonGroup } from '@/components/ui/button-group'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import DeleteDialog from './DeleteDialog'
 import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
 import { deleteTodo, saveTodo } from '@/app/actions/todos'
+import { defaultPriority, priorities, priorityNames, type Priority } from '@/app/lib/todo-options'
 import { useFormHistory } from '@/hooks/use-form-history'
+
+const priorityItems = priorityNames.map((name) => ({ value: name, label: priorities[name].label }))
 
 type TodoFormProps = {
     // The saved todo, or nothing when creating one
-    todo?: { id: number, subject: string, description: string, done: boolean }
+    todo?: { id: number, subject: string, description: string, dueDate: string | null, priority: Priority, done: boolean }
 }
 
 export default function TodoForm({ todo }: TodoFormProps){
     const [data, action, isPending] = useActionState(saveTodo.bind(null, todo?.id ?? null), null)
     const { value, previous, isChanged, change, undo, reset } = useFormHistory({
-        saved: { subject: todo?.subject ?? '', description: todo?.description ?? '', done: todo?.done ?? false },
+        saved: {
+            subject: todo?.subject ?? '',
+            description: todo?.description ?? '',
+            dueDate: todo?.dueDate ?? '',
+            priority: todo?.priority ?? defaultPriority,
+            done: todo?.done ?? false
+        },
         // Without JavaScript the page reloads, so what was typed comes back from the server
         initial: data?.inputs
     })
@@ -77,6 +87,30 @@ export default function TodoForm({ todo }: TodoFormProps){
                         </div>
                     </div>
                 )}
+                <div className='grid content-start gap-2'>
+                    <Label htmlFor='todo-due-date'>Due date</Label>
+                    <Input
+                      id='todo-due-date'
+                      name='dueDate'
+                      type='date'
+                      className='dark:scheme-dark'
+                      value={value.dueDate}
+                      onChange={(event) => change({ dueDate: event.target.value }, 'dueDate')}
+                    />
+                    {result?.errors?.dueDate && <p className='text-red-500 text-sm'>{result.errors.dueDate[0]}</p>}
+                </div>
+                <div className='grid content-start gap-2'>
+                    <Label htmlFor='todo-priority'>Priority</Label>
+                    <Select name='priority' items={priorityItems} value={value.priority} onValueChange={(priority) => priority && change({ priority })}>
+                        <SelectTrigger id='todo-priority' className='w-full'>
+                            <SelectValue/>
+                        </SelectTrigger>
+                        <SelectContent>
+                            {priorityItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    {result?.errors?.priority && <p className='text-red-500 text-sm'>{result.errors.priority[0]}</p>}
+                </div>
                 <div className='col-span-full grid content-start gap-2'>
                     <Label htmlFor='todo-description'>Description</Label>
                     <Textarea

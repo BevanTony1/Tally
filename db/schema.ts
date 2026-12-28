@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Role } from '@/app/lib/roles'
+import type { Priority, TodoOrder } from '@/app/lib/todo-options'
 
 // When a row was created and last modified. Drizzle sets updatedAt on every update.
 const timestamps = {
@@ -15,6 +16,8 @@ export const userTable = pgTable('users', {
     email: varchar({ length: 255 }).notNull().unique(),
     password: varchar({ length: 255}).notNull(),
     role: varchar({ length: 50 }).$type<Role>().notNull().default('member'),
+    // What their todos show first
+    todoOrder: varchar('todo_order', { length: 50 }).$type<TodoOrder>().notNull().default('newest'),
     ...timestamps,
 })
 
@@ -84,5 +87,8 @@ export const todoTable = pgTable('todos', {
     subject: varchar({ length: 255 }).notNull(),
     description: text().notNull().default(''),
     done: boolean().notNull().default(false),
+    // A day without a time, like 2026-12-28
+    dueDate: date('due_date', { mode: 'string' }),
+    priority: varchar({ length: 50 }).$type<Priority>().notNull().default('medium'),
     ...timestamps,
 }, (table) => [index().on(table.userId)])
