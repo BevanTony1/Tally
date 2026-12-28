@@ -102,7 +102,7 @@ bash .claude/skills/coderabbit-review/scripts/merge-check.sh <number>
 - The PR is open, not a draft, by the user, and goes into the repository's default branch.
 - CodeRabbit has reviewed it. No comments because no review came doesn't count.
 - No finding is waiting for the user's decision (**Ask**).
-- Every `thread` and unanswered `comment` it lists needs no answer. Read each one. CodeRabbit's summary, a status message, a reply that only confirms or thanks, or a review whose findings were all replied to needs none. A question, a new finding or an objection does. Not sure means unanswered.
+- Every `thread` it lists needs no answer, and every `comment` by someone else needs none or got one. Read each one in full. A comment is only answered by a later one that is about the same thing, not by just any later comment. CodeRabbit's summary, a status message, a reply that only confirms or thanks, or a review whose findings were all replied to needs none. A question, a new finding or an objection does. Not sure means unanswered.
 - No person is in `changes_requested_by`. CodeRabbit can still be there, because its status stays until it reviews again.
 - `mergeable` is `MERGEABLE`, `mergeStateStatus` is `CLEAN`, and no check is unfinished or failed.
 - The type check, lint and build passed for the commit being merged, apart from failures that were there before.

@@ -2,7 +2,7 @@
 # Print what decides whether a PR can be merged, one JSON object per line. Only reads.
 #   pr       its state, checks and who asked for changes
 #   thread   an unresolved review thread where someone other than the PR's author wrote last
-#   comment  a PR comment or review text by someone else, answered if the author commented on the PR later
+#   comment  every PR comment and review text, oldest first. These have no threads, so whether one was answered has to be read.
 # Usage: merge-check.sh <pr-number>   (run inside the repository)
 set -euo pipefail
 
@@ -39,7 +39,7 @@ query($owner: String!, $repo: String!, $pr: Int!, $endCursor: String) {
 
 gh pr view "$pr" --json author,comments,reviews --jq '
   .author.login as $me
-  | ([.comments[] | select(.author.login == $me) | .createdAt] | max // "") as $answered
-  | (.comments[] | {author: .author.login, at: .createdAt, url, body}), (.reviews[] | {author: .author.login, at: .submittedAt, url: null, state, body})
-  | select(.author != $me and .body != "")
-  | {type: "comment", answered: (.at < $answered)} + .'
+  | [(.comments[] | {author: .author.login, at: .createdAt, url, body}), (.reviews[] | {author: .author.login, at: .submittedAt, state, body})]
+  | sort_by(.at)[]
+  | select(.body != "")
+  | {type: "comment", by_pr_author: (.author == $me)} + .'
