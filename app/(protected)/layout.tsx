@@ -17,7 +17,8 @@ export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
         <SidebarProvider>
           <AppSidebar/>
-          <SidebarInset>
+          {/* Lets a wide table scroll by itself, instead of the whole page */}
+          <SidebarInset className="min-w-0">
             <header className="flex h-12 items-center px-2">
               <SidebarTrigger/>
               <SiteHeader/>

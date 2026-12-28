@@ -5,10 +5,11 @@ import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
 import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, pagetable, sectionTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm'
 import { defaultDashboardColumns } from './dashboard-grid'
 import { canOpenRoute, canShowOnDashboard } from './page-routes'
 import { canManagePages, canManageUsers } from './roles'
+import { defaultTodoOrder, priorities, priorityNames, type TodoOrder } from './todo-options'
 
 export const verifySession = cache(async() => {
     const cookieStore = ((await cookies()).get('session')?.value)
@@ -23,7 +24,7 @@ export const verifySession = cache(async() => {
 
 export const getUserData = cache(async() => {
     const { userId } = await verifySession()
-    const [user] = await db.select({name: userTable.name, email:userTable.email, role: userTable.role}).from(userTable).where(eq(userTable.id, userId))
+    const [user] = await db.select({name: userTable.name, email:userTable.email, role: userTable.role, todoOrder: userTable.todoOrder}).from(userTable).where(eq(userTable.id, userId))
     return user ?? null
 })
 
@@ -49,17 +50,31 @@ export const getUsers = cache(async() => {
     return db.select({ id: userTable.id, name: userTable.name, email: userTable.email, role: userTable.role }).from(userTable).orderBy(asc(userTable.id))
 })
 
-// The todos of the current user, newest first. All of them without a limit.
+const todoColumns = { id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, dueDate: todoTable.dueDate, priority: todoTable.priority, updatedAt: todoTable.updatedAt }
+
+const dueSoonest = sql`${todoTable.dueDate} asc nulls last`
+const highestPriority = sql`case ${todoTable.priority} ${sql.join(priorityNames.map((name) => sql`when ${name} then ${sql.raw(String(priorities[name].rank))}`), sql` `)} end desc`
+
+// Open todos go first, except when the newest do
+const todoOrderBy: Record<TodoOrder, SQL[]> = {
+    due: [asc(todoTable.done), dueSoonest, highestPriority, desc(todoTable.id)],
+    priority: [asc(todoTable.done), highestPriority, dueSoonest, desc(todoTable.id)],
+    newest: [desc(todoTable.id)]
+}
+
+export const getTodoOrder = cache(async() => (await getUserData())?.todoOrder ?? defaultTodoOrder)
+
+// The todos of the current user, in the order they chose. All of them without a limit.
 export const getTodos = cache(async(limit?: number) => {
     const { userId } = await verifySession()
-    const query = db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id))
+    const query = db.select(todoColumns).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(...todoOrderBy[await getTodoOrder()])
     return limit === undefined ? await query : await query.limit(limit)
 })
 
 // Only finds todos of the current user
 export const getTodo = cache(async(todoId: number) => {
     const { userId } = await verifySession()
-    const [todo] = await db.select({ id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, updatedAt: todoTable.updatedAt }).from(todoTable)
+    const [todo] = await db.select(todoColumns).from(todoTable)
         .where(and(eq(todoTable.userId, userId), eq(todoTable.id, todoId))).limit(1)
     return todo
 })
