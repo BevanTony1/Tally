@@ -30,7 +30,7 @@ try {
     } else {
         // Newest first, like the Todo page does by default
         const { rows } = await client.query(`
-            select todos.id, users.name as owner, subject, status, priority, due_date::text as due, description
+            select todos.id, users.id as "ownerId", users.name as owner, subject, status, priority, due_date::text as due, description
             from todos join users on users.id = todos.user_id
             where status not in ('done', 'cancelled') order by todos.created_at desc, todos.id desc`)
         for(const todo of rows) console.log(JSON.stringify(todo))

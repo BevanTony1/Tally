@@ -18,17 +18,17 @@ node .claude/skills/next-todo/scripts/todos.mjs
 
 If it fails, say why and stop. Don't guess what the todos are.
 
-If the open todos belong to more than one `owner`, ask the user whose to use, and ignore the others.
+If the open todos have more than one `ownerId`, ask the user whose to use, and ignore the others. Go by the id, because two users can have the same name (`owner`).
 
 ## 2. Pick one
 
 First look for work that was already started, so nothing is built twice:
 
 ```bash
-gh pr list --state all --limit 30 --json number,title,state,url,body,headRefName
+gh pr list --state all --limit 1000 --json number,title,state,url,body,headRefName --jq '.[] | {number, title, state, url, headRefName, todo: [.body | scan("(?m)^Todo: .*")]}'
 ```
 
-A PR belongs to a todo when its description has the line `Todo: <subject>`, or when it clearly builds the same thing.
+If it lists 1000 PRs, there can be more: run it again with a higher limit. A PR belongs to a todo when `todo` has the line `Todo: <subject>`, or when it clearly builds the same thing. Read the description of a PR when its title leaves that open.
 
 - **Merged**: the todo may only need ticking off. Compare what was merged with the todo, then do step 6 for it and pick the next one.
 - **Open**: tell the user, and ask whether to continue that PR or take another todo.
@@ -58,7 +58,9 @@ A description is a wish list, not a finished design. It describes what to build:
 
 ## 4. Build it
 
-- Start a new branch from the latest default branch. Leave uncommitted changes that were already there alone.
+- **New work**: start a new branch from the latest default branch.
+- **Continuing an open PR**: work on its own branch (`headRefName`), updated from the remote, and read what it already does first. Don't start a new branch, because that wouldn't have the work so far.
+- Leave uncommitted changes that were already there alone.
 - Follow the approved plan and `AGENTS.md`. Use `form-screens` for forms, `shadcn` for components and `database-migrations` when `db/schema.ts` changes.
 - A new page needs its access handled as well, the way the existing pages do it.
 - If the plan turns out to be wrong, say so and agree on the change first.
@@ -67,7 +69,7 @@ A description is a wish list, not a finished design. It describes what to build:
 
 - Run `npx tsc --noEmit`, `npm run lint` and `npm run build`, and try the change in the running app. Report what failed or wasn't tested.
 - Update the roadmap in `README.md` if this finishes a step.
-- Commit, push and open a PR. The user asking for the todo covers this. Put `Todo: <subject>` on its own line in the description.
+- Commit, push and open a PR. When continuing one, push to it and update its description instead of opening another. The user asking for the todo covers this. Put `Todo: <subject>` on its own line in the description.
 - Then follow the `coderabbit-review` skill, which also decides about merging.
 
 ## 6. Tick it off
