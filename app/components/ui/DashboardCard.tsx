@@ -39,14 +39,14 @@ export function DashboardCardContent({ data, route }: { data: SectionData, route
         <Table className={cn(data.columns.length <= 2 && 'table-fixed')}>
             <TableHeader className='sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]'>
                 <TableRow>
-                    {data.columns.map((column) => <TableHead key={column.key} className='first:pl-4 last:pr-4'>{column.label}</TableHead>)}
+                    {data.columns.map((column) => <TableHead key={column.key} className='first:pl-(--card-spacing) last:pr-(--card-spacing)'>{column.label}</TableHead>)}
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {data.rows.map((row) => (
                     <TableRow key={row.id} className={cn(row.isDone && 'text-muted-foreground line-through')}>
                         {row.cells.map((text, index) => (
-                            <TableCell key={data.columns[index].key} className='max-w-48 truncate first:pl-4 last:pr-4'>
+                            <TableCell key={data.columns[index].key} className='max-w-48 truncate first:pl-(--card-spacing) last:pr-(--card-spacing)'>
                                 {/* Without a value there would be nothing to click */}
                                 {index === 0 ? <Link href={`${route}/${row.id}`} className='font-medium hover:underline'>{text || `#${row.id}`}{row.isDone && <span className='sr-only'> (done)</span>}</Link> : text}
                             </TableCell>

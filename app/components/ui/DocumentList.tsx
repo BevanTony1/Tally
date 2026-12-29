@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import TableSearch from './TableSearch'
 import { formatValue, type DocumentData, type Field } from '@/app/lib/field-types'
@@ -35,7 +36,7 @@ export default function DocumentList({ page, fields, documents, pageNumber, hasO
         <div className='flex flex-col gap-3'>
             {/* Only the entries of this page are loaded, so only those are searched */}
             <TableSearch search={search} label={hasMorePages ? 'Search this page' : 'Search entries'}/>
-            <div className='rounded-lg border'>
+            <TableCard>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -70,7 +71,7 @@ export default function DocumentList({ page, fields, documents, pageNumber, hasO
                         )}
                     </TableBody>
                 </Table>
-            </div>
+            </TableCard>
             {hasMorePages && (
                 <nav aria-label='Entries' className='flex items-center justify-end gap-2'>
                     <span className='mr-2 text-sm text-muted-foreground'>Page {pageNumber}</span>

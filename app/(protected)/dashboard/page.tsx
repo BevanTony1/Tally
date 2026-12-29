@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { RiPencilLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import DashboardSection from '@/app/components/ui/DashboardSection'
 import FormHeader from '@/app/components/ui/FormHeader'
 import { DashboardSkeleton } from '@/app/components/ui/Skeletons'
@@ -20,9 +21,9 @@ async function DashboardContent(){
             </FormHeader>
             {sections.length === 0
                 ? (
-                    <p className='rounded-lg border p-8 text-center text-sm text-muted-foreground'>
+                    <Card className='p-8 text-center text-muted-foreground'>
                         {canEdit ? 'No sections yet. Edit the dashboard to choose which pages to show.' : 'There is nothing on the dashboard yet.'}
-                    </p>
+                    </Card>
                 )
                 : (
                     <div className='@container'>

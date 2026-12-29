@@ -16,7 +16,7 @@ const badgeVariants = cva(
         orange:
           "bg-orange-500/15 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400 [a]:hover:bg-orange-500/25",
         outline:
-          "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
+          "border-border bg-input/30 text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",

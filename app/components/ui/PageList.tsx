@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import IconSelect from './IconSelect'
+import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import TableSearch from './TableSearch'
 import { updatePageIcon } from '@/app/actions/pages'
@@ -115,7 +116,7 @@ export default function PageList({ pages, sections }: PageListProps){
                     </Select>
                 </div>
             </div>
-            <div className='rounded-lg border'>
+            <TableCard>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -134,7 +135,7 @@ export default function PageList({ pages, sections }: PageListProps){
                         )}
                     </TableBody>
                 </Table>
-            </div>
+            </TableCard>
         </div>
     )
 }

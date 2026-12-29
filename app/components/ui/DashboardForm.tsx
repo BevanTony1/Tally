@@ -5,6 +5,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates } from '@dnd-ki
 import { RiAddLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
+import { Card } from '@/components/ui/card'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -111,7 +112,7 @@ export default function DashboardForm({ dashboard: saved, pages }: DashboardForm
                 </div>
                 <TabsContent value='edit' className='flex flex-col gap-6'>
                     {sections.length === 0
-                        ? <p className='rounded-lg border p-8 text-center text-sm text-muted-foreground'>No sections. Add one to show a page on the dashboard.</p>
+                        ? <Card className='p-8 text-center text-muted-foreground'>No sections. Add one to show a page on the dashboard.</Card>
                         : (
                             <DndContext id={dndId} sensors={sensors} collisionDetection={findDropTarget} onDragEnd={handleDragEnd}>
                                 <SortableContext items={sections.map((section) => section.pageId)} strategy={keepInPlace}>

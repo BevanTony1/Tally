@@ -128,8 +128,8 @@ function EditableRow({ row, disabled, isInvalid, onRename, onRemove }: EditableR
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        'flex h-8 items-center gap-2 rounded-md bg-sidebar pr-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0',
-        row.type === 'section' ? 'mt-2 pr-0 text-xs font-medium text-sidebar-foreground/70' : 'pl-2',
+        'flex items-center gap-2 rounded-md bg-sidebar pr-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0',
+        row.type === 'section' ? 'mt-2 h-8 pr-0 text-xs font-medium text-sidebar-foreground/70' : 'h-9 pl-2',
         isDragging && 'relative z-10 bg-sidebar-accent shadow-md'
       )}
     >
@@ -313,8 +313,9 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
     return (
       <SidebarGroup>
         <ButtonGroup aria-label="Sidebar actions">
-          <Button size="sm" onClick={handleSave} disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
-          <Button size="sm" variant="outline" onClick={stopEditing} disabled={isPending}>Cancel</Button>
+          {/* Equally wide, with room for "Saving...". The fill of Save goes under its border, or it looks smaller than Cancel. */}
+          <Button size="sm" className="h-7 w-18 bg-clip-border px-0 text-xs" onClick={handleSave} disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
+          <Button size="sm" variant="outline" className="h-7 w-18 px-0 text-xs" onClick={stopEditing} disabled={isPending}>Cancel</Button>
         </ButtonGroup>
         {error && <p className="pt-2 text-sm text-red-500">{error}</p>}
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

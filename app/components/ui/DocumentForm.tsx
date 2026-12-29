@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import DeleteDialog from './DeleteDialog'
+import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
 import { deleteDocument, type DocumentFormState } from '@/app/actions/documents'
@@ -94,33 +95,35 @@ export default function DocumentForm({ action: saveAction, page, fields, documen
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
-            <FormHeader title={isSingle ? page.name : document ? `${page.name} #${document.id}` : `New ${page.name}`} isUpdated={Boolean(document) && isChanged}>
-                <ButtonGroup aria-label='Entry actions'>
-                    {!isSingle && document && (
-                        <DeleteDialog
-                          title='Delete this entry?'
-                          description={<><span className='font-medium text-foreground'>{page.name} #{document.id}</span> will be deleted. This can&apos;t be undone.</>}
-                          disabled={isPending}
-                          onDelete={() => deleteDocument(page.id, document.id)}
-                        />
-                    )}
-                    {/* A new entry has no saved version to go back to */}
-                    {document && <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>}
-                    {/* A saved entry can only be saved again once something changed */}
-                    <Button type='submit' disabled={isPending || (Boolean(document) && !isChanged)}>{isPending ? 'Saving...' : 'Save'}</Button>
-                </ButtonGroup>
-            </FormHeader>
-            {result?.message && <p role='status' className='text-red-500 text-sm'>{result.message}</p>}
-            <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3'>
-                {fields.map((field) => (
-                    <div key={field.id} className={field.type === 'textarea' ? 'col-span-full grid content-start gap-2' : 'grid content-start gap-2'}>
-                        <Label htmlFor={`${formId}-${field.id}`}>{field.label}{field.required && <span className='text-red-500'>*</span>}</Label>
-                        <FieldInput id={`${formId}-${field.id}`} field={field} value={value[field.id]} onChange={(next, isTyping) => change({ [field.id]: next }, isTyping ? String(field.id) : undefined)}/>
-                        {result?.errors?.[field.id] && <p className='text-red-500 text-sm'>{result.errors[field.id]}</p>}
-                    </div>
-                ))}
-            </div>
+        <form action={action} onReset={(event) => event.preventDefault()}>
+            <FormCard>
+                <FormHeader title={isSingle ? page.name : document ? `${page.name} #${document.id}` : `New ${page.name}`} isUpdated={Boolean(document) && isChanged}>
+                    <ButtonGroup aria-label='Entry actions'>
+                        {!isSingle && document && (
+                            <DeleteDialog
+                              title='Delete this entry?'
+                              description={<><span className='font-medium text-foreground'>{page.name} #{document.id}</span> will be deleted. This can&apos;t be undone.</>}
+                              disabled={isPending}
+                              onDelete={() => deleteDocument(page.id, document.id)}
+                            />
+                        )}
+                        {/* A new entry has no saved version to go back to */}
+                        {document && <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>}
+                        {/* A saved entry can only be saved again once something changed */}
+                        <Button type='submit' disabled={isPending || (Boolean(document) && !isChanged)}>{isPending ? 'Saving...' : 'Save'}</Button>
+                    </ButtonGroup>
+                </FormHeader>
+                {result?.message && <p role='status' className='text-red-500 text-sm'>{result.message}</p>}
+                <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3'>
+                    {fields.map((field) => (
+                        <div key={field.id} className={field.type === 'textarea' ? 'col-span-full grid content-start gap-2' : 'grid content-start gap-2'}>
+                            <Label htmlFor={`${formId}-${field.id}`}>{field.label}{field.required && <span className='text-red-500'>*</span>}</Label>
+                            <FieldInput id={`${formId}-${field.id}`} field={field} value={value[field.id]} onChange={(next, isTyping) => change({ [field.id]: next }, isTyping ? String(field.id) : undefined)}/>
+                            {result?.errors?.[field.id] && <p className='text-red-500 text-sm'>{result.errors[field.id]}</p>}
+                        </div>
+                    ))}
+                </div>
+            </FormCard>
         </form>
     )
 }

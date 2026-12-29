@@ -31,7 +31,7 @@ export default function ThemeDialog({ open, onOpenChange }: ThemeDialogProps){
                     {themeNames.map((name) => {
                         const { label, Icon } = themes[name]
                         return(
-                            <Label key={name} className='cursor-pointer rounded-lg border p-3 has-data-checked:border-primary has-data-checked:bg-muted/50'>
+                            <Label key={name} className='cursor-pointer rounded-2xl border p-4 has-data-checked:border-primary has-data-checked:bg-muted/50'>
                                 <Icon className='size-4'/>
                                 <span className='flex-1'>{label}</span>
                                 <RadioGroupItem value={name}/>

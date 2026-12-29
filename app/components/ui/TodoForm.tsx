@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import DeleteDialog from './DeleteDialog'
+import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
 import { deleteTodo, type TodoFormState } from '@/app/actions/todos'
@@ -47,86 +48,88 @@ export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
-            <FormHeader title={todo ? `Todo #${todo.id}` : value.subject.trim() || 'New todo'} description={todo?.subject} isUpdated={Boolean(todo) && isChanged}>
-                <ButtonGroup aria-label='Todo actions'>
-                    {todo && (
-                        <>
-                            <DeleteDialog
-                              title='Delete this todo?'
-                              description={<><span className='font-medium text-foreground'>{todo.subject}</span> will be deleted. This can&apos;t be undone.</>}
-                              disabled={isPending}
-                              onDelete={() => deleteTodo(todo.id)}
-                            />
-                            <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
-                        </>
-                    )}
-                    {/* A saved todo can only be saved again once something changed */}
-                    <Button type='submit' disabled={isPending || (Boolean(todo) && !isChanged)}>{todo ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
-                </ButtonGroup>
-            </FormHeader>
-            {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
-            <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
-                <div className='grid content-start gap-2'>
-                    <Label htmlFor='todo-subject'>Subject</Label>
-                    <Input
-                      id='todo-subject'
-                      name='subject'
-                      type='text'
-                      placeholder='What needs to be done?'
-                      value={value.subject}
-                      onChange={(event) => change({ subject: event.target.value }, 'subject')}
-                      maxLength={255}
-                      required
-                    />
-                    {result?.errors?.subject && <p className='text-red-500 text-sm'>{result.errors.subject[0]}</p>}
-                </div>
-                {todo && (
+        <form action={action} onReset={(event) => event.preventDefault()}>
+            <FormCard>
+                <FormHeader title={todo ? `Todo #${todo.id}` : value.subject.trim() || 'New todo'} description={todo?.subject} isUpdated={Boolean(todo) && isChanged}>
+                    <ButtonGroup aria-label='Todo actions'>
+                        {todo && (
+                            <>
+                                <DeleteDialog
+                                  title='Delete this todo?'
+                                  description={<><span className='font-medium text-foreground'>{todo.subject}</span> will be deleted. This can&apos;t be undone.</>}
+                                  disabled={isPending}
+                                  onDelete={() => deleteTodo(todo.id)}
+                                />
+                                <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
+                            </>
+                        )}
+                        {/* A saved todo can only be saved again once something changed */}
+                        <Button type='submit' disabled={isPending || (Boolean(todo) && !isChanged)}>{todo ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
+                    </ButtonGroup>
+                </FormHeader>
+                {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
+                <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
                     <div className='grid content-start gap-2'>
-                        <Label htmlFor='todo-done'>Done</Label>
-                        <div className='flex h-8 items-center'>
-                            <Checkbox id='todo-done' name='done' checked={value.done} onCheckedChange={(done) => change({ done })}/>
-                        </div>
+                        <Label htmlFor='todo-subject'>Subject</Label>
+                        <Input
+                          id='todo-subject'
+                          name='subject'
+                          type='text'
+                          placeholder='What needs to be done?'
+                          value={value.subject}
+                          onChange={(event) => change({ subject: event.target.value }, 'subject')}
+                          maxLength={255}
+                          required
+                        />
+                        {result?.errors?.subject && <p className='text-red-500 text-sm'>{result.errors.subject[0]}</p>}
                     </div>
-                )}
-                <div className='grid content-start gap-2'>
-                    <Label htmlFor='todo-due-date'>Due date</Label>
-                    <Input
-                      id='todo-due-date'
-                      name='dueDate'
-                      type='date'
-                      className='dark:scheme-dark'
-                      value={value.dueDate}
-                      onChange={(event) => change({ dueDate: event.target.value }, 'dueDate')}
-                    />
-                    {result?.errors?.dueDate && <p className='text-red-500 text-sm'>{result.errors.dueDate[0]}</p>}
+                    {todo && (
+                        <div className='grid content-start gap-2'>
+                            <Label htmlFor='todo-done'>Done</Label>
+                            <div className='flex h-9 items-center'>
+                                <Checkbox id='todo-done' name='done' checked={value.done} onCheckedChange={(done) => change({ done })}/>
+                            </div>
+                        </div>
+                    )}
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='todo-due-date'>Due date</Label>
+                        <Input
+                          id='todo-due-date'
+                          name='dueDate'
+                          type='date'
+                          className='dark:scheme-dark'
+                          value={value.dueDate}
+                          onChange={(event) => change({ dueDate: event.target.value }, 'dueDate')}
+                        />
+                        {result?.errors?.dueDate && <p className='text-red-500 text-sm'>{result.errors.dueDate[0]}</p>}
+                    </div>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='todo-priority'>Priority</Label>
+                        <Select name='priority' items={priorityItems} value={value.priority} onValueChange={(priority) => priority && change({ priority })}>
+                            <SelectTrigger id='todo-priority' className='w-full'>
+                                <SelectValue/>
+                            </SelectTrigger>
+                            <SelectContent>
+                                {priorityItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        {result?.errors?.priority && <p className='text-red-500 text-sm'>{result.errors.priority[0]}</p>}
+                    </div>
+                    <div className='col-span-full grid content-start gap-2'>
+                        <Label htmlFor='todo-description'>Description</Label>
+                        <Textarea
+                          id='todo-description'
+                          name='description'
+                          placeholder='Add more details'
+                          value={value.description}
+                          onChange={(event) => change({ description: event.target.value }, 'description')}
+                          maxLength={5000}
+                          rows={5}
+                        />
+                        {result?.errors?.description && <p className='text-red-500 text-sm'>{result.errors.description[0]}</p>}
+                    </div>
                 </div>
-                <div className='grid content-start gap-2'>
-                    <Label htmlFor='todo-priority'>Priority</Label>
-                    <Select name='priority' items={priorityItems} value={value.priority} onValueChange={(priority) => priority && change({ priority })}>
-                        <SelectTrigger id='todo-priority' className='w-full'>
-                            <SelectValue/>
-                        </SelectTrigger>
-                        <SelectContent>
-                            {priorityItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                    {result?.errors?.priority && <p className='text-red-500 text-sm'>{result.errors.priority[0]}</p>}
-                </div>
-                <div className='col-span-full grid content-start gap-2'>
-                    <Label htmlFor='todo-description'>Description</Label>
-                    <Textarea
-                      id='todo-description'
-                      name='description'
-                      placeholder='Add more details'
-                      value={value.description}
-                      onChange={(event) => change({ description: event.target.value }, 'description')}
-                      maxLength={5000}
-                      rows={5}
-                    />
-                    {result?.errors?.description && <p className='text-red-500 text-sm'>{result.errors.description[0]}</p>}
-                </div>
-            </div>
+            </FormCard>
         </form>
     )
 }

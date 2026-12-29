@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { Card } from '@/components/ui/card'
 import { DashboardCard, DashboardCardContent } from './DashboardCard'
 import { DashboardSectionSkeleton } from './Skeletons'
 import { previewSections } from '@/app/actions/dashboard'
@@ -34,7 +35,7 @@ export default function DashboardPreview({ columns, sections, pages }: Dashboard
     }, [missing])
 
     if(sections.length === 0){
-        return <p className='rounded-lg border p-8 text-center text-sm text-muted-foreground'>There is nothing on the dashboard yet.</p>
+        return <Card className='p-8 text-center text-muted-foreground'>There is nothing on the dashboard yet.</Card>
     }
 
     return(
@@ -49,7 +50,7 @@ export default function DashboardPreview({ columns, sections, pages }: Dashboard
                             {sectionData
                                 ? <DashboardCardContent data={sectionData} route={page.route}/>
                                 : hasError
-                                    ? <p className='px-4 text-red-500'>Could not load the preview.</p>
+                                    ? <p className='px-(--card-spacing) text-red-500'>Could not load the preview.</p>
                                     : <DashboardSectionSkeleton/>}
                         </DashboardCard>
                     )

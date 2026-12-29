@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import TableSearch from './TableSearch'
 import { setTodoDone, updateTodoOrder } from '@/app/actions/todos'
@@ -82,7 +83,7 @@ function SortHead({ column, label, sort, onSort, className }: SortHeadProps){
 
     return(
         <TableHead className={className} aria-sort={!current ? 'none' : current.isDescending ? 'descending' : 'ascending'}>
-            <Button size='sm' variant='ghost' className='-ml-2.5' onClick={handleClick}>
+            <Button size='sm' variant='ghost' className='-ml-3' onClick={handleClick}>
                 {label}
                 {current && (current.isDescending ? <RiArrowDownLine/> : <RiArrowUpLine/>)}
             </Button>
@@ -197,7 +198,7 @@ export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], 
                 </div>
             </div>
             {error && <p className='text-red-500 text-sm'>{error}</p>}
-            <div className='rounded-lg border'>
+            <TableCard>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -215,7 +216,7 @@ export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], 
                         {visibleTodos.length === 0 && <TableEmptyRow colSpan={7}>{todos.length === 0 ? 'No todos yet.' : filteredTodos.length === 0 ? filter.emptyMessage : 'No todos match your search.'}</TableEmptyRow>}
                     </TableBody>
                 </Table>
-            </div>
+            </TableCard>
         </div>
     )
 }
