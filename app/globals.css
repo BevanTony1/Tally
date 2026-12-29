@@ -135,6 +135,9 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    /* A slim bar in the theme's grey, without the track the browser draws behind it */
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 40%, transparent) transparent;
   }
   body {
     @apply bg-background text-foreground;

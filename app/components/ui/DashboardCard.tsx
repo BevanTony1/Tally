@@ -17,7 +17,8 @@ type DashboardCardProps = {
 
 export function DashboardCard({ title, route, className, children }: DashboardCardProps){
     return(
-        <Card className={cn('gap-2 pb-0', className)}>
+        // The space at the bottom keeps the rounded corners from cutting off the scrollbar
+        <Card className={cn('gap-2 pb-2', className)}>
             <CardHeader>
                 <CardTitle className='min-w-0 truncate' title={title}>{title}</CardTitle>
                 <CardAction>
