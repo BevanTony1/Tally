@@ -1,5 +1,6 @@
 'use client'
 import { useActionState, useState } from 'react'
+import { RiInformationLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -7,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import DeleteItemButton from './DeleteItemButton'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
@@ -17,6 +19,8 @@ import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 
 const unitItems = unitNames.map((name) => ({ value: name, label: units[name].label }))
+
+const hasStockHelp = 'Leave this off for things you don\'t keep, like services.'
 
 type ItemFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
@@ -107,10 +111,16 @@ export default function ItemForm({ action: saveAction, item, canDelete }: ItemFo
                         {errorText('price')}
                     </div>
                     <div className='grid content-start gap-2'>
-                        <Label htmlFor='item-has-stock'>Has stock</Label>
-                        <div className='flex h-9 items-center gap-3'>
+                        <div className='flex items-center gap-1'>
+                            <Label htmlFor='item-has-stock'>Has stock</Label>
+                            <Tooltip>
+                                {/* The margin keeps this row as high as the other labels. Screen readers get the text from the label. */}
+                                <TooltipTrigger render={<Button size='icon-xs' variant='ghost' className='-my-1.5 text-muted-foreground' aria-label={`About Has stock: ${hasStockHelp}`}/>}><RiInformationLine/></TooltipTrigger>
+                                <TooltipContent>{hasStockHelp}</TooltipContent>
+                            </Tooltip>
+                        </div>
+                        <div className='flex h-9 items-center'>
                             <Checkbox id='item-has-stock' name='hasStock' checked={value.hasStock} onCheckedChange={(hasStock) => change({ hasStock })}/>
-                            <span className='text-sm text-muted-foreground'>Leave this off for things you don&apos;t keep, like services.</span>
                         </div>
                         {errorText('hasStock')}
                     </div>
