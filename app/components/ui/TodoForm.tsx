@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import DatePicker from './DatePicker'
 import DeleteDialog from './DeleteDialog'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
@@ -93,14 +94,13 @@ export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
                         </div>
                     )}
                     <div className='grid content-start gap-2'>
-                        <Label htmlFor='todo-due-date'>Due date</Label>
-                        <Input
+                        <Label id='todo-due-date-label' htmlFor='todo-due-date'>Due date</Label>
+                        <DatePicker
                           id='todo-due-date'
                           name='dueDate'
-                          type='date'
-                          className='dark:scheme-dark'
+                          labelId='todo-due-date-label'
                           value={value.dueDate}
-                          onChange={(event) => change({ dueDate: event.target.value }, 'dueDate')}
+                          onChange={(dueDate) => change({ dueDate })}
                         />
                         {result?.errors?.dueDate && <p className='text-red-500 text-sm'>{result.errors.dueDate[0]}</p>}
                     </div>
