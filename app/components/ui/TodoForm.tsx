@@ -2,7 +2,6 @@
 import { useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -13,17 +12,18 @@ import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
 import { deleteTodo, type TodoFormState } from '@/app/actions/todos'
-import { defaultPriority, priorities, priorityNames, type Priority } from '@/app/lib/todo-options'
+import { defaultPriority, defaultTodoStatus, priorities, priorityNames, todoStatuses, todoStatusNames, type Priority, type TodoStatus } from '@/app/lib/todo-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 
 const priorityItems = priorityNames.map((name) => ({ value: name, label: priorities[name].label }))
+const statusItems = todoStatusNames.map((name) => ({ value: name, label: todoStatuses[name].label }))
 
 type TodoFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
     action: (prevState: TodoFormState, formData: FormData) => Promise<TodoFormState>
     // The saved todo, or nothing when creating one
-    todo?: { id: number, subject: string, description: string, dueDate: string | null, priority: Priority, done: boolean }
+    todo?: { id: number, subject: string, description: string, dueDate: string | null, priority: Priority, status: TodoStatus }
 }
 
 export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
@@ -34,7 +34,7 @@ export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
             description: todo?.description ?? '',
             dueDate: todo?.dueDate ?? '',
             priority: todo?.priority ?? defaultPriority,
-            done: todo?.done ?? false
+            status: todo?.status ?? defaultTodoStatus
         },
         // Without JavaScript the page reloads, so what was typed comes back from the server
         initial: data?.inputs
@@ -85,14 +85,18 @@ export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
                         />
                         {result?.errors?.subject && <p className='text-red-500 text-sm'>{result.errors.subject[0]}</p>}
                     </div>
-                    {todo && (
-                        <div className='grid content-start gap-2'>
-                            <Label htmlFor='todo-done'>Done</Label>
-                            <div className='flex h-9 items-center'>
-                                <Checkbox id='todo-done' name='done' checked={value.done} onCheckedChange={(done) => change({ done })}/>
-                            </div>
-                        </div>
-                    )}
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='todo-status'>Status</Label>
+                        <Select name='status' items={statusItems} value={value.status} onValueChange={(status) => status && change({ status })}>
+                            <SelectTrigger id='todo-status' className='w-full'>
+                                <SelectValue/>
+                            </SelectTrigger>
+                            <SelectContent>
+                                {statusItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        {result?.errors?.status && <p className='text-red-500 text-sm'>{result.errors.status[0]}</p>}
+                    </div>
                     <div className='grid content-start gap-2'>
                         <Label id='todo-due-date-label' htmlFor='todo-due-date'>Due date</Label>
                         <DatePicker
