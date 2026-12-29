@@ -2,7 +2,7 @@ import 'server-only'
 import { getDocuments, getFields, getItems, getTodos } from './dal'
 import type { SectionData } from './dashboard-grid'
 import { formatValue } from './field-types'
-import { priorities } from './todo-options'
+import { priorities, todoStatuses } from './todo-options'
 
 // A section is a preview, the page itself shows every field
 const columnLimit = 4
@@ -16,7 +16,7 @@ export async function getSectionData(page: { id: number, route: string }): Promi
         const todos = await getTodos(rowLimit + 1)
         return {
             columns: [{ key: 'subject', label: 'Subject' }, { key: 'due', label: 'Due' }, { key: 'priority', label: 'Priority' }, { key: 'description', label: 'Description' }],
-            rows: todos.slice(0, rowLimit).map((todo) => ({ id: todo.id, cells: [todo.subject, todo.dueDate ?? '', priorities[todo.priority].label, todo.description], isDone: todo.done })),
+            rows: todos.slice(0, rowLimit).map((todo) => ({ id: todo.id, cells: [todo.subject, todo.dueDate ?? '', priorities[todo.priority].label, todo.description], closedAs: todoStatuses[todo.status].isClosed ? todoStatuses[todo.status].label : undefined })),
             hasMore: todos.length > rowLimit,
             emptyMessage: 'No todos yet.'
         }
