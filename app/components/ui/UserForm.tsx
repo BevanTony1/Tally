@@ -7,21 +7,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import { createUser } from '@/app/actions/users'
+import { roleNames, roles, type Role } from '@/app/lib/roles'
 
-type UserFormProps = {
-    roles: { id: number, name: string }[]
-    // The role that is chosen at first
-    defaultRoleId?: number
-}
+const items = roleNames.map((role) => ({ value: role, label: roles[role].label }))
 
-export default function UserForm({ roles, defaultRoleId }: UserFormProps){
+export default function UserForm(){
     const [data, action, isPending] = useActionState(createUser, null)
     // Without JavaScript the page reloads, so what was typed comes back from the server
     const [name, setName] = useState(data?.inputs.name ?? '')
     const [email, setEmail] = useState(data?.inputs.email ?? '')
     const [password, setPassword] = useState('')
-    const [role, setRole] = useState<string | null>(data?.inputs.roleId || (defaultRoleId === undefined ? null : String(defaultRoleId)))
-    const items = roles.map((role) => ({ value: String(role.id), label: role.name }))
+    const [role, setRole] = useState<Role>('member')
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
@@ -48,15 +44,15 @@ export default function UserForm({ roles, defaultRoleId }: UserFormProps){
                     </div>
                     <div className='grid content-start gap-2'>
                         <Label htmlFor='user-role'>Role</Label>
-                        <Select name='roleId' items={items} value={role} onValueChange={(role) => role && setRole(role)} required>
+                        <Select name='role' items={items} value={role} onValueChange={(role) => role && setRole(role)}>
                             <SelectTrigger id='user-role' className='w-full'>
-                                <SelectValue placeholder='Select a role'/>
+                                <SelectValue/>
                             </SelectTrigger>
                             <SelectContent>
                                 {items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                             </SelectContent>
                         </Select>
-                        {data?.errors.roleId && <p className='text-red-500 text-sm'>{data.errors.roleId[0]}</p>}
+                        {data?.errors.role && <p className='text-red-500 text-sm'>{data.errors.role[0]}</p>}
                     </div>
                 </div>
             </FormCard>

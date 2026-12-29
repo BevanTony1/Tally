@@ -1,13 +1,12 @@
 'use server'
 import * as z from 'zod'
 import { db } from '@/db/index'
-import { roleTable, userTable } from '@/db/schema'
+import { userTable } from '@/db/schema'
 import bcrypt from "bcrypt";
 import { createSession, deleteSession } from '../lib/session';
 import { redirect, RedirectType } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 import { emailSchema } from '../lib/new-user';
-import { roleKeys } from '../lib/roles';
 
 const SignUpSchema = z.object({
     name: z.string().min(1, 'Name is required'),
@@ -50,13 +49,11 @@ export async function signup(prevState: unknown, formData: FormData){
 
     const hash = bcrypt.hashSync(password, 10);
 
-    const [role] = await db.select({ id: roleTable.id }).from(roleTable).where(eq(roleTable.key, roleKeys.signUp)).limit(1)
     const user = await db.insert(userTable).values({
         name: name,
         email: email,
-        password: hash,
-        // Always the same role, the first super admin comes from npm run create-super-admin
-        roleId: role?.id
+        // Always a member, the first super admin comes from npm run create-super-admin
+        password: hash
     }).returning({ userId: userTable.id, sessionVersion: userTable.sessionVersion })
     await createSession(user[0].userId, user[0].sessionVersion)
     redirect('/dashboard', RedirectType.replace)

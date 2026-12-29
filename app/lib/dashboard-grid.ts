@@ -7,8 +7,8 @@ export const defaultSectionHeight = 2
 export type SectionData = {
     // Empty when the page has no fields
     columns: { key: string, label: string }[]
-    // Rows that need no more work are crossed out. This is their status, like Done.
-    rows: { id: number, cells: string[], closedAs?: string }[]
+    // Done rows are crossed out.
+    rows: { id: number, cells: string[], isDone?: boolean }[]
     // Whether the page has more entries than these
     hasMore: boolean
     emptyMessage: string

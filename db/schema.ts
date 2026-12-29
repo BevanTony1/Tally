@@ -1,10 +1,8 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
-import type { Unit } from '@/app/lib/item-options'
-import type { RecordScope } from '@/app/lib/page-access'
-import type { RoleKey } from '@/app/lib/roles'
-import type { Priority, TodoOrder, TodoStatus } from '@/app/lib/todo-options'
+import type { Role } from '@/app/lib/roles'
+import type { Priority, TodoOrder } from '@/app/lib/todo-options'
 
 // When a row was created and last modified. Drizzle sets updatedAt on every update.
 const timestamps = {
@@ -12,29 +10,18 @@ const timestamps = {
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }
 
-export const roleTable = pgTable('roles', {
-    id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    name: varchar({ length: 255 }).notNull().unique(),
-    // Only for the roles the app itself needs, see app/lib/roles.ts
-    key: varchar({ length: 50 }).$type<RoleKey>().unique(),
-    ...timestamps,
-})
-
 export const userTable = pgTable('users', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     name: varchar({ length: 255 }).notNull(),
     email: varchar({ length: 255 }).notNull().unique(),
     password: varchar({ length: 255}).notNull(),
-    // Not used anymore, roleId replaced it. Still here so versions of the app from before that keep working.
-    role: varchar({ length: 50 }).notNull().default('member'),
-    // Without a role, someone can only open the dashboard and their profile
-    roleId: integer('role_id').references(() => roleTable.id),
+    role: varchar({ length: 50 }).$type<Role>().notNull().default('member'),
     // What their todos show first
     todoOrder: varchar('todo_order', { length: 50 }).$type<TodoOrder>().notNull().default('newest'),
     // Goes up when the password changes, which ends the sessions from before
     sessionVersion: integer('session_version').notNull().default(0),
     ...timestamps,
-}, (table) => [index().on(table.roleId)])
+})
 
 export const sectionTable = pgTable('sections', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -53,17 +40,6 @@ export const pagetable = pgTable('pages', {
     position: integer().notNull().default(0),
     ...timestamps,
 })
-
-// The pages a role can open, and what it can do there. Super admins can open every page without being in here.
-export const rolePageTable = pgTable('role_pages', {
-    roleId: integer('role_id').notNull().references(() => roleTable.id, { onDelete: 'cascade' }),
-    pageId: integer('page_id').notNull().references(() => pagetable.id, { onDelete: 'cascade' }),
-    records: varchar({ length: 50 }).$type<RecordScope>().notNull().default('all'),
-    canCreate: boolean('can_create').notNull().default(false),
-    canEdit: boolean('can_edit').notNull().default(false),
-    canDelete: boolean('can_delete').notNull().default(false),
-    ...timestamps,
-}, (table) => [primaryKey({ columns: [table.roleId, table.pageId] }), index().on(table.pageId)])
 
 // What users fill in on a page
 export const fieldTable = pgTable('fields', {
@@ -112,29 +88,9 @@ export const todoTable = pgTable('todos', {
     userId: integer('user_id').notNull().references(() => userTable.id, { onDelete: 'cascade' }),
     subject: varchar({ length: 255 }).notNull(),
     description: text().notNull().default(''),
-    status: varchar({ length: 50 }).$type<TodoStatus>().notNull().default('todo'),
-    // Replaced by status. Only kept up to date for versions of the app from before that, a later migration can drop it.
     done: boolean().notNull().default(false),
     // A day without a time, like 2026-12-28
     dueDate: date('due_date', { mode: 'string' }),
     priority: varchar({ length: 50 }).$type<Priority>().notNull().default('medium'),
     ...timestamps,
 }, (table) => [index().on(table.userId)])
-
-// What is bought, stored or sold. Everyone shares these, and a role decides who sees which.
-export const itemTable = pgTable('items', {
-    id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    name: varchar({ length: 255 }).notNull(),
-    // Always in capitals
-    sku: varchar({ length: 64 }).notNull().unique(),
-    unit: varchar({ length: 50 }).$type<Unit>().notNull().default('piece'),
-    category: varchar({ length: 255 }).notNull().default(''),
-    // For one unit
-    price: numeric({ precision: 12, scale: 2 }),
-    // Not for services, for example
-    hasStock: boolean('has_stock').notNull().default(true),
-    description: text().notNull().default(''),
-    // Empty once that user was deleted
-    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
-    ...timestamps,
-}, (table) => [index().on(table.createdById)])

@@ -6,32 +6,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
-import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { updateUserRole } from '@/app/actions/users'
+import { roleNames, roles, type Role } from '@/app/lib/roles'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
-type User = { id: number, name: string, email: string, roleId: number | null }
-type Role = { id: number, name: string }
+type User = { id: number, name: string, email: string, role: Role }
 
-const getSearchColumns = (roles: Role[]): SearchColumn<User>[] => [
+const searchColumns: SearchColumn<User>[] = [
     { key: 'name', label: 'Name', getText: (user) => user.name },
     { key: 'email', label: 'Email', getText: (user) => user.email },
-    { key: 'role', label: 'Role', getText: (user) => roles.find((role) => role.id === user.roleId)?.name ?? 'No role' }
+    { key: 'role', label: 'Role', getText: (user) => roles[user.role].label }
 ]
 
-function UserRow({ user, index, roles, isSelf }: { user: User, index: number, roles: Role[], isSelf: boolean }){
-    const items = roles.map((role) => ({ value: String(role.id), label: role.name }))
-    const [roleId, setRoleId] = useOptimistic(user.roleId === null ? null : String(user.roleId))
+const items = roleNames.map((role) => ({ value: role, label: roles[role].label }))
+
+function UserRow({ user, isSelf }: { user: User, isSelf: boolean }){
+    const [role, setRole] = useOptimistic(user.role)
     const [error, setError] = useState<string | null>(null)
     const [isPending, startTransition] = useTransition()
 
-    const handleChange = (newRoleId: string | null) => {
-        if(!newRoleId) return
+    const handleChange = (newRole: Role | null) => {
+        if(!newRole) return
         startTransition(async () => {
-            setRoleId(newRoleId)
+            setRole(newRole)
             try {
-                const result = await updateUserRole(user.id, Number(newRoleId))
+                const result = await updateUserRole(user.id, newRole)
                 setError(result.success ? null : result.message)
             } catch (error) {
                 // Next.js redirects by throwing, for example when signed out
@@ -43,16 +43,15 @@ function UserRow({ user, index, roles, isSelf }: { user: User, index: number, ro
 
     return(
         <TableRow>
-            <TableIndexCell index={index}/>
             <TableCell className='font-medium'>
                 <Link href={`/user/${user.id}`} className='hover:underline'>{user.name}</Link>{isSelf && ' (you)'}
             </TableCell>
             <TableCell className='text-muted-foreground'>{user.email}</TableCell>
             <TableCell>
                 {/* Super admins can't change their own role, so there is always one left */}
-                <Select items={items} value={roleId} onValueChange={handleChange} disabled={isSelf || isPending}>
-                    <SelectTrigger className='w-44' aria-label={`Role of ${user.name}`}>
-                        <SelectValue placeholder='No role'/>
+                <Select items={items} value={role} onValueChange={handleChange} disabled={isSelf || isPending}>
+                    <SelectTrigger className='w-36' aria-label={`Role of ${user.name}`}>
+                        <SelectValue/>
                     </SelectTrigger>
                     <SelectContent>
                         {items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
@@ -64,8 +63,8 @@ function UserRow({ user, index, roles, isSelf }: { user: User, index: number, ro
     )
 }
 
-export default function UserList({ users, roles, currentUserId }: { users: User[], roles: Role[], currentUserId: number }){
-    const { results, search } = useTableSearch(users, getSearchColumns(roles))
+export default function UserList({ users, currentUserId }: { users: User[], currentUserId: number }){
+    const { results, search } = useTableSearch(users, searchColumns)
 
     return(
         <div className='flex flex-col gap-3'>
@@ -74,15 +73,14 @@ export default function UserList({ users, roles, currentUserId }: { users: User[
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableIndexHead/>
                             <TableHead>Name</TableHead>
                             <TableHead>Email</TableHead>
-                            <TableHead className='w-48'>Role</TableHead>
+                            <TableHead className='w-40'>Role</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {results.map((user, index) => <UserRow key={user.id} user={user} index={index} roles={roles} isSelf={user.id === currentUserId}/>)}
-                        {results.length === 0 && <TableEmptyRow colSpan={4}>No users match your search.</TableEmptyRow>}
+                        {results.map((user) => <UserRow key={user.id} user={user} isSelf={user.id === currentUserId}/>)}
+                        {results.length === 0 && <TableEmptyRow colSpan={3}>No users match your search.</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

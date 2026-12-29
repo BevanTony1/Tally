@@ -48,7 +48,7 @@ export default function ProfileForm({ user }: { user: { name: string, email: str
                     <div className='grid content-start gap-2'>
                         <Label htmlFor='profile-email'>Email</Label>
                         <Input id='profile-email' type='email' value={user.email} autoComplete='email' aria-describedby='profile-email-help' className='text-muted-foreground' readOnly/>
-                        <p id='profile-email-help' className='text-sm text-muted-foreground'>Only an administrator can change your email.</p>
+                        <p id='profile-email-help' className='text-sm text-muted-foreground'>Only a super admin can change your email.</p>
                     </div>
                 </div>
             </FormCard>

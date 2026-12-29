@@ -1,7 +1,8 @@
 import SidebarNav from "./SidebarNav"
-import { getPageAccess, getPagesBySection } from "@/app/lib/dal"
+import { getPagesBySection, getUserData } from "@/app/lib/dal"
+import { canManagePages } from "@/app/lib/roles"
 
 export default async function SidebarPages(){
-  const [groups, managesPages] = await Promise.all([getPagesBySection(), getPageAccess('/page')])
-  return <SidebarNav groups={groups} canEdit={managesPages !== null}/>
+  const [groups, user] = await Promise.all([getPagesBySection(), getUserData()])
+  return <SidebarNav groups={groups} canEdit={canManagePages(user?.role)}/>
 }

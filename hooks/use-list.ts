@@ -5,7 +5,6 @@ import useSWR, { mutate } from 'swr'
 export const listKeys = {
     dashboard: '/api/lists/dashboard',
     todos: '/api/lists/todos',
-    items: '/api/lists/items',
     pages: '/api/lists/pages',
     entries: (path: string, pageNumber: number) => `/api/lists/entries?${new URLSearchParams({ path, page: String(pageNumber) })}`
 }

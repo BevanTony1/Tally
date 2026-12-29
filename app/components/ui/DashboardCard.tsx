@@ -44,11 +44,11 @@ export function DashboardCardContent({ data, route }: { data: SectionData, route
             </TableHeader>
             <TableBody>
                 {data.rows.map((row) => (
-                    <TableRow key={row.id} className={cn(row.closedAs && 'text-muted-foreground line-through')}>
+                    <TableRow key={row.id} className={cn(row.isDone && 'text-muted-foreground line-through')}>
                         {row.cells.map((text, index) => (
                             <TableCell key={data.columns[index].key} className='max-w-48 truncate first:pl-(--card-spacing) last:pr-(--card-spacing)'>
                                 {/* Without a value there would be nothing to click */}
-                                {index === 0 ? <Link href={`${route}/${row.id}`} className='font-medium hover:underline'>{text || `#${row.id}`}{row.closedAs && <span className='sr-only'> ({row.closedAs})</span>}</Link> : text}
+                                {index === 0 ? <Link href={`${route}/${row.id}`} className='font-medium hover:underline'>{text || `#${row.id}`}{row.isDone && <span className='sr-only'> (done)</span>}</Link> : text}
                             </TableCell>
                         ))}
                     </TableRow>
