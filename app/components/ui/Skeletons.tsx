@@ -197,7 +197,7 @@ export function TodoListSkeleton(){
     <div role="status" aria-label="Loading todos" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Skeleton className="h-9 w-full max-w-md"/>
-        <Skeleton className="h-9 w-44"/>
+        <Skeleton className="h-9 w-48"/>
         <Skeleton className="h-9 w-66"/>
       </div>
       <TableCard>
@@ -205,12 +205,11 @@ export function TodoListSkeleton(){
           <TableHeader>
             <TableRow>
               <TableIndexHead/>
-              <TableHead className="w-10"/>
               <TableHead>Subject</TableHead>
               <TableHead>Description</TableHead>
-              <TableHead className="w-44">Due</TableHead>
+              <TableHead className="w-28">Due</TableHead>
               <TableHead className="w-24">Priority</TableHead>
-              <TableHead className="w-24">Status</TableHead>
+              <TableHead className="w-60">Status</TableHead>
               <TableHead className="w-12"/>
             </TableRow>
           </TableHeader>
@@ -218,12 +217,11 @@ export function TodoListSkeleton(){
             {tableRows.slice(0, 3).map((width) => (
               <TableRow key={width}>
                 <TableCell><Skeleton className="h-4 w-4"/></TableCell>
-                <TableCell><Skeleton className="size-4"/></TableCell>
                 <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
                 <TableCell><Skeleton className="h-4 w-40"/></TableCell>
                 <TableCell><Skeleton className="h-4 w-20"/></TableCell>
                 <TableCell><Skeleton className="h-4 w-14"/></TableCell>
-                <TableCell><Skeleton className="h-5 w-12 rounded-4xl"/></TableCell>
+                <TableCell><Skeleton className="h-8 w-34 rounded-4xl"/></TableCell>
                 <TableCell><Skeleton className="size-8"/></TableCell>
               </TableRow>
             ))}

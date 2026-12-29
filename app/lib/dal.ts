@@ -11,7 +11,7 @@ import { defaultDashboardColumns } from './dashboard-grid'
 import { fullAccess, toPageAccess, type PageAccess, type PageAction } from './page-access'
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
 import { roleKeys } from './roles'
-import { priorities, priorityNames, type TodoOrder } from './todo-options'
+import { priorities, priorityNames, todoStatuses, todoStatusNames, type TodoOrder } from './todo-options'
 
 // The signed cookie, and the user it belongs to. The user is null once they were deleted or their password changed.
 const loadSession = cache(async() => {
@@ -127,15 +127,16 @@ export const getUsers = cache(async() => {
     return db.select({ id: userTable.id, name: userTable.name, email: userTable.email, roleId: userTable.roleId }).from(userTable).orderBy(asc(userTable.id))
 })
 
-const todoColumns = { id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, dueDate: todoTable.dueDate, priority: todoTable.priority, updatedAt: todoTable.updatedAt }
+const todoColumns = { id: todoTable.id, subject: todoTable.subject, description: todoTable.description, status: todoTable.status, dueDate: todoTable.dueDate, priority: todoTable.priority, updatedAt: todoTable.updatedAt }
 
+const closedLast = inArray(todoTable.status, todoStatusNames.filter((name) => todoStatuses[name].isClosed))
 const dueSoonest = sql`${todoTable.dueDate} asc nulls last`
 const highestPriority = sql`case ${todoTable.priority} ${sql.join(priorityNames.map((name) => sql`when ${name} then ${sql.raw(String(priorities[name].rank))}`), sql` `)} end desc`
 
 // Open todos go first, except when the newest do
 const todoOrderBy: Record<TodoOrder, SQL[]> = {
-    due: [asc(todoTable.done), dueSoonest, highestPriority, desc(todoTable.id)],
-    priority: [asc(todoTable.done), highestPriority, dueSoonest, desc(todoTable.id)],
+    due: [closedLast, dueSoonest, highestPriority, desc(todoTable.id)],
+    priority: [closedLast, highestPriority, dueSoonest, desc(todoTable.id)],
     newest: [desc(todoTable.id)]
 }
 

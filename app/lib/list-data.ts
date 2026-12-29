@@ -25,7 +25,7 @@ export async function getDashboardList(){
 export async function getTodoList(){
     const [todos, order] = await Promise.all([getTodos(), getTodoOrder()])
     return {
-        todos: todos.map(({ id, subject, description, done, dueDate, priority }) => ({ id, subject, description, done, dueDate, priority })),
+        todos: todos.map(({ id, subject, description, status, dueDate, priority }) => ({ id, subject, description, status, dueDate, priority })),
         order
     }
 }
