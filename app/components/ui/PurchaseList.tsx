@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import OrderStatusBadge from './OrderStatusBadge'
 import TableCard from './TableCard'
@@ -41,7 +41,9 @@ export default function PurchaseList({ orders, hasOlder }: PurchaseListData){
                             <SelectValue/>
                         </SelectTrigger>
                         <SelectContent>
-                            {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            <SelectGroup>
+                                {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            </SelectGroup>
                         </SelectContent>
                     </Select>
                 </div>
