@@ -9,7 +9,6 @@ import {
     createFilteredRowModel,
     createPaginatedRowModel,
     createSortedRowModel,
-    filterFn_includesString,
     globalFilteringFeature,
     rowPaginationFeature,
     rowSortingFeature,
@@ -38,7 +37,7 @@ const features = tableFeatures({
     filteredRowModel: createFilteredRowModel(),
     paginatedRowModel: createPaginatedRowModel(),
     sortedRowModel: createSortedRowModel(),
-    filterFns: { includesString: filterFn_includesString },
+    filterFns: {},
     sortFns: {}
 })
 
@@ -47,6 +46,8 @@ type SectionRow = SectionData['rows'][number]
 const columnHelper = createColumnHelper<typeof features, SectionRow>()
 
 const pageSize = 10
+
+const noHiddenColumns: ColumnVisibilityState = {}
 
 function compareCells(column: SectionColumn, first: string, second: string){
     if(column.order) return column.order.indexOf(first) - column.order.indexOf(second)
@@ -64,9 +65,14 @@ type SectionTableProps = {
 
 export default function SectionTable({ data, route, title, isCompact }: SectionTableProps){
     const [sorting, setSorting] = useState<SortingState>([])
-    const [globalFilter, setGlobalFilter] = useState('')
-    const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({})
+    const [search, setSearch] = useState('')
+    const [chosenVisibility, setChosenVisibility] = useState<ColumnVisibilityState>(noHiddenColumns)
     const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize })
+
+    // A section can become compact while it is open. Then nothing stays hidden, because the controls to undo that are gone.
+    const columnVisibility = isCompact ? noHiddenColumns : chosenVisibility
+    // The table only searches again when this changes, so it also has the columns to search in
+    const globalFilter = useMemo(() => search && !isCompact ? { text: search.toLowerCase(), columnVisibility } : undefined, [search, isCompact, columnVisibility])
 
     const columns = useMemo(() => columnHelper.columns(data.columns.map((column, index) => columnHelper.accessor(
         // Rows without a value go last either way
@@ -91,12 +97,11 @@ export default function SectionTable({ data, route, title, isCompact }: SectionT
         data: data.rows,
         columns,
         getRowId: (row) => String(row.id),
-        globalFilterFn: 'includesString',
+        globalFilterFn: (row, columnId, filter: { text: string }) => String(row.getValue(columnId) ?? '').toLowerCase().includes(filter.text),
         // By default this goes by the first row, which may have no value
         getColumnCanGlobalFilter: (column) => columnVisibility[column.id] !== false,
         onSortingChange: setSorting,
-        onGlobalFilterChange: setGlobalFilter,
-        onColumnVisibilityChange: setColumnVisibility,
+        onColumnVisibilityChange: setChosenVisibility,
         onPaginationChange: setPagination,
         state: { sorting, globalFilter, columnVisibility, pagination: isCompact ? { pageIndex: 0, pageSize: Math.max(data.rows.length, 1) } : pagination }
     })
@@ -119,8 +124,8 @@ export default function SectionTable({ data, route, title, isCompact }: SectionT
                           type='search'
                           placeholder='Search...'
                           aria-label={`Search ${title}`}
-                          value={globalFilter}
-                          onChange={(event) => table.setGlobalFilter(event.target.value)}
+                          value={search}
+                          onChange={(event) => setSearch(event.target.value)}
                           // The preview is inside the form that edits the dashboard, which Enter would save
                           onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
                         />
@@ -172,7 +177,7 @@ export default function SectionTable({ data, route, title, isCompact }: SectionT
                         ))}
                         {rows.length === 0 && <TableEmptyRow colSpan={visibleCount} className='h-16'>{data.rows.length === 0 ? data.emptyMessage : 'Nothing matches your search.'}</TableEmptyRow>}
                         {/* Searching and sorting only cover the rows that are here, so say where the others are */}
-                        {data.hasMore && !table.getCanNextPage() && (
+                        {data.hasMore && (
                             <TableRow>
                                 <TableCell colSpan={visibleCount} className='text-center'>
                                     <Link href={route} className='text-muted-foreground hover:underline'>{`Only the first ${data.rows.length} are here. Show all`}</Link>
