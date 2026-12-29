@@ -6,7 +6,7 @@ import { RiArrowDownLine, RiArrowUpLine, RiPencilLine } from '@remixicon/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
@@ -126,7 +126,9 @@ function TodoRow({ todo, index, today }: { todo: Todo, index: number, today: str
                             <SelectValue/>
                         </SelectTrigger>
                         <SelectContent>
-                            {statusItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            <SelectGroup>
+                                {statusItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            </SelectGroup>
                         </SelectContent>
                     </Select>
                     {isOverdue({ ...todo, status }, today) && <Badge variant='destructive'>Overdue</Badge>}
@@ -184,7 +186,9 @@ export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], 
                             <SelectValue/>
                         </SelectTrigger>
                         <SelectContent>
-                            {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            <SelectGroup>
+                                {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            </SelectGroup>
                         </SelectContent>
                     </Select>
                 </div>
@@ -195,7 +199,9 @@ export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], 
                             <SelectValue/>
                         </SelectTrigger>
                         <SelectContent>
-                            {orderItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            <SelectGroup>
+                                {orderItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            </SelectGroup>
                         </SelectContent>
                     </Select>
                 </div>
