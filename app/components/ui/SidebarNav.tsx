@@ -313,8 +313,8 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
     return (
       <SidebarGroup>
         <ButtonGroup aria-label="Sidebar actions">
-          <Button size="sm" onClick={handleSave} disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
-          <Button size="sm" variant="outline" onClick={stopEditing} disabled={isPending}>Cancel</Button>
+          <Button size="sm" className="h-7 px-2.5 text-xs" onClick={handleSave} disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
+          <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={stopEditing} disabled={isPending}>Cancel</Button>
         </ButtonGroup>
         {error && <p className="pt-2 text-sm text-red-500">{error}</p>}
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
