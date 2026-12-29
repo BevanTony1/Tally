@@ -157,7 +157,7 @@ export default function RoleForm({ action: saveAction, pages, role }: RoleFormPr
                     <div className='flex flex-wrap items-center justify-between gap-4'>
                         <div className='grid gap-1'>
                             <h2 className='text-sm font-medium'>Pages</h2>
-                            <p className='text-sm text-muted-foreground'>This role can only open the pages below, and always the dashboard.</p>
+                            <p className='text-sm text-muted-foreground'>This role can only open the pages below, plus the dashboard and their profile.</p>
                         </div>
                         <DropdownMenu>
                             <DropdownMenuTrigger render={<Button variant='outline' disabled={availablePages.length === 0}/>}><RiAddLine/> Add page</DropdownMenuTrigger>

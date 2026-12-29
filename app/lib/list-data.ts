@@ -1,5 +1,5 @@
 import 'server-only'
-import { getDashboard, getDocuments, getFields, getOpenPages, getPageAccess, getPages, getSections, getTodoOrder, getTodos, getUserData } from './dal'
+import { getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getSections, getTodoOrder, getTodos, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
 
@@ -30,6 +30,11 @@ export async function getTodoList(){
     }
 }
 
+export async function getItemList(){
+    const [items, access] = await Promise.all([getItems(), getPageAccess('/item')])
+    return { items, canEdit: access?.canEdit ?? false }
+}
+
 export async function getPageList(){
     const [pages, sections] = await Promise.all([getPages(), getSections()])
     return { pages, sections }
@@ -54,5 +59,6 @@ export async function getEntryList(path: string, pageNumber: number){
 
 export type DashboardListData = Awaited<ReturnType<typeof getDashboardList>>
 export type TodoListData = Awaited<ReturnType<typeof getTodoList>>
+export type ItemListData = Awaited<ReturnType<typeof getItemList>>
 export type PageListData = Awaited<ReturnType<typeof getPageList>>
 export type EntryListData = Awaited<ReturnType<typeof getEntryList>>

@@ -1,13 +1,13 @@
 import { toPageType } from './page-types'
 
 // Pages with a screen written in code, so fields don't apply to them
-const builtInRoutes = ['/dashboard', '/dashboard/edit', '/todo', '/page', '/user', '/role', '/profile', '/signin', '/signup']
+const builtInRoutes = ['/dashboard', '/dashboard/edit', '/todo', '/page', '/user', '/role', '/item', '/profile', '/signin', '/signup']
 
 // These also own the level below them, like /page/new and the settings of a page at /page/2
-export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || /^\/(page|todo|user|role)\/[^/]+$/.test(route)
+export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || /^\/(page|todo|user|role|item)\/[^/]+$/.test(route)
 
 // Routes a new page can't have, because another screen would open instead. The main screens are left out, so they can be added to the sidebar.
-export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !['/dashboard', '/todo', '/page', '/user', '/role'].includes(route)
+export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !['/dashboard', '/todo', '/page', '/user', '/role', '/item'].includes(route)
 
 // Everyone can open these, whatever their role
 export const isOpenToEveryone = (route: string) => route === '/dashboard'

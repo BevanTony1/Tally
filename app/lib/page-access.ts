@@ -22,7 +22,7 @@ export const viewAccess: PageAccess = { records: 'all', canCreate: false, canEdi
 const openOnlyRoutes = ['/todo', '/page']
 
 // Pages that know who created a record
-const ownedRoutes: string[] = []
+const ownedRoutes = ['/item']
 
 export const hasActionSettings = (route: string) => !openOnlyRoutes.includes(route)
 export const hasRecordSetting = (route: string) => ownedRoutes.includes(route)

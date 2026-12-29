@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, pagetable, rolePageTable, roleTable, sectionTable, todoTable, userTable } from '@/db/schema'
+import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, rolePageTable, roleTable, sectionTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { defaultDashboardColumns } from './dashboard-grid'
@@ -166,6 +166,38 @@ export const getLatestTodoId = cache(async() => {
     const { userId } = await verifySession()
     const [todo] = await db.select({ id: todoTable.id }).from(todoTable).where(eq(todoTable.userId, userId)).orderBy(desc(todoTable.id)).limit(1)
     return todo?.id
+})
+
+// The items someone can see with this access. Pass itemId to only find that one.
+export const visibleItem = (itemId: number | undefined, userId: number, access: PageAccess) => and(
+    itemId === undefined ? undefined : eq(itemTable.id, itemId),
+    access.records === 'own' ? eq(itemTable.createdById, userId) : undefined
+)
+
+const itemColumns = {
+    id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, category: itemTable.category, price: itemTable.price,
+    hasStock: itemTable.hasStock, description: itemTable.description, createdBy: userTable.name
+}
+
+// The items the user can see, newest first
+export const getItems = cache(async() => {
+    const { userId, access } = await verifyPageAccess('/item')
+    return db.select(itemColumns).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+        .where(visibleItem(undefined, userId, access)).orderBy(desc(itemTable.id))
+})
+
+export const getItem = cache(async(itemId: number) => {
+    const { userId, access } = await verifyPageAccess('/item')
+    const [item] = await db.select({ ...itemColumns, updatedAt: itemTable.updatedAt }).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+        .where(visibleItem(itemId, userId, access)).limit(1)
+    return item
+})
+
+// The last item the user added themselves, so a new item someone else adds doesn't matter
+export const getLatestItemId = cache(async() => {
+    const { userId } = await verifyPageAccess('/item')
+    const [item] = await db.select({ id: itemTable.id }).from(itemTable).where(eq(itemTable.createdById, userId)).orderBy(desc(itemTable.id)).limit(1)
+    return item?.id
 })
 
 export const getSections = cache(async() => {

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
+import type { Unit } from '@/app/lib/item-options'
 import type { RecordScope } from '@/app/lib/page-access'
 import type { RoleKey } from '@/app/lib/roles'
 import type { Priority, TodoOrder } from '@/app/lib/todo-options'
@@ -117,3 +118,21 @@ export const todoTable = pgTable('todos', {
     priority: varchar({ length: 50 }).$type<Priority>().notNull().default('medium'),
     ...timestamps,
 }, (table) => [index().on(table.userId)])
+
+// What is bought, stored or sold. Everyone shares these, and a role decides who sees which.
+export const itemTable = pgTable('items', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: varchar({ length: 255 }).notNull(),
+    // Always in capitals
+    sku: varchar({ length: 64 }).notNull().unique(),
+    unit: varchar({ length: 50 }).$type<Unit>().notNull().default('piece'),
+    category: varchar({ length: 255 }).notNull().default(''),
+    // For one unit
+    price: numeric({ precision: 12, scale: 2 }),
+    // Not for services, for example
+    hasStock: boolean('has_stock').notNull().default(true),
+    description: text().notNull().default(''),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.createdById)])

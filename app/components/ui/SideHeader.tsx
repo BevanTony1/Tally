@@ -3,6 +3,7 @@ import HeaderCreateButton from "./HeaderCreateButton";
 import NavBreadCrumbs from "./NavBreadCrumbs";
 import PageSearch from "./PageSearch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { hasActionSettings } from "@/app/lib/page-access";
 import { isListPage } from "@/app/lib/page-routes";
 import { getOpenPages, getPageIdsWithFields, getPagesBySection, isSuperAdmin } from "@/app/lib/dal";
 
@@ -10,9 +11,9 @@ async function CreateButton(){
     const [pages, idsWithFields, isAdmin] = await Promise.all([getOpenPages(), getPageIdsWithFields(), isSuperAdmin()])
     // Without fields there is nothing to fill in
     const listRoutes = pages.filter((page) => isListPage(page) && page.access.canCreate && idsWithFields.includes(page.id)).map((page) => page.route)
-    // Whoever can open these can also create something there
-    const builtInRoutes = ['/page', '/todo'].filter((route) => pages.some((page) => page.route === route))
-    return <HeaderCreateButton listRoutes={[...builtInRoutes, ...(isAdmin ? ['/page', '/todo', '/user', '/role'] : []), ...listRoutes]}/>
+    // Some pages have no setting for creating, whoever can open them can do it
+    const builtInRoutes = ['/page', '/todo', '/item'].filter((route) => pages.some((page) => page.route === route && (page.access.canCreate || !hasActionSettings(route))))
+    return <HeaderCreateButton listRoutes={[...builtInRoutes, ...(isAdmin ? ['/user', '/role'] : []), ...listRoutes]}/>
 }
 
 async function BreadCrumbs(){
