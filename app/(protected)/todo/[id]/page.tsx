@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import TodoForm from '@/app/components/ui/TodoForm'
 import { FormSkeleton } from '@/app/components/ui/Skeletons'
+import { saveTodo } from '@/app/actions/todos'
 import { getTodo } from '@/app/lib/dal'
 
 async function EditTodoContent({ params }: { params: Promise<{ id: string }> }){
@@ -9,7 +10,7 @@ async function EditTodoContent({ params }: { params: Promise<{ id: string }> }){
     const todo = /^[1-9]\d{0,8}$/.test(id) ? await getTodo(Number(id)) : undefined
     if(!todo) notFound()
     // The key starts a fresh form once something was saved
-    return <TodoForm key={`${todo.id}-${todo.updatedAt.getTime()}`} todo={{ id: todo.id, subject: todo.subject, description: todo.description, dueDate: todo.dueDate, priority: todo.priority, done: todo.done }}/>
+    return <TodoForm key={`${todo.id}-${todo.updatedAt.getTime()}`} action={saveTodo.bind(null, todo.id)} todo={{ id: todo.id, subject: todo.subject, description: todo.description, dueDate: todo.dueDate, priority: todo.priority, done: todo.done }}/>
 }
 
 export default function EditTodo({ params }: PageProps<'/todo/[id]'>){

@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import DeleteDialog from './DeleteDialog'
 import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
-import { deleteDocument, saveDocument } from '@/app/actions/documents'
+import { deleteDocument, type DocumentFormState } from '@/app/actions/documents'
 import { fieldInputName, type DocumentData, type Field } from '@/app/lib/field-types'
 import { useFormHistory } from '@/hooks/use-form-history'
 
@@ -65,14 +65,16 @@ function FieldInput({ id, field, value, onChange }: FieldInputProps){
 }
 
 type DocumentFormProps = {
+    // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
+    action: (prevState: DocumentFormState, formData: FormData) => Promise<DocumentFormState>
     page: { id: number, name: string, route: string, type: string }
     fields: Field[]
     // The saved document, or nothing when creating one
     document?: { id: number, data: DocumentData, updatedAt: Date }
 }
 
-export default function DocumentForm({ page, fields, document }: DocumentFormProps){
-    const [data, action, isPending] = useActionState(saveDocument.bind(null, page.id, document?.id ?? null), null)
+export default function DocumentForm({ action: saveAction, page, fields, document }: DocumentFormProps){
+    const [data, action, isPending] = useActionState(saveAction, null)
     const formId = useId()
     const isSingle = page.type === 'single'
     const { value, previous, isChanged, change, undo, reset } = useFormHistory({

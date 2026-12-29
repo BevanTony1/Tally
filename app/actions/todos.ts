@@ -22,7 +22,7 @@ const todoSchema = z.object({
     done: z.literal('on').optional().transform((done) => done === 'on')
 })
 
-type TodoFormState = {
+export type TodoFormState = {
     message?: string
     errors?: { subject?: string[], description?: string[], dueDate?: string[], priority?: string[], done?: string[] }
     inputs: { subject: string, description: string, dueDate: string, priority: Priority, done: boolean }
