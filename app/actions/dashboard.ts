@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { dashboardSectionTable, dashboardSettingsTable, pagetable } from '@/db/schema'
-import { getOpenPages, verifyAdmin } from '@/app/lib/dal'
+import { getPages, verifyAdmin } from '@/app/lib/dal'
 import { getSectionData } from '@/app/lib/dashboard-data'
 import { defaultDashboardColumns, maxDashboardColumns, maxSectionHeight, type SectionData } from '@/app/lib/dashboard-grid'
 import { canShowOnDashboard } from '@/app/lib/page-routes'
@@ -26,12 +26,12 @@ const dashboardSchema = z.object({ columns: columnsSchema, sections: sectionsSch
 
 type Dashboard = z.infer<typeof dashboardSchema>
 
-// What sections would show, by page id, for sections that may not be saved yet. Pages the user can't open are left out.
+// What sections would show, by page id, for sections that may not be saved yet
 export async function previewSections(pageIds: number[]): Promise<Record<number, SectionData>> {
     await verifyAdmin()
 
     const ids = z.array(idSchema).max(1000).parse(pageIds)
-    const pages = (await getOpenPages()).filter((page) => ids.includes(page.id) && canShowOnDashboard(page))
+    const pages = (await getPages()).filter((page) => ids.includes(page.id) && canShowOnDashboard(page))
     return Object.fromEntries(await Promise.all(pages.map(async (page) => [page.id, await getSectionData(page)] as const)))
 }
 

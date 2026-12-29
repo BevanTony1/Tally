@@ -73,10 +73,9 @@ type DocumentFormProps = {
     fields: Field[]
     // The saved document, or nothing when creating one
     document?: { id: number, data: DocumentData, updatedAt: Date }
-    canDelete?: boolean
 }
 
-export default function DocumentForm({ action: saveAction, page, fields, document, canDelete }: DocumentFormProps){
+export default function DocumentForm({ action: saveAction, page, fields, document }: DocumentFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
     const formId = useId()
     const isSingle = page.type === 'single'
@@ -101,7 +100,7 @@ export default function DocumentForm({ action: saveAction, page, fields, documen
             <FormCard>
                 <FormHeader title={isSingle ? page.name : document ? `${page.name} #${document.id}` : `New ${page.name}`} isUpdated={Boolean(document) && isChanged}>
                     <ButtonGroup aria-label='Entry actions'>
-                        {!isSingle && document && canDelete && (
+                        {!isSingle && document && (
                             <DeleteDialog
                               title='Delete this entry?'
                               description={<><span className='font-medium text-foreground'>{page.name} #{document.id}</span> will be deleted. This can&apos;t be undone.</>}
