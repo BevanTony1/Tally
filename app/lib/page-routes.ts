@@ -1,23 +1,22 @@
 import { toPageType } from './page-types'
-import { canManagePages, canManageUsers, type Role } from './roles'
 
 // Pages with a screen written in code, so fields don't apply to them
-const builtInRoutes = ['/dashboard', '/dashboard/edit', '/todo', '/page', '/user', '/profile', '/signin', '/signup']
+const builtInRoutes = ['/dashboard', '/dashboard/edit', '/todo', '/page', '/user', '/role', '/profile', '/signin', '/signup']
 
 // These also own the level below them, like /page/new and the settings of a page at /page/2
-export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || /^\/(page|todo|user)\/[^/]+$/.test(route)
+export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || /^\/(page|todo|user|role)\/[^/]+$/.test(route)
 
 // Routes a new page can't have, because another screen would open instead. The main screens are left out, so they can be added to the sidebar.
-export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !['/dashboard', '/todo', '/page', '/user'].includes(route)
+export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !['/dashboard', '/todo', '/page', '/user', '/role'].includes(route)
 
-// Whether to show a link to a route. The screens check the role themselves, with verifyAdmin or verifySuperAdmin.
-export function canOpenRoute(route: string, role: Role | undefined){
-    // Only the screens written in code, everyone can open other pages below these routes, like /user/reports/2026
-    if(!isBuiltInRoute(route)) return true
-    if(/^\/user(\/|$)/.test(route)) return canManageUsers(role)
-    if(/^\/page(\/|$)/.test(route)) return canManagePages(role)
-    return true
-}
+// Everyone can open these, whatever their role
+export const isOpenToEveryone = (route: string) => route === '/dashboard'
+
+// Only for super admins. These can't be added to a role, because whoever opens them could give themselves every page.
+export const isSuperAdminRoute = (route: string) => ['/user', '/role'].includes(route)
+
+// Whether opening a page depends on the role, so it can be added to one
+export const canAddToRole = (route: string) => !isOpenToEveryone(route) && !isSuperAdminRoute(route)
 
 type PageRoute = { route: string, type: string }
 

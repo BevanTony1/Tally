@@ -4,12 +4,13 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, pagetable, sectionTable, todoTable, userTable } from '@/db/schema'
+import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, pagetable, rolePageTable, roleTable, sectionTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
-import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { defaultDashboardColumns } from './dashboard-grid'
-import { canOpenRoute, canShowOnDashboard } from './page-routes'
-import { canManagePages, canManageUsers } from './roles'
+import { fullAccess, toPageAccess, type PageAccess, type PageAction } from './page-access'
+import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
+import { roleKeys } from './roles'
 import { priorities, priorityNames, type TodoOrder } from './todo-options'
 
 // The signed cookie, and the user it belongs to. The user is null once they were deleted or their password changed.
@@ -17,8 +18,8 @@ const loadSession = cache(async() => {
     const session = await decrypt((await cookies()).get('session')?.value)
     if(!session?.user) return null
 
-    const [user] = await db.select({ id: userTable.id, name: userTable.name, email: userTable.email, role: userTable.role, todoOrder: userTable.todoOrder, sessionVersion: userTable.sessionVersion })
-        .from(userTable).where(eq(userTable.id, session.user as number))
+    const [user] = await db.select({ id: userTable.id, name: userTable.name, email: userTable.email, roleId: userTable.roleId, roleKey: roleTable.key, todoOrder: userTable.todoOrder, sessionVersion: userTable.sessionVersion })
+        .from(userTable).leftJoin(roleTable, eq(userTable.roleId, roleTable.id)).where(eq(userTable.id, session.user as number))
     // Sessions from before there were versions count as the first one
     return { user: user && user.sessionVersion === (session.version ?? 0) ? user : null }
 })
@@ -47,30 +48,83 @@ export const verifySession = cache(async() => {
 })
 
 export const getUserData = cache(async() => {
-    const { name, email, role, todoOrder, sessionVersion } = await verifyUser()
-    return { name, email, role, todoOrder, sessionVersion }
+    const { name, email, todoOrder, sessionVersion } = await verifyUser()
+    return { name, email, todoOrder, sessionVersion }
 })
 
-// The role comes from the database, so a change applies right away
-const getRole = async() => (await getUserData()).role
+// Everything about roles comes from the database, so a change applies right away
+export const isSuperAdmin = cache(async() => (await verifyUser()).roleKey === roleKeys.superAdmin)
 
-// For screens and actions that manage pages and sections
-export const verifyAdmin = cache(async() => {
-    const session = await verifySession()
-    if(!canManagePages(await getRole())) redirect('/dashboard')
-    return session
+// The pages that were added to the user's role, by route
+const getRoleAccess = cache(async() => {
+    const { roleId } = await verifyUser()
+    if(roleId === null) return new Map<string, PageAccess>()
+    const pages = await db.select({ route: pagetable.route, records: rolePageTable.records, canCreate: rolePageTable.canCreate, canEdit: rolePageTable.canEdit, canDelete: rolePageTable.canDelete })
+        .from(rolePageTable).innerJoin(pagetable, eq(rolePageTable.pageId, pagetable.id)).where(eq(rolePageTable.roleId, roleId))
+    return new Map(pages.map(({ route, ...access }) => [route, toPageAccess(route, access)]))
 })
 
-// For screens and actions that manage users
+// What the user can do on the page at a route, or null when they can't open it
+export const getPageAccess = cache(async(route: string): Promise<PageAccess | null> => {
+    if(await isSuperAdmin() || isOpenToEveryone(route)) return fullAccess
+    if(isSuperAdminRoute(route)) return null
+    return (await getRoleAccess()).get(route) ?? null
+})
+
+// For screens and actions of a page. Pass action when opening the page isn't enough.
+export const verifyPageAccess = cache(async(route: string, action?: PageAction) => {
+    const { userId } = await verifySession()
+    const access = await getPageAccess(route)
+    if(!access || (action && !access[action])) redirect('/dashboard')
+    return { userId, access }
+})
+
+// For screens and actions that manage pages, sections, the sidebar and the dashboard
+export const verifyAdmin = cache(async() => verifyPageAccess('/page'))
+
+// For screens and actions that manage users and roles
 export const verifySuperAdmin = cache(async() => {
     const session = await verifySession()
-    if(!canManageUsers(await getRole())) redirect('/dashboard')
+    if(!await isSuperAdmin()) redirect('/dashboard')
     return session
+})
+
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+// Checks the role again inside a transaction. Locking the super admins makes changes to them wait for each other,
+// so someone who was just demoted can't finish a change, and two super admins can't demote each other.
+export async function lockSuperAdmin(tx: Transaction, userId: number){
+    const superAdminRole = tx.select({ id: roleTable.id }).from(roleTable).where(eq(roleTable.key, roleKeys.superAdmin))
+    const superAdmins = await tx.select({ id: userTable.id }).from(userTable).where(inArray(userTable.roleId, superAdminRole)).orderBy(asc(userTable.id)).for('update')
+    return superAdmins.some((user) => user.id === userId)
+}
+
+// Every role with how many pages and users it has, in the order they were created
+export const getRoles = cache(async() => {
+    await verifySuperAdmin()
+    return db.select({
+        id: roleTable.id,
+        name: roleTable.name,
+        key: roleTable.key,
+        pageCount: db.$count(rolePageTable, eq(rolePageTable.roleId, roleTable.id)),
+        userCount: db.$count(userTable, eq(userTable.roleId, roleTable.id))
+    }).from(roleTable).orderBy(asc(roleTable.id))
+})
+
+export const getRole = cache(async(roleId: number) => {
+    await verifySuperAdmin()
+    const [role] = await db.select({ id: roleTable.id, name: roleTable.name, key: roleTable.key, updatedAt: roleTable.updatedAt }).from(roleTable).where(eq(roleTable.id, roleId)).limit(1)
+    if(!role) return undefined
+    const [pages, [{ userCount }]] = await Promise.all([
+        db.select({ pageId: rolePageTable.pageId, records: rolePageTable.records, canCreate: rolePageTable.canCreate, canEdit: rolePageTable.canEdit, canDelete: rolePageTable.canDelete }).from(rolePageTable).where(eq(rolePageTable.roleId, roleId)),
+        db.select({ userCount: count() }).from(userTable).where(eq(userTable.roleId, roleId))
+    ])
+    return { ...role, pages, userCount }
 })
 
 export const getUsers = cache(async() => {
     await verifySuperAdmin()
-    return db.select({ id: userTable.id, name: userTable.name, email: userTable.email, role: userTable.role }).from(userTable).orderBy(asc(userTable.id))
+    return db.select({ id: userTable.id, name: userTable.name, email: userTable.email, roleId: userTable.roleId }).from(userTable).orderBy(asc(userTable.id))
 })
 
 const todoColumns = { id: todoTable.id, subject: todoTable.subject, description: todoTable.description, done: todoTable.done, dueDate: todoTable.dueDate, priority: todoTable.priority, updatedAt: todoTable.updatedAt }
@@ -129,21 +183,34 @@ export const getPages = cache(async() => {
         .orderBy(asc(pagetable.id))
 })
 
+// The pages the user can open, with what they can do there
+export const getOpenPages = cache(async() => {
+    const pages = await Promise.all((await getPages()).map(async (page) => ({ ...page, access: await getPageAccess(page.route) })))
+    return pages.flatMap(({ access, ...page }) => access ? [{ ...page, access }] : [])
+})
+
 // Every section with the pages the user can open, in sidebar order
 export const getPagesBySection = cache(async() => {
     await verifySession()
-    const [role, sections, pages] = await Promise.all([
-        getRole(),
+    const [openPages, sections, pages] = await Promise.all([
+        getOpenPages(),
         db.select({ id: sectionTable.id, section: sectionTable.name }).from(sectionTable).orderBy(asc(sectionTable.position), asc(sectionTable.id)),
         db.select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, sectionId: pagetable.sectionId }).from(pagetable).orderBy(asc(pagetable.position), asc(pagetable.id))
     ])
+    const openIds = new Set(openPages.map((page) => page.id))
     return sections.map((section) => ({
         ...section,
-        pages: pages.filter((page) => page.sectionId === section.id && canOpenRoute(page.route, role))
+        pages: pages.filter((page) => page.sectionId === section.id && openIds.has(page.id))
     }))
 })
 
-// The number of columns, and the sections in order with the page each one shows
+// The pages that can be added to a role, in sidebar order
+export const getPagesForRoles = cache(async() => {
+    await verifySuperAdmin()
+    return (await getPagesBySection()).flatMap(({ section, pages }) => pages.filter((page) => canAddToRole(page.route)).map(({ id, name, route }) => ({ id, name, route, section })))
+})
+
+// The number of columns, and the sections in order with the page each one shows. Also the ones the user can't open.
 export const getDashboard = cache(async() => {
     await verifySession()
     // Both from the same moment, so a save in between can't mix old columns with new sections
@@ -160,8 +227,6 @@ export const getDashboard = cache(async() => {
         sections: sections.filter((section) => canShowOnDashboard(section.page))
     }
 })
-
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 // The query behind getFields, for actions that need it inside a transaction
 export function selectFields(tx: Transaction | typeof db, pageId: number){

@@ -1,19 +1,15 @@
-// The key is what gets saved in users.role, so don't rename keys that are in use
-export const roles = {
-    super_admin: { label: 'Super admin' },
-    admin: { label: 'Admin' },
-    member: { label: 'Member' }
-}
+import type { RecordScope } from './page-access'
 
-export type Role = keyof typeof roles
+// Roles are made on the Roles screen, so code only knows the two that have a key.
+// The keys are what gets saved in roles.key, so don't rename them.
+export const roleKeys = {
+    // Can open and do everything, and can't be changed or deleted
+    superAdmin: 'super_admin',
+    // What people get when they sign up, so it can be changed but not deleted
+    signUp: 'member'
+} as const
 
-export const roleNames = Object.keys(roles) as Role[]
+export type RoleKey = typeof roleKeys[keyof typeof roleKeys]
 
-// Pages, sections and the sidebar
-export const canManagePages = (role: Role | undefined) => role === 'admin' || role === 'super_admin'
-
-// Editing and deleting saved entries. Everyone can create them.
-export const canEditEntries = (role: Role | undefined) => role === 'admin' || role === 'super_admin'
-
-// Users and their roles
-export const canManageUsers = (role: Role | undefined) => role === 'super_admin'
+// A page that was added to a role, with what the role can do there
+export type RolePage = { pageId: number, records: RecordScope, canCreate: boolean, canEdit: boolean, canDelete: boolean }

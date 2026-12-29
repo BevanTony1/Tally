@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
-import type { Role } from '@/app/lib/roles'
+import type { RecordScope } from '@/app/lib/page-access'
+import type { RoleKey } from '@/app/lib/roles'
 import type { Priority, TodoOrder } from '@/app/lib/todo-options'
 
 // When a row was created and last modified. Drizzle sets updatedAt on every update.
@@ -10,18 +11,29 @@ const timestamps = {
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }
 
+export const roleTable = pgTable('roles', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: varchar({ length: 255 }).notNull().unique(),
+    // Only for the roles the app itself needs, see app/lib/roles.ts
+    key: varchar({ length: 50 }).$type<RoleKey>().unique(),
+    ...timestamps,
+})
+
 export const userTable = pgTable('users', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     name: varchar({ length: 255 }).notNull(),
     email: varchar({ length: 255 }).notNull().unique(),
     password: varchar({ length: 255}).notNull(),
-    role: varchar({ length: 50 }).$type<Role>().notNull().default('member'),
+    // Not used anymore, roleId replaced it. Still here so versions of the app from before that keep working.
+    role: varchar({ length: 50 }).notNull().default('member'),
+    // Without a role, someone can only open the dashboard and their profile
+    roleId: integer('role_id').references(() => roleTable.id),
     // What their todos show first
     todoOrder: varchar('todo_order', { length: 50 }).$type<TodoOrder>().notNull().default('newest'),
     // Goes up when the password changes, which ends the sessions from before
     sessionVersion: integer('session_version').notNull().default(0),
     ...timestamps,
-})
+}, (table) => [index().on(table.roleId)])
 
 export const sectionTable = pgTable('sections', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -40,6 +52,17 @@ export const pagetable = pgTable('pages', {
     position: integer().notNull().default(0),
     ...timestamps,
 })
+
+// The pages a role can open, and what it can do there. Super admins can open every page without being in here.
+export const rolePageTable = pgTable('role_pages', {
+    roleId: integer('role_id').notNull().references(() => roleTable.id, { onDelete: 'cascade' }),
+    pageId: integer('page_id').notNull().references(() => pagetable.id, { onDelete: 'cascade' }),
+    records: varchar({ length: 50 }).$type<RecordScope>().notNull().default('all'),
+    canCreate: boolean('can_create').notNull().default(false),
+    canEdit: boolean('can_edit').notNull().default(false),
+    canDelete: boolean('can_delete').notNull().default(false),
+    ...timestamps,
+}, (table) => [primaryKey({ columns: [table.roleId, table.pageId] }), index().on(table.pageId)])
 
 // What users fill in on a page
 export const fieldTable = pgTable('fields', {

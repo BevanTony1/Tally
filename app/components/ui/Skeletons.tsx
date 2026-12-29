@@ -94,7 +94,7 @@ export function UserListSkeleton(){
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead className="w-40">Role</TableHead>
+              <TableHead className="w-48">Role</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -102,7 +102,37 @@ export function UserListSkeleton(){
               <TableRow key={width}>
                 <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
                 <TableCell><Skeleton className="h-4 w-40"/></TableCell>
-                <TableCell><Skeleton className="h-9 w-36"/></TableCell>
+                <TableCell><Skeleton className="h-9 w-44"/></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
+    </div>
+  )
+}
+
+export function RoleListSkeleton(){
+  return (
+    <div role="status" aria-label="Loading roles" className="flex flex-col gap-3">
+      <Skeleton className="h-9 w-full max-w-md"/>
+      <TableCard>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead className="w-32">Pages</TableHead>
+              <TableHead className="w-24">Users</TableHead>
+              <TableHead className="w-12"/>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableRows.slice(0, 3).map((width) => (
+              <TableRow key={width}>
+                <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
+                <TableCell><Skeleton className="h-4 w-16"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-8"/></TableCell>
+                <TableCell><Skeleton className="size-8"/></TableCell>
               </TableRow>
             ))}
           </TableBody>

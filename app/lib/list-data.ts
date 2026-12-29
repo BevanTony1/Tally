@@ -1,20 +1,20 @@
 import 'server-only'
-import { getDashboard, getDocuments, getFields, getPages, getSections, getTodoOrder, getTodos, getUserData } from './dal'
+import { getDashboard, getDocuments, getFields, getOpenPages, getPageAccess, getPages, getSections, getTodoOrder, getTodos, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
-import { canManagePages } from './roles'
 
 // What the list screens show. The browser gets it as JSON from app/api/lists, so there are no dates in here.
 
 const entryLimit = 100
 
 export async function getDashboardList(){
-    const [user, { columns, sections }] = await Promise.all([getUserData(), getDashboard()])
+    const [user, { columns, sections }, pages, managesPages] = await Promise.all([getUserData(), getDashboard(), getOpenPages(), getPageAccess('/page')])
+    const openIds = new Set(pages.map((page) => page.id))
     return {
         userName: user.name,
-        canEdit: canManagePages(user.role),
+        canEdit: managesPages !== null,
         columns,
-        sections: await Promise.all(sections.map(async ({ title, width, height, page }) => ({
+        sections: await Promise.all(sections.filter(({ page }) => openIds.has(page.id)).map(async ({ title, width, height, page }) => ({
             title, width, height,
             page: { id: page.id, name: page.name, route: page.route },
             data: await getSectionData(page)
@@ -35,9 +35,9 @@ export async function getPageList(){
     return { pages, sections }
 }
 
-// Null when there is no list with fields at this path
+// Null when there is no list with fields at this path, or the user can't open it
 export async function getEntryList(path: string, pageNumber: number){
-    const page = (await getPages()).find((page) => page.route === path)
+    const page = (await getOpenPages()).find((page) => page.route === path)
     if(!page || !isListPage(page)) return null
 
     // One more than fits tells whether there are older ones
