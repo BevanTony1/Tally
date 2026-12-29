@@ -14,6 +14,7 @@ import {
     AlertDialogTrigger
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { clearLists } from '@/hooks/use-list'
 
 type DeleteDialogProps = {
     title: string
@@ -30,6 +31,7 @@ export default function DeleteDialog({ title, description, disabled, onDelete }:
 
     const handleDelete = () => {
         startDeleting(async () => {
+            clearLists()
             await onDelete()
             startDeleting(() => setOpen(false))
         })

@@ -13,6 +13,7 @@ import PageTypeField from './PageTypeField'
 import { createPage } from '@/app/actions/pages'
 import { defaultPageIcon, type PageIconName } from '@/app/lib/page-icons'
 import { defaultPageType, toPageType, type PageType } from '@/app/lib/page-types'
+import { clearLists } from '@/hooks/use-list'
 
 type PageFormProps = {
     sections: { id: number, name: string }[]
@@ -61,7 +62,7 @@ export default function PageForm({ sections }: PageFormProps){
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()} onInvalidCapture={showInvalidField}>
+        <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()} onInvalidCapture={showInvalidField}>
             <FormCard>
                 <FormHeader title={value.name.trim() || 'New page'}>
                     <Button type='submit' disabled={isPending}>{isPending ? 'Submitting...' : 'Submit'}</Button>

@@ -19,6 +19,7 @@ import { saveDashboard } from '@/app/actions/dashboard'
 import { defaultSectionHeight, gridClass, maxDashboardColumns } from '@/app/lib/dashboard-grid'
 import { useFormHistory } from '@/hooks/use-form-history'
 import type { SectionSize } from '@/hooks/use-section-resize'
+import { clearLists } from '@/hooks/use-list'
 
 type SectionPage = { id: number, name: string, route: string, icon: string }
 type Dashboard = { columns: number, sections: Section[] }
@@ -84,7 +85,7 @@ export default function DashboardForm({ dashboard: saved, pages }: DashboardForm
     const unusedPages = pages.filter((page) => !sections.some((section) => section.pageId === page.id))
 
     return(
-        <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
+        <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
             <FormHeader title='Edit dashboard' description='Everyone sees the same sections, in this order.' isUpdated={isChanged}>
                 <ButtonGroup aria-label='Dashboard changes'>
                     <StopEditingButton href='/dashboard' isChanged={isChanged} disabled={isPending} onDiscard={handleDiscard}/>

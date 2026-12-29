@@ -14,6 +14,7 @@ import UndoResetButtons from './UndoResetButtons'
 import { deleteTodo, type TodoFormState } from '@/app/actions/todos'
 import { defaultPriority, priorities, priorityNames, type Priority } from '@/app/lib/todo-options'
 import { useFormHistory } from '@/hooks/use-form-history'
+import { clearLists } from '@/hooks/use-list'
 
 const priorityItems = priorityNames.map((name) => ({ value: name, label: priorities[name].label }))
 
@@ -48,7 +49,7 @@ export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()}>
+        <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             <FormCard>
                 <FormHeader title={todo ? `Todo #${todo.id}` : value.subject.trim() || 'New todo'} description={todo?.subject} isUpdated={Boolean(todo) && isChanged}>
                     <ButtonGroup aria-label='Todo actions'>

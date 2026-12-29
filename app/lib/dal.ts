@@ -1,4 +1,5 @@
 import 'server-only'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
@@ -12,7 +13,7 @@ import { canManagePages, canManageUsers } from './roles'
 import { priorities, priorityNames, type TodoOrder } from './todo-options'
 
 // The signed cookie, and the user it belongs to. The user is null once they were deleted or their password changed.
-export const readSession = cache(async() => {
+const loadSession = cache(async() => {
     const session = await decrypt((await cookies()).get('session')?.value)
     if(!session?.user) return null
 
@@ -21,6 +22,16 @@ export const readSession = cache(async() => {
     // Sessions from before there were versions count as the first one
     return { user: user && user.sessionVersion === (session.version ?? 0) ? user : null }
 })
+
+type Session = Awaited<ReturnType<typeof loadSession>>
+
+const sessionStore = new AsyncLocalStorage<Session>()
+
+export const readSession = async(): Promise<Session> => sessionStore.getStore() ?? loadSession()
+
+// Runs load with a session that was read already. React's cache only works while rendering, so without this
+// every function below would look the user up again in a route handler.
+export const withSession = <T>(session: Session, load: () => Promise<T>) => sessionStore.run(session, load)
 
 const verifyUser = cache(async() => {
     const session = await readSession()

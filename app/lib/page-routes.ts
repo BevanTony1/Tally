@@ -40,3 +40,6 @@ export function findRouteConflict<T extends PageRoute>(page: PageRoute, others: 
     const isEntryOf = (route: string, list: PageRoute) => isListPage(list) && parseEntryRoute(route)?.listRoute === list.route
     return others.find((other) => isEntryOf(page.route, other) || isEntryOf(other.route, page))
 }
+
+// Which part of a list to show, starting at 1 with the newest
+export const parsePageNumber = (page: string | null) => page !== null && /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1

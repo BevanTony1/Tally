@@ -9,6 +9,7 @@ import UndoResetButtons from './UndoResetButtons'
 import type { PageSettingsState } from '@/app/actions/pages'
 import { toPageType } from '@/app/lib/page-types'
 import { useFormHistory } from '@/hooks/use-form-history'
+import { clearLists } from '@/hooks/use-list'
 
 type PageSettingsFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
@@ -35,7 +36,7 @@ export default function PageSettingsForm({ action: saveAction, page }: PageSetti
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()}>
+        <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             <FormCard>
                 <FormHeader title={`${page.name} settings`} description={page.route} isUpdated={isChanged}>
                     <ButtonGroup aria-label='Page settings actions'>

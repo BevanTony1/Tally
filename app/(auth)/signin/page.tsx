@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { Suspense, useActionState } from "react"
 import { signin } from '@/app/actions/auth'
+import { clearLists } from '@/hooks/use-list'
 
 export default function Signin() {
 
@@ -38,7 +39,7 @@ export default function Signin() {
         {data?.message && <p className="text-sm text-red-500">{data.message}</p>}
       </CardHeader>
       <CardContent>
-        <form id="signin-form" action={action}>
+        <form id="signin-form" action={action} onSubmit={clearLists}>
           <div className="flex flex-col gap-6">
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>

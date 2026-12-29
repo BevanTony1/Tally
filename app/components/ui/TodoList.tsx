@@ -13,7 +13,9 @@ import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import TableSearch from './TableSearch'
 import { setTodoDone, updateTodoOrder } from '@/app/actions/todos'
+import type { TodoListData } from '@/app/lib/list-data'
 import { priorities, todoOrderNames, todoOrders, type Priority, type TodoOrder } from '@/app/lib/todo-options'
+import { listKeys, refreshList } from '@/hooks/use-list'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 import { useToday } from '@/hooks/use-today'
 
@@ -101,6 +103,7 @@ function TodoRow({ todo, today }: { todo: Todo, today: string | null }){
             setDone(checked)
             try {
                 await setTodoDone(todo.id, checked)
+                await refreshList<TodoListData>(listKeys.todos, (data) => ({ ...data, todos: data.todos.map((item) => item.id === todo.id ? { ...item, done: checked } : item) }))
                 setError(null)
             } catch (error) {
                 // Next.js redirects by throwing, for example when signed out
@@ -161,6 +164,7 @@ export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], 
             setOrder(newOrder)
             try {
                 await updateTodoOrder(newOrder)
+                await refreshList<TodoListData>(listKeys.todos, (data) => ({ ...data, order: newOrder }))
                 setError(null)
             } catch (error) {
                 // Next.js redirects by throwing, for example when signed out
