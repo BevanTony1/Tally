@@ -21,6 +21,7 @@ import {
 import { CSS } from "@dnd-kit/utilities"
 import { RiAddLine, RiDeleteBinLine, RiDraggable, RiPencilLine } from "@remixicon/react"
 import { Button } from "@/components/ui/button"
+import { ButtonGroup } from "@/components/ui/button-group"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import {
@@ -311,10 +312,10 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
     const rows = toRows(draft.groups)
     return (
       <SidebarGroup>
-        <div className="flex items-center gap-2">
+        <ButtonGroup aria-label="Sidebar actions">
           <Button size="sm" onClick={handleSave} disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
           <Button size="sm" variant="outline" onClick={stopEditing} disabled={isPending}>Cancel</Button>
-        </div>
+        </ButtonGroup>
         {error && <p className="pt-2 text-sm text-red-500">{error}</p>}
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={rows.map((row) => row.key)} strategy={verticalListSortingStrategy}>
