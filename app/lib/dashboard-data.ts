@@ -2,7 +2,7 @@ import 'server-only'
 import { getDocuments, getFields, getItems, getTodos } from './dal'
 import type { SectionData } from './dashboard-grid'
 import { formatValue } from './field-types'
-import { priorities, todoStatuses } from './todo-options'
+import { priorities, priorityNames, todoStatuses } from './todo-options'
 
 // A section is a preview, the page itself shows every field
 const columnLimit = 4
@@ -15,7 +15,7 @@ export async function getSectionData(page: { id: number, route: string }): Promi
     if(page.route === '/todo'){
         const todos = await getTodos(rowLimit + 1)
         return {
-            columns: [{ key: 'subject', label: 'Subject' }, { key: 'due', label: 'Due' }, { key: 'priority', label: 'Priority' }, { key: 'description', label: 'Description' }],
+            columns: [{ key: 'subject', label: 'Subject' }, { key: 'due', label: 'Due' }, { key: 'priority', label: 'Priority', order: priorityNames.map((name) => priorities[name].label) }, { key: 'description', label: 'Description' }],
             rows: todos.slice(0, rowLimit).map((todo) => ({ id: todo.id, cells: [todo.subject, todo.dueDate ?? '', priorities[todo.priority].label, todo.description], closedAs: todoStatuses[todo.status].isClosed ? todoStatuses[todo.status].label : undefined })),
             hasMore: todos.length > rowLimit,
             emptyMessage: 'No todos yet.'
@@ -25,7 +25,7 @@ export async function getSectionData(page: { id: number, route: string }): Promi
     if(page.route === '/item'){
         const items = await getItems(rowLimit + 1)
         return {
-            columns: [{ key: 'name', label: 'Name' }, { key: 'sku', label: 'SKU' }, { key: 'category', label: 'Category' }, { key: 'price', label: 'Price' }],
+            columns: [{ key: 'name', label: 'Name' }, { key: 'sku', label: 'SKU' }, { key: 'category', label: 'Category' }, { key: 'price', label: 'Price', isNumber: true }],
             rows: items.slice(0, rowLimit).map((item) => ({ id: item.id, cells: [item.name, item.sku, item.category, item.price ?? ''] })),
             hasMore: items.length > rowLimit,
             emptyMessage: 'No items yet.'
@@ -35,7 +35,7 @@ export async function getSectionData(page: { id: number, route: string }): Promi
     const [fields, documents] = await Promise.all([getFields(page.id), getDocuments(page.id, rowLimit + 1)])
     const columns = fields.slice(0, columnLimit)
     return {
-        columns: columns.map((field) => ({ key: String(field.id), label: field.label })),
+        columns: columns.map((field) => ({ key: String(field.id), label: field.label, isNumber: field.type === 'number' })),
         rows: documents.slice(0, rowLimit).map((document) => ({ id: document.id, cells: columns.map((field) => formatValue(field, document.data[field.id])) })),
         hasMore: documents.length > rowLimit,
         emptyMessage: 'No entries yet.'

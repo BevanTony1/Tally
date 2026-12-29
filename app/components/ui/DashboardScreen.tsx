@@ -33,7 +33,7 @@ export default function DashboardScreen(){
                         <div className={gridClass(columns)}>
                             {sections.map(({ title, width, height, page, data }) => (
                                 <DashboardCard key={page.id} title={title || page.name} route={page.route} className={sectionClass(width, height, columns)}>
-                                    <DashboardCardContent data={data} route={page.route}/>
+                                    <DashboardCardContent data={data} route={page.route} title={title || page.name} height={height}/>
                                 </DashboardCard>
                             ))}
                         </div>

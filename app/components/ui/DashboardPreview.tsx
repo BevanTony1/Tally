@@ -48,7 +48,7 @@ export default function DashboardPreview({ columns, sections, pages }: Dashboard
                     return page && sectionData !== null && (
                         <DashboardCard key={page.id} title={section.title.trim() || page.name} route={page.route} className={sectionClass(section.width, section.height, columns)}>
                             {sectionData
-                                ? <DashboardCardContent data={sectionData} route={page.route}/>
+                                ? <DashboardCardContent data={sectionData} route={page.route} title={section.title.trim() || page.name} height={section.height}/>
                                 : hasError
                                     ? <p className='px-(--card-spacing) text-red-500'>Could not load the preview.</p>
                                     : <DashboardSectionSkeleton/>}

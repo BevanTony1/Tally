@@ -3,10 +3,19 @@ export const defaultDashboardColumns = 2
 export const maxSectionHeight = 4
 export const defaultSectionHeight = 2
 
+export type SectionColumn = {
+    key: string
+    label: string
+    // How to sort it, by default as text
+    isNumber?: boolean
+    // The values from first to last, for example Low, Medium and High
+    order?: string[]
+}
+
 // What a section shows of its page. The first cell of a row links to the row's own screen.
 export type SectionData = {
     // Empty when the page has no fields
-    columns: { key: string, label: string }[]
+    columns: SectionColumn[]
     // Rows that need no more work are crossed out. This is their status, like Done.
     rows: { id: number, cells: string[], closedAs?: string }[]
     // Whether the page has more entries than these
