@@ -54,8 +54,8 @@ export async function signup(prevState: unknown, formData: FormData){
         email: email,
         // Always a member, the first super admin comes from npm run create-super-admin
         password: hash
-    }).returning({ userId: userTable.id })
-    await createSession(user[0].userId)
+    }).returning({ userId: userTable.id, sessionVersion: userTable.sessionVersion })
+    await createSession(user[0].userId, user[0].sessionVersion)
     redirect('/dashboard', RedirectType.replace)
 
     
@@ -72,7 +72,7 @@ export async function signin(prevState: unknown, formData: FormData){
     const [user] = await db.select().from(userTable).where(eq(userTable.email,email)).limit(1)
     const isValidPassword = await bcrypt.compare(password, user?.password ?? '')
     if(!isValidPassword || !user) return {message: 'Incorrect Email or Password'}
-    await createSession(user.id)
+    await createSession(user.id, user.sessionVersion)
 }
 
 export async function signout(){

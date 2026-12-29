@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { unstable_rethrow } from 'next/navigation'
 import { useOptimistic, useState, useTransition } from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -41,7 +42,9 @@ function UserRow({ user, isSelf }: { user: User, isSelf: boolean }){
 
     return(
         <TableRow>
-            <TableCell className='font-medium'>{user.name}{isSelf && ' (you)'}</TableCell>
+            <TableCell className='font-medium'>
+                <Link href={`/user/${user.id}`} className='hover:underline'>{user.name}</Link>{isSelf && ' (you)'}
+            </TableCell>
             <TableCell className='text-muted-foreground'>{user.email}</TableCell>
             <TableCell>
                 {/* Super admins can't change their own role, so there is always one left */}

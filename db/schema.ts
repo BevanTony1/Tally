@@ -18,6 +18,8 @@ export const userTable = pgTable('users', {
     role: varchar({ length: 50 }).$type<Role>().notNull().default('member'),
     // What their todos show first
     todoOrder: varchar('todo_order', { length: 50 }).$type<TodoOrder>().notNull().default('newest'),
+    // Goes up when the password changes, which ends the sessions from before
+    sessionVersion: integer('session_version').notNull().default(0),
     ...timestamps,
 })
 

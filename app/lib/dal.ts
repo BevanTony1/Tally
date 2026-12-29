@@ -9,27 +9,39 @@ import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm'
 import { defaultDashboardColumns } from './dashboard-grid'
 import { canOpenRoute, canShowOnDashboard } from './page-routes'
 import { canManagePages, canManageUsers } from './roles'
-import { defaultTodoOrder, priorities, priorityNames, type TodoOrder } from './todo-options'
+import { priorities, priorityNames, type TodoOrder } from './todo-options'
+
+// The signed cookie, and the user it belongs to. The user is null once they were deleted or their password changed.
+export const readSession = cache(async() => {
+    const session = await decrypt((await cookies()).get('session')?.value)
+    if(!session?.user) return null
+
+    const [user] = await db.select({ id: userTable.id, name: userTable.name, email: userTable.email, role: userTable.role, todoOrder: userTable.todoOrder, sessionVersion: userTable.sessionVersion })
+        .from(userTable).where(eq(userTable.id, session.user as number))
+    // Sessions from before there were versions count as the first one
+    return { user: user && user.sessionVersion === (session.version ?? 0) ? user : null }
+})
+
+const verifyUser = cache(async() => {
+    const session = await readSession()
+    if(!session) redirect('/signin')
+    // The proxy only checks the signature, so it would send this cookie from /signin back to here. This removes it first.
+    if(!session.user) redirect('/api/session/expired')
+    return session.user
+})
 
 export const verifySession = cache(async() => {
-    const cookieStore = ((await cookies()).get('session')?.value)
-    const session = await decrypt(cookieStore)
-
-    if(!session?.user) redirect('/signin')
-
-    
-    
-    return { isAuth: true, userId: session.user as number }
+    const user = await verifyUser()
+    return { isAuth: true, userId: user.id }
 })
 
 export const getUserData = cache(async() => {
-    const { userId } = await verifySession()
-    const [user] = await db.select({name: userTable.name, email:userTable.email, role: userTable.role, todoOrder: userTable.todoOrder}).from(userTable).where(eq(userTable.id, userId))
-    return user ?? null
+    const { name, email, role, todoOrder, sessionVersion } = await verifyUser()
+    return { name, email, role, todoOrder, sessionVersion }
 })
 
 // The role comes from the database, so a change applies right away
-const getRole = async() => (await getUserData())?.role
+const getRole = async() => (await getUserData()).role
 
 // For screens and actions that manage pages and sections
 export const verifyAdmin = cache(async() => {
@@ -62,7 +74,13 @@ const todoOrderBy: Record<TodoOrder, SQL[]> = {
     newest: [desc(todoTable.id)]
 }
 
-export const getTodoOrder = cache(async() => (await getUserData())?.todoOrder ?? defaultTodoOrder)
+export const getTodoOrder = cache(async() => (await getUserData()).todoOrder)
+
+export const getUser = cache(async(userId: number) => {
+    await verifySuperAdmin()
+    const [user] = await db.select({ id: userTable.id, name: userTable.name, email: userTable.email, sessionVersion: userTable.sessionVersion }).from(userTable).where(eq(userTable.id, userId)).limit(1)
+    return user
+})
 
 // The todos of the current user, in the order they chose. All of them without a limit.
 export const getTodos = cache(async(limit?: number) => {

@@ -4,9 +4,9 @@ import { cookies } from 'next/headers'
 
 const encodedKey = new TextEncoder().encode(process.env.SESSION_SECRET)
 
-export async function encrypt(user:number, expiresAt:number){
+export async function encrypt(user:number, version:number){
     // Sign the secret with JWT using jose lib
-    const jwt = await new SignJWT({user})
+    const jwt = await new SignJWT({user, version})
         .setProtectedHeader({ alg: 'HS256'})
         .setExpirationTime('7d')
         .setIssuedAt()
@@ -23,11 +23,11 @@ export async function decrypt(signature: string | undefined = ''){
     }
 }
 
-export async function createSession(user:number){
+// Signs the user in on this browser. The version is the sessionVersion of the user.
+export async function setSession(user:number, version:number){
     const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000
     // encryption for JWT token
-    const session = await encrypt(user, expiresAt)
-    decrypt(session)
+    const session = await encrypt(user, version)
     const cookieStore = await cookies()
     cookieStore.set('session', session, {
         httpOnly: true,
@@ -36,6 +36,10 @@ export async function createSession(user:number){
         sameSite: 'lax',
         path: '/'
     })
+}
+
+export async function createSession(user:number, version:number){
+    await setSession(user, version)
     redirect('/dashboard')
 }
 

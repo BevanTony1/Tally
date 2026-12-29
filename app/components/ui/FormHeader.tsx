@@ -3,6 +3,8 @@ import { Badge } from '@/components/ui/badge'
 
 type FormHeaderProps = {
     title: string
+    // 2 for another form further down the screen
+    level?: 1 | 2
     description?: ReactNode
     // Whether something saved was changed, but not saved yet
     isUpdated?: boolean
@@ -10,12 +12,14 @@ type FormHeaderProps = {
     children: ReactNode
 }
 
-export default function FormHeader({ title, description, isUpdated, children }: FormHeaderProps){
+export default function FormHeader({ title, level = 1, description, isUpdated, children }: FormHeaderProps){
+    const Heading = level === 1 ? 'h1' : 'h2'
+
     return(
         <div className='flex flex-wrap items-start justify-between gap-4'>
             <div className='grid min-w-0 flex-1 basis-40 gap-1'>
                 <div className='flex min-w-0 items-center gap-2'>
-                    <h1 className='min-w-0 font-heading font-medium wrap-break-word'>{title}</h1>
+                    <Heading className='min-w-0 font-heading font-medium wrap-break-word'>{title}</Heading>
                     {isUpdated && <Badge variant='orange'>Updated</Badge>}
                 </div>
                 {description && <div className='text-sm text-muted-foreground'>{description}</div>}

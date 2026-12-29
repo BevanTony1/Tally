@@ -4,6 +4,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger, useSid
 import {Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { useState, useTransition } from "react"
 import { signout } from "@/app/actions/auth"
+import Link from "next/link"
 import ThemeDialog from "./ThemeDialog"
 type AvatarSettingsProps = {
     user:{
@@ -40,6 +41,7 @@ export default function AvatarSettings({user}: AvatarSettingsProps){
                             </DropdownMenuTrigger>
                             <DropdownMenuContent side={isMobile ? "bottom" : "right"}>
                                 <DropdownMenuGroup>
+                                    <DropdownMenuItem render={<Link href="/profile"/>}>Profile</DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => setThemeOpen(true)}>Theme</DropdownMenuItem>
                                     <DropdownMenuItem disabled={isPending} onClick={() => {handleSignOut()}}>{!isPending ? 'Signout' : 'Signing Out...'}</DropdownMenuItem>
                                 </DropdownMenuGroup>

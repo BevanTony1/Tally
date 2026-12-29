@@ -200,6 +200,16 @@ export function FormSkeleton({ fields, isUpdate }: { fields: number, isUpdate?: 
   )
 }
 
+// A form for the account, and one for its password
+export function AccountSkeleton({ passwordFields }: { passwordFields: number }){
+  return (
+    <div className="flex flex-col gap-10">
+      <FormSkeleton fields={2} isUpdate/>
+      <FormSkeleton fields={passwordFields}/>
+    </div>
+  )
+}
+
 export function PageSettingsSkeleton(){
   return (
     <div role="status" aria-label="Loading settings" className="flex flex-col gap-6">

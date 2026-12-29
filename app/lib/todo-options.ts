@@ -21,5 +21,4 @@ export const todoOrders = {
 
 export type TodoOrder = keyof typeof todoOrders
 
-export const defaultTodoOrder: TodoOrder = 'newest'
 export const todoOrderNames = Object.keys(todoOrders) as TodoOrder[]
