@@ -6,6 +6,7 @@ import { useState, useTransition } from "react"
 import { signout } from "@/app/actions/auth"
 import Link from "next/link"
 import ThemeDialog from "./ThemeDialog"
+import { forgetLists } from "@/hooks/use-list"
 type AvatarSettingsProps = {
     user:{
         name: string,
@@ -20,7 +21,12 @@ export default function AvatarSettings({user}: AvatarSettingsProps){
     const [isPending, startTransition] = useTransition()
     const handleSignOut = () => {
         startTransition(async () => {
-            await signout()
+            try {
+                await signout()
+            } finally {
+                // Signing out redirects by throwing
+                forgetLists()
+            }
         })
     }
     

@@ -33,6 +33,7 @@ import {
   useSidebar
 } from "@/components/ui/sidebar"
 import { saveSidebarOrder, type SidebarOrder } from "@/app/actions/sidebar"
+import { refreshLists } from "@/hooks/use-list"
 import { pageIcons, toPageIconName } from "@/app/lib/page-icons"
 import { cn } from "@/lib/utils"
 import { useFormHistory } from "@/hooks/use-form-history"
@@ -300,6 +301,8 @@ export default function SidebarNav({ groups, canEdit }: { groups: NavGroup[], ca
     setError(null)
     startTransition(async () => {
       const result = await saveSidebarOrder(toOrder(edited), toOriginalOrder(original))
+      // Section names show in the lists too
+      if (result.success) void refreshLists()
       startTransition(() => {
         if (result.success) stopEditing()
         else setError(result.message)

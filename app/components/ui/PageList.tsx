@@ -14,6 +14,7 @@ import TableSearch from './TableSearch'
 import { updatePageIcon } from '@/app/actions/pages'
 import { toPageIconName, type PageIconName } from '@/app/lib/page-icons'
 import { pageTypes, toPageType } from '@/app/lib/page-types'
+import { listKeys, refreshList } from '@/hooks/use-list'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
 type PageItem = { id: number, name: string, route: string, icon: string, type: string, sectionId: number, section: string }
@@ -42,6 +43,7 @@ function PageRow({ page }: { page: PageItem }){
             setIcon(newIcon)
             try {
                 const result = await updatePageIcon(page.id, newIcon)
+                await refreshList(listKeys.pages)
                 setError(result.success ? null : result.message)
             } catch (error) {
                 // Next.js redirects by throwing, for example when signed out

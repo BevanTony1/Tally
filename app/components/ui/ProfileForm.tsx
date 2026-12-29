@@ -9,6 +9,7 @@ import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
 import { updateProfile } from '@/app/actions/profile'
 import { useFormHistory } from '@/hooks/use-form-history'
+import { clearLists } from '@/hooks/use-list'
 
 export default function ProfileForm({ user }: { user: { name: string, email: string } }){
     const [data, action, isPending] = useActionState(updateProfile, null)
@@ -30,7 +31,7 @@ export default function ProfileForm({ user }: { user: { name: string, email: str
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()}>
+        <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             <FormCard>
                 <FormHeader title='Profile' description={user.name} isUpdated={isChanged}>
                     <ButtonGroup aria-label='Profile actions'>

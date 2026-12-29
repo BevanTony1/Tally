@@ -13,6 +13,7 @@ import UndoResetButtons from './UndoResetButtons'
 import { deleteDocument, type DocumentFormState } from '@/app/actions/documents'
 import { fieldInputName, type DocumentData, type Field } from '@/app/lib/field-types'
 import { useFormHistory } from '@/hooks/use-form-history'
+import { clearLists } from '@/hooks/use-list'
 
 type InputValue = string | boolean
 
@@ -95,7 +96,7 @@ export default function DocumentForm({ action: saveAction, page, fields, documen
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()}>
+        <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             <FormCard>
                 <FormHeader title={isSingle ? page.name : document ? `${page.name} #${document.id}` : `New ${page.name}`} isUpdated={Boolean(document) && isChanged}>
                     <ButtonGroup aria-label='Entry actions'>

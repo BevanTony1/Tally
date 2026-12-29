@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import Link from 'next/link'
 import { signup } from "../../actions/auth";
+import { clearLists } from "@/hooks/use-list";
 import { Suspense, useActionState } from "react";
 export default function Signup(){
     const onChangeHandle = (e:React.ChangeEvent<HTMLInputElement>) => {
@@ -27,7 +28,7 @@ export default function Signup(){
                         <CardDescription>Enter your details to signup your account</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form id="signup-form" action={action}>
+                        <form id="signup-form" action={action} onSubmit={clearLists}>
                             <div className="flex flex-col gap-6">
                                 <div className="grid gap-2">
                                     <Label>Email</Label>
