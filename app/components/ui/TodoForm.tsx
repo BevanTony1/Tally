@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import DatePicker from './DatePicker'
 import DeleteDialog from './DeleteDialog'
@@ -92,7 +92,9 @@ export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
                                 <SelectValue/>
                             </SelectTrigger>
                             <SelectContent>
-                                {statusItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                <SelectGroup>
+                                    {statusItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                </SelectGroup>
                             </SelectContent>
                         </Select>
                         {result?.errors?.status && <p className='text-red-500 text-sm'>{result.errors.status[0]}</p>}
@@ -115,7 +117,9 @@ export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
                                 <SelectValue/>
                             </SelectTrigger>
                             <SelectContent>
-                                {priorityItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                <SelectGroup>
+                                    {priorityItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                </SelectGroup>
                             </SelectContent>
                         </Select>
                         {result?.errors?.priority && <p className='text-red-500 text-sm'>{result.errors.priority[0]}</p>}
