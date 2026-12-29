@@ -1,0 +1,128 @@
+'use client'
+import { useActionState, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { ButtonGroup } from '@/components/ui/button-group'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import DeleteItemButton from './DeleteItemButton'
+import FormCard from './FormCard'
+import FormHeader from './FormHeader'
+import InfoTip from './InfoTip'
+import UndoResetButtons from './UndoResetButtons'
+import type { ItemFormState } from '@/app/actions/items'
+import { defaultUnit, unitNames, units, type ItemValues } from '@/app/lib/item-options'
+import { useFormHistory } from '@/hooks/use-form-history'
+import { clearLists } from '@/hooks/use-list'
+
+const unitItems = unitNames.map((name) => ({ value: name, label: units[name].label }))
+
+type ItemFormProps = {
+    // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
+    action: (prevState: ItemFormState, formData: FormData) => Promise<ItemFormState>
+    // The saved item, or nothing when creating one
+    item?: Omit<ItemValues, 'price'> & { id: number, price: string | null, createdBy: string | null }
+    canDelete?: boolean
+}
+
+export default function ItemForm({ action: saveAction, item, canDelete }: ItemFormProps){
+    const [data, action, isPending] = useActionState(saveAction, null)
+    const { value, previous, isChanged, change, undo, reset } = useFormHistory<ItemValues>({
+        saved: {
+            name: item?.name ?? '',
+            sku: item?.sku ?? '',
+            unit: item?.unit ?? defaultUnit,
+            category: item?.category ?? '',
+            price: item?.price ?? '',
+            hasStock: item?.hasStock ?? true,
+            description: item?.description ?? ''
+        },
+        // Without JavaScript the page reloads, so what was typed comes back from the server
+        initial: data?.inputs
+    })
+
+    // The errors are about what was submitted, so they go too
+    const [dismissedData, setDismissedData] = useState<typeof data>(null)
+    const result = data === dismissedData ? null : data
+    const handleReset = () => {
+        reset()
+        setDismissedData(data)
+    }
+
+    const errorText = (key: keyof ItemValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key][0]}</p>
+
+    // The values live in state, so skip the reset React does after a form is submitted
+    return(
+        <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
+            <FormCard>
+                <FormHeader
+                  title={item ? `Item #${item.id}` : value.name.trim() || 'New item'}
+                  description={item && (item.createdBy ? `${item.name}, added by ${item.createdBy}` : item.name)}
+                  isUpdated={Boolean(item) && isChanged}
+                >
+                    <ButtonGroup aria-label='Item actions'>
+                        {item && (
+                            <>
+                                {canDelete && <DeleteItemButton item={item} disabled={isPending}/>}
+                                <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
+                            </>
+                        )}
+                        {/* A saved item can only be saved again once something changed */}
+                        <Button type='submit' disabled={isPending || (Boolean(item) && !isChanged)}>{item ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
+                    </ButtonGroup>
+                </FormHeader>
+                {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
+                <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='item-name'>Name</Label>
+                        <Input id='item-name' name='name' type='text' placeholder='A4 paper' value={value.name} onChange={(event) => change({ name: event.target.value }, 'name')} autoComplete='off' maxLength={255} required/>
+                        {errorText('name')}
+                    </div>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='item-sku'>SKU</Label>
+                        <Input id='item-sku' name='sku' type='text' placeholder='PAPER-A4' value={value.sku} onChange={(event) => change({ sku: event.target.value }, 'sku')} autoComplete='off' maxLength={64} required/>
+                        {errorText('sku')}
+                    </div>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='item-unit'>Unit</Label>
+                        <Select name='unit' items={unitItems} value={value.unit} onValueChange={(unit) => unit && change({ unit })}>
+                            <SelectTrigger id='item-unit' className='w-full'>
+                                <SelectValue/>
+                            </SelectTrigger>
+                            <SelectContent>
+                                {unitItems.map((unit) => <SelectItem key={unit.value} value={unit.value}>{unit.label}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        {errorText('unit')}
+                    </div>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='item-category'>Category</Label>
+                        <Input id='item-category' name='category' type='text' placeholder='Office supplies' value={value.category} onChange={(event) => change({ category: event.target.value }, 'category')} maxLength={255}/>
+                        {errorText('category')}
+                    </div>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='item-price'>Price per unit</Label>
+                        <Input id='item-price' name='price' type='text' inputMode='decimal' placeholder='0.00' value={value.price} onChange={(event) => change({ price: event.target.value }, 'price')} autoComplete='off' maxLength={13}/>
+                        {errorText('price')}
+                    </div>
+                    {/* With two columns, the padding puts it next to the price input instead of the label above that */}
+                    <div className='grid content-start gap-2 lg:pt-5.5'>
+                        <div className='flex h-9 items-center gap-2'>
+                            <Checkbox id='item-has-stock' name='hasStock' checked={value.hasStock} onCheckedChange={(hasStock) => change({ hasStock })}/>
+                            <Label htmlFor='item-has-stock'>Has stock</Label>
+                            <InfoTip label='Has stock' text='Leave this off for things you don&apos;t keep, like services.'/>
+                        </div>
+                        {errorText('hasStock')}
+                    </div>
+                    <div className='col-span-full grid content-start gap-2'>
+                        <Label htmlFor='item-description'>Description</Label>
+                        <Textarea id='item-description' name='description' placeholder='Add more details' value={value.description} onChange={(event) => change({ description: event.target.value }, 'description')} maxLength={5000} rows={5}/>
+                        {errorText('description')}
+                    </div>
+                </div>
+            </FormCard>
+        </form>
+    )
+}

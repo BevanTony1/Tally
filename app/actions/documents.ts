@@ -6,8 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { documentTable, pagetable } from '@/db/schema'
-import { getUserData, selectFields, verifySession } from '@/app/lib/dal'
-import { canEditEntries } from '@/app/lib/roles'
+import { getOpenPages, selectFields, verifySession } from '@/app/lib/dal'
 import { setToast } from '@/app/lib/toast'
 import { parseDocument } from '@/app/lib/parse-document'
 import type { DocumentData } from '@/app/lib/field-types'
@@ -23,7 +22,7 @@ export type DocumentFormState = {
 
 const outdatedMessage = 'This page was changed somewhere else. Reload it and try again.'
 
-// Everyone can create a document, only admins can change a saved one.
+// What someone can do with documents depends on the page and their role.
 // Single pages keep one document. Multiple pages create one when documentId is null.
 export async function saveDocument(pageId: number, documentId: number | null, prevState: DocumentFormState, formData: FormData): Promise<DocumentFormState> {
     await verifySession()
@@ -33,8 +32,9 @@ export async function saveDocument(pageId: number, documentId: number | null, pr
         return { success: false, message: 'Could not save' }
     }
     const ids = parsedIds.data
-    if(ids.documentId !== null && !canEditEntries((await getUserData())?.role)){
-        return { success: false, message: 'Only admins can edit saved entries' }
+    const access = (await getOpenPages()).find((page) => page.id === ids.pageId)?.access
+    if(!access || !(ids.documentId === null ? access.canCreate : access.canEdit)){
+        return { success: false, message: ids.documentId === null ? 'Your role can\'t add entries here' : 'Your role can\'t edit saved entries here' }
     }
 
     const { result, redirectTo } = await db.transaction(async (tx): Promise<{ result: DocumentFormState, redirectTo?: string }> => {
@@ -83,10 +83,8 @@ export async function saveDocument(pageId: number, documentId: number | null, pr
 
 export async function deleteDocument(pageId: number, documentId: number): Promise<void> {
     await verifySession()
-    if(!canEditEntries((await getUserData())?.role)) redirect('/dashboard')
-
-    const [page] = await db.select({ id: pagetable.id, route: pagetable.route }).from(pagetable).where(eq(pagetable.id, idSchema.parse(pageId))).limit(1)
-    if(!page) return
+    const page = (await getOpenPages()).find((page) => page.id === pageId)
+    if(!page?.access.canDelete) redirect('/dashboard')
 
     await db.delete(documentTable).where(and(eq(documentTable.id, idSchema.parse(documentId)), eq(documentTable.pageId, page.id)))
     revalidatePath('/', 'layout')

@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { todoTable, userTable } from '@/db/schema'
-import { verifySession } from '@/app/lib/dal'
+import { verifyPageAccess } from '@/app/lib/dal'
 import { setToast } from '@/app/lib/toast'
 import { defaultPriority, priorityNames, todoOrderNames, type Priority, type TodoOrder } from '@/app/lib/todo-options'
 
@@ -30,7 +30,7 @@ export type TodoFormState = {
 
 // Creates a todo when todoId is null
 export async function saveTodo(todoId: number | null, prevState: TodoFormState, formData: FormData): Promise<TodoFormState> {
-    const { userId } = await verifySession()
+    const { userId } = await verifyPageAccess('/todo')
 
     const inputs = {
         subject: String(formData.get('subject') ?? ''),
@@ -66,7 +66,7 @@ export async function saveTodo(todoId: number | null, prevState: TodoFormState, 
 }
 
 export async function setTodoDone(todoId: number, done: boolean): Promise<void> {
-    const { userId } = await verifySession()
+    const { userId } = await verifyPageAccess('/todo')
 
     await db.update(todoTable).set({ done: z.boolean().parse(done) }).where(and(eq(todoTable.id, idSchema.parse(todoId)), eq(todoTable.userId, userId)))
     revalidatePath('/', 'layout')
@@ -74,7 +74,7 @@ export async function setTodoDone(todoId: number, done: boolean): Promise<void> 
 
 // Also applies to the todos on the dashboard
 export async function updateTodoOrder(order: TodoOrder): Promise<void> {
-    const { userId } = await verifySession()
+    const { userId } = await verifyPageAccess('/todo')
 
     await db.update(userTable).set({ todoOrder: z.enum(todoOrderNames).parse(order) }).where(eq(userTable.id, userId))
     revalidatePath('/', 'layout')
@@ -82,7 +82,7 @@ export async function updateTodoOrder(order: TodoOrder): Promise<void> {
 }
 
 export async function deleteTodo(todoId: number): Promise<void> {
-    const { userId } = await verifySession()
+    const { userId } = await verifyPageAccess('/todo')
 
     await db.delete(todoTable).where(and(eq(todoTable.id, idSchema.parse(todoId)), eq(todoTable.userId, userId)))
     revalidatePath('/', 'layout')

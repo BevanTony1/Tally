@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
+import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { setTodoDone, updateTodoOrder } from '@/app/actions/todos'
 import type { TodoListData } from '@/app/lib/list-data'
@@ -93,7 +94,7 @@ function SortHead({ column, label, sort, onSort, className }: SortHeadProps){
     )
 }
 
-function TodoRow({ todo, today }: { todo: Todo, today: string | null }){
+function TodoRow({ todo, index, today }: { todo: Todo, index: number, today: string | null }){
     const [done, setDone] = useOptimistic(todo.done)
     const [error, setError] = useState<string | null>(null)
     const [isPending, startTransition] = useTransition()
@@ -115,6 +116,7 @@ function TodoRow({ todo, today }: { todo: Todo, today: string | null }){
 
     return(
         <TableRow>
+            <TableIndexCell index={index}/>
             <TableCell>
                 <Checkbox checked={done} onCheckedChange={handleChange} disabled={isPending} aria-label={`${todo.subject} is done`}/>
             </TableCell>
@@ -206,6 +208,7 @@ export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], 
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableIndexHead/>
                             <TableHead className='w-10'><span className='sr-only'>Done</span></TableHead>
                             <SortHead column='subject' label='Subject' sort={sort} onSort={setSort}/>
                             <SortHead column='description' label='Description' sort={sort} onSort={setSort}/>
@@ -216,8 +219,8 @@ export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], 
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {visibleTodos.map((todo) => <TodoRow key={todo.id} todo={todo} today={today}/>)}
-                        {visibleTodos.length === 0 && <TableEmptyRow colSpan={7}>{todos.length === 0 ? 'No todos yet.' : filteredTodos.length === 0 ? filter.emptyMessage : 'No todos match your search.'}</TableEmptyRow>}
+                        {visibleTodos.map((todo, index) => <TodoRow key={todo.id} todo={todo} index={index} today={today}/>)}
+                        {visibleTodos.length === 0 && <TableEmptyRow colSpan={8}>{todos.length === 0 ? 'No todos yet.' : filteredTodos.length === 0 ? filter.emptyMessage : 'No todos match your search.'}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

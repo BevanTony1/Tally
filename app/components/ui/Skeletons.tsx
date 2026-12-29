@@ -3,6 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import FormCard from "./FormCard"
 import TableCard from "./TableCard"
+import { TableIndexHead } from "./TableIndex"
 
 // Placeholders shown while data loads. Each one matches the size of the content it stands in for.
 
@@ -58,6 +59,7 @@ export function PageListSkeleton(){
         <Table>
           <TableHeader>
             <TableRow>
+              <TableIndexHead/>
               <TableHead>Name</TableHead>
               <TableHead>Route</TableHead>
               <TableHead>Section</TableHead>
@@ -69,6 +71,7 @@ export function PageListSkeleton(){
           <TableBody>
             {tableRows.map((width, row) => (
               <TableRow key={row}>
+                <TableCell><Skeleton className="h-4 w-4"/></TableCell>
                 <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
                 <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
                 <TableCell><Skeleton className="h-4 w-20"/></TableCell>
@@ -92,17 +95,94 @@ export function UserListSkeleton(){
         <Table>
           <TableHeader>
             <TableRow>
+              <TableIndexHead/>
               <TableHead>Name</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead className="w-40">Role</TableHead>
+              <TableHead className="w-48">Role</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {tableRows.slice(0, 3).map((width) => (
               <TableRow key={width}>
+                <TableCell><Skeleton className="h-4 w-4"/></TableCell>
                 <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
                 <TableCell><Skeleton className="h-4 w-40"/></TableCell>
-                <TableCell><Skeleton className="h-9 w-36"/></TableCell>
+                <TableCell><Skeleton className="h-9 w-44"/></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
+    </div>
+  )
+}
+
+export function ItemListSkeleton(){
+  return (
+    <div role="status" aria-label="Loading items" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Skeleton className="h-9 w-full max-w-md"/>
+        <Skeleton className="h-9 w-44"/>
+      </div>
+      <TableCard>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableIndexHead/>
+              <TableHead>Name</TableHead>
+              <TableHead>SKU</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>Unit</TableHead>
+              <TableHead className="text-right">Price</TableHead>
+              <TableHead>Stock</TableHead>
+              <TableHead>Added by</TableHead>
+              <TableHead className="w-12"/>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableRows.slice(0, 3).map((width) => (
+              <TableRow key={width}>
+                <TableCell><Skeleton className="h-4 w-4"/></TableCell>
+                <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
+                <TableCell><Skeleton className="h-4 w-16"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-20"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-12"/></TableCell>
+                <TableCell><Skeleton className="ml-auto h-4 w-14"/></TableCell>
+                <TableCell><Skeleton className="h-5 w-16 rounded-4xl"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-20"/></TableCell>
+                <TableCell><Skeleton className="size-8"/></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
+    </div>
+  )
+}
+
+export function RoleListSkeleton(){
+  return (
+    <div role="status" aria-label="Loading roles" className="flex flex-col gap-3">
+      <Skeleton className="h-9 w-full max-w-md"/>
+      <TableCard>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableIndexHead/>
+              <TableHead>Name</TableHead>
+              <TableHead className="w-32">Pages</TableHead>
+              <TableHead className="w-24">Users</TableHead>
+              <TableHead className="w-12"/>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableRows.slice(0, 3).map((width) => (
+              <TableRow key={width}>
+                <TableCell><Skeleton className="h-4 w-4"/></TableCell>
+                <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
+                <TableCell><Skeleton className="h-4 w-16"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-8"/></TableCell>
+                <TableCell><Skeleton className="size-8"/></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -124,6 +204,7 @@ export function TodoListSkeleton(){
         <Table>
           <TableHeader>
             <TableRow>
+              <TableIndexHead/>
               <TableHead className="w-10"/>
               <TableHead>Subject</TableHead>
               <TableHead>Description</TableHead>
@@ -136,6 +217,7 @@ export function TodoListSkeleton(){
           <TableBody>
             {tableRows.slice(0, 3).map((width) => (
               <TableRow key={width}>
+                <TableCell><Skeleton className="h-4 w-4"/></TableCell>
                 <TableCell><Skeleton className="size-4"/></TableCell>
                 <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
                 <TableCell><Skeleton className="h-4 w-40"/></TableCell>
