@@ -181,10 +181,11 @@ const itemColumns = {
 }
 
 // The items the user can see, newest first
-export const getItems = cache(async() => {
+export const getItems = cache(async(limit?: number) => {
     const { userId, access } = await verifyPageAccess('/item')
-    return db.select(itemColumns).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+    const query = db.select(itemColumns).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(visibleItem(undefined, userId, access)).orderBy(desc(itemTable.id))
+    return limit === undefined ? await query : await query.limit(limit)
 })
 
 export const getItem = cache(async(itemId: number) => {

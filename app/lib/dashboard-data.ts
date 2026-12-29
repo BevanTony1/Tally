@@ -1,5 +1,5 @@
 import 'server-only'
-import { getDocuments, getFields, getTodos } from './dal'
+import { getDocuments, getFields, getItems, getTodos } from './dal'
 import type { SectionData } from './dashboard-grid'
 import { formatValue } from './field-types'
 import { priorities, todoStatuses } from './todo-options'
@@ -9,7 +9,7 @@ const columnLimit = 4
 // The entries scroll inside the section, so this doesn't depend on its height
 const rowLimit = 50
 
-// The newest entries of a page, or the user's own todos
+// The newest entries of a page, the newest items the user can see, or the user's own todos
 export async function getSectionData(page: { id: number, route: string }): Promise<SectionData> {
     // One more than is shown tells whether there are more
     if(page.route === '/todo'){
@@ -19,6 +19,16 @@ export async function getSectionData(page: { id: number, route: string }): Promi
             rows: todos.slice(0, rowLimit).map((todo) => ({ id: todo.id, cells: [todo.subject, todo.dueDate ?? '', priorities[todo.priority].label, todo.description], closedAs: todoStatuses[todo.status].isClosed ? todoStatuses[todo.status].label : undefined })),
             hasMore: todos.length > rowLimit,
             emptyMessage: 'No todos yet.'
+        }
+    }
+
+    if(page.route === '/item'){
+        const items = await getItems(rowLimit + 1)
+        return {
+            columns: [{ key: 'name', label: 'Name' }, { key: 'sku', label: 'SKU' }, { key: 'category', label: 'Category' }, { key: 'price', label: 'Price' }],
+            rows: items.slice(0, rowLimit).map((item) => ({ id: item.id, cells: [item.name, item.sku, item.category, item.price ?? ''] })),
+            hasMore: items.length > rowLimit,
+            emptyMessage: 'No items yet.'
         }
     }
 

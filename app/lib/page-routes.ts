@@ -24,7 +24,7 @@ type PageRoute = { route: string, type: string }
 export const isListPage = (page: PageRoute) => toPageType(page.type) === 'multiple' && !isBuiltInRoute(page.route)
 
 // Whether a dashboard section can show a page: only lists, so no single forms or screens that manage the app
-export const canShowOnDashboard = (page: PageRoute) => page.route === '/todo' || isListPage(page)
+export const canShowOnDashboard = (page: PageRoute) => ['/todo', '/item'].includes(page.route) || isListPage(page)
 
 // Splits the route of an entry screen, like /todo/new or /todo/5, into its list and the entry
 export function parseEntryRoute(route: string){
