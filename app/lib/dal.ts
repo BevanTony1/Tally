@@ -64,12 +64,18 @@ const getRoleAccess = cache(async() => {
     return new Map(pages.map(({ route, ...access }) => [route, toPageAccess(route, access)]))
 })
 
-// What the user can do on the page at a route, or null when they can't open it
-export const getPageAccess = cache(async(route: string): Promise<PageAccess | null> => {
-    if(await isSuperAdmin() || isOpenToEveryone(route)) return fullAccess
-    if(isSuperAdminRoute(route)) return null
-    return (await getRoleAccess()).get(route) ?? null
+// Finds what the user can do on the page at a route. Loads the role once, for as many routes as needed.
+const getAccessCheck = cache(async(): Promise<(route: string) => PageAccess | null> => {
+    if(await isSuperAdmin()) return () => fullAccess
+    const roleAccess = await getRoleAccess()
+    return (route) => {
+        if(isOpenToEveryone(route)) return fullAccess
+        return isSuperAdminRoute(route) ? null : roleAccess.get(route) ?? null
+    }
 })
+
+// What the user can do on the page at a route, or null when they can't open it
+export const getPageAccess = cache(async(route: string) => (await getAccessCheck())(route))
 
 // For screens and actions of a page. Pass action when opening the page isn't enough.
 export const verifyPageAccess = cache(async(route: string, action?: PageAction) => {
@@ -219,8 +225,11 @@ export const getPages = cache(async() => {
 
 // The pages the user can open, with what they can do there
 export const getOpenPages = cache(async() => {
-    const pages = await Promise.all((await getPages()).map(async (page) => ({ ...page, access: await getPageAccess(page.route) })))
-    return pages.flatMap(({ access, ...page }) => access ? [{ ...page, access }] : [])
+    const [pages, checkAccess] = await Promise.all([getPages(), getAccessCheck()])
+    return pages.flatMap((page) => {
+        const access = checkAccess(page.route)
+        return access ? [{ ...page, access }] : []
+    })
 })
 
 // Every section with the pages the user can open, in sidebar order
