@@ -1,0 +1,1687 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "23663baa-eec9-46c7-9e40-20df28e0cec0",
+  "prevIds": [
+    "91ebac2c-2942-4924-95ed-4e1449701b67"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_order_lines"
+      ],
+      "writes": [
+        "s|tbl|public.purchase_order_lines",
+        "n|tbl|public.purchase_order_lines",
+        "e|tbl|public.purchase_order_lines",
+        "n|rel|public.purchase_order_lines",
+        "n|type|public.purchase_order_lines",
+        "n|rel|public.purchase_order_lines_pkey",
+        "n|rel|public.purchase_order_lines_order_id_item_id_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_orders"
+      ],
+      "writes": [
+        "s|tbl|public.purchase_orders",
+        "n|tbl|public.purchase_orders",
+        "e|tbl|public.purchase_orders",
+        "n|rel|public.purchase_orders",
+        "n|type|public.purchase_orders",
+        "n|rel|public.purchase_orders_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "receipt_lines"
+      ],
+      "writes": [
+        "s|tbl|public.receipt_lines",
+        "n|tbl|public.receipt_lines",
+        "e|tbl|public.receipt_lines",
+        "n|rel|public.receipt_lines",
+        "n|type|public.receipt_lines",
+        "n|rel|public.receipt_lines_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "receipts"
+      ],
+      "writes": [
+        "s|tbl|public.receipts",
+        "n|tbl|public.receipts",
+        "e|tbl|public.receipts",
+        "n|rel|public.receipts",
+        "n|type|public.receipts",
+        "n|rel|public.receipts_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "suppliers"
+      ],
+      "writes": [
+        "s|tbl|public.suppliers",
+        "n|tbl|public.suppliers",
+        "e|tbl|public.suppliers",
+        "n|rel|public.suppliers",
+        "n|type|public.suppliers",
+        "n|rel|public.suppliers_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "stock_entries",
+        "receipt_id"
+      ],
+      "writes": [
+        "s|col|public.stock_entries.receipt_id",
+        "n|col|public.stock_entries.receipt_id",
+        "e|col|public.stock_entries.receipt_id"
+      ],
+      "reads": [
+        "n|tbl|public.stock_entries",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "purchase_order_lines",
+        "purchase_order_lines_item_id_index"
+      ],
+      "writes": [
+        "s|idx|public.purchase_order_lines_item_id_index",
+        "n|idx|public.purchase_order_lines_item_id_index",
+        "e|idx|public.purchase_order_lines_item_id_index",
+        "n|rel|public.purchase_order_lines_item_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_order_lines",
+        "n|sch|public",
+        "n|col|public.purchase_order_lines.item_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "purchase_orders",
+        "purchase_orders_supplier_id_index"
+      ],
+      "writes": [
+        "s|idx|public.purchase_orders_supplier_id_index",
+        "n|idx|public.purchase_orders_supplier_id_index",
+        "e|idx|public.purchase_orders_supplier_id_index",
+        "n|rel|public.purchase_orders_supplier_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|col|public.purchase_orders.supplier_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "purchase_orders",
+        "purchase_orders_created_by_id_index"
+      ],
+      "writes": [
+        "s|idx|public.purchase_orders_created_by_id_index",
+        "n|idx|public.purchase_orders_created_by_id_index",
+        "e|idx|public.purchase_orders_created_by_id_index",
+        "n|rel|public.purchase_orders_created_by_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|col|public.purchase_orders.created_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "receipt_lines",
+        "receipt_lines_order_line_id_index"
+      ],
+      "writes": [
+        "s|idx|public.receipt_lines_order_line_id_index",
+        "n|idx|public.receipt_lines_order_line_id_index",
+        "e|idx|public.receipt_lines_order_line_id_index",
+        "n|rel|public.receipt_lines_order_line_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.receipt_lines",
+        "n|sch|public",
+        "n|col|public.receipt_lines.order_line_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "receipts",
+        "receipts_order_id_index"
+      ],
+      "writes": [
+        "s|idx|public.receipts_order_id_index",
+        "n|idx|public.receipts_order_id_index",
+        "e|idx|public.receipts_order_id_index",
+        "n|rel|public.receipts_order_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.receipts",
+        "n|sch|public",
+        "n|col|public.receipts.order_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "receipts",
+        "receipts_created_by_id_index"
+      ],
+      "writes": [
+        "s|idx|public.receipts_created_by_id_index",
+        "n|idx|public.receipts_created_by_id_index",
+        "e|idx|public.receipts_created_by_id_index",
+        "n|rel|public.receipts_created_by_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.receipts",
+        "n|sch|public",
+        "n|col|public.receipts.created_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "stock_entries",
+        "stock_entries_receipt_id_index"
+      ],
+      "writes": [
+        "s|idx|public.stock_entries_receipt_id_index",
+        "n|idx|public.stock_entries_receipt_id_index",
+        "e|idx|public.stock_entries_receipt_id_index",
+        "n|rel|public.stock_entries_receipt_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.stock_entries",
+        "n|sch|public",
+        "n|col|public.stock_entries.receipt_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "suppliers",
+        "suppliers_created_by_id_index"
+      ],
+      "writes": [
+        "s|idx|public.suppliers_created_by_id_index",
+        "n|idx|public.suppliers_created_by_id_index",
+        "e|idx|public.suppliers_created_by_id_index",
+        "n|rel|public.suppliers_created_by_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.suppliers",
+        "n|sch|public",
+        "n|col|public.suppliers.created_by_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_order_lines"
+      ],
+      "writes": [
+        "s|fk|public.purchase_order_lines.purchase_order_lines_order_id_purchase_orders_id_fkey",
+        "n|fk|public.purchase_order_lines.purchase_order_lines_order_id_purchase_orders_id_fkey",
+        "e|fk|public.purchase_order_lines.purchase_order_lines_order_id_purchase_orders_id_fkey",
+        "n|con|public.purchase_order_lines.purchase_order_lines_order_id_purchase_orders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_order_lines",
+        "n|sch|public",
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|col|public.purchase_order_lines.order_id",
+        "n|col|public.purchase_orders.id",
+        "e|uniqueness|public.purchase_orders.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_order_lines"
+      ],
+      "writes": [
+        "s|fk|public.purchase_order_lines.purchase_order_lines_item_id_items_id_fkey",
+        "n|fk|public.purchase_order_lines.purchase_order_lines_item_id_items_id_fkey",
+        "e|fk|public.purchase_order_lines.purchase_order_lines_item_id_items_id_fkey",
+        "n|con|public.purchase_order_lines.purchase_order_lines_item_id_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_order_lines",
+        "n|sch|public",
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.purchase_order_lines.item_id",
+        "n|col|public.items.id",
+        "e|uniqueness|public.items.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_orders"
+      ],
+      "writes": [
+        "s|fk|public.purchase_orders.purchase_orders_supplier_id_suppliers_id_fkey",
+        "n|fk|public.purchase_orders.purchase_orders_supplier_id_suppliers_id_fkey",
+        "e|fk|public.purchase_orders.purchase_orders_supplier_id_suppliers_id_fkey",
+        "n|con|public.purchase_orders.purchase_orders_supplier_id_suppliers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|tbl|public.suppliers",
+        "n|sch|public",
+        "n|col|public.purchase_orders.supplier_id",
+        "n|col|public.suppliers.id",
+        "e|uniqueness|public.suppliers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_orders"
+      ],
+      "writes": [
+        "s|fk|public.purchase_orders.purchase_orders_created_by_id_users_id_fkey",
+        "n|fk|public.purchase_orders.purchase_orders_created_by_id_users_id_fkey",
+        "e|fk|public.purchase_orders.purchase_orders_created_by_id_users_id_fkey",
+        "n|con|public.purchase_orders.purchase_orders_created_by_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.purchase_orders.created_by_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "receipt_lines"
+      ],
+      "writes": [
+        "s|fk|public.receipt_lines.receipt_lines_receipt_id_receipts_id_fkey",
+        "n|fk|public.receipt_lines.receipt_lines_receipt_id_receipts_id_fkey",
+        "e|fk|public.receipt_lines.receipt_lines_receipt_id_receipts_id_fkey",
+        "n|con|public.receipt_lines.receipt_lines_receipt_id_receipts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.receipt_lines",
+        "n|sch|public",
+        "n|tbl|public.receipts",
+        "n|sch|public",
+        "n|col|public.receipt_lines.receipt_id",
+        "n|col|public.receipts.id",
+        "e|uniqueness|public.receipts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "receipt_lines"
+      ],
+      "writes": [
+        "s|fk|public.receipt_lines.receipt_lines_order_line_id_purchase_order_lines_id_fkey",
+        "n|fk|public.receipt_lines.receipt_lines_order_line_id_purchase_order_lines_id_fkey",
+        "e|fk|public.receipt_lines.receipt_lines_order_line_id_purchase_order_lines_id_fkey",
+        "n|con|public.receipt_lines.receipt_lines_order_line_id_purchase_order_lines_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.receipt_lines",
+        "n|sch|public",
+        "n|tbl|public.purchase_order_lines",
+        "n|sch|public",
+        "n|col|public.receipt_lines.order_line_id",
+        "n|col|public.purchase_order_lines.id",
+        "e|uniqueness|public.purchase_order_lines.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "receipts"
+      ],
+      "writes": [
+        "s|fk|public.receipts.receipts_order_id_purchase_orders_id_fkey",
+        "n|fk|public.receipts.receipts_order_id_purchase_orders_id_fkey",
+        "e|fk|public.receipts.receipts_order_id_purchase_orders_id_fkey",
+        "n|con|public.receipts.receipts_order_id_purchase_orders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.receipts",
+        "n|sch|public",
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|col|public.receipts.order_id",
+        "n|col|public.purchase_orders.id",
+        "e|uniqueness|public.purchase_orders.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "receipts"
+      ],
+      "writes": [
+        "s|fk|public.receipts.receipts_created_by_id_users_id_fkey",
+        "n|fk|public.receipts.receipts_created_by_id_users_id_fkey",
+        "e|fk|public.receipts.receipts_created_by_id_users_id_fkey",
+        "n|con|public.receipts.receipts_created_by_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.receipts",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.receipts.created_by_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_entries"
+      ],
+      "writes": [
+        "s|fk|public.stock_entries.stock_entries_receipt_id_receipts_id_fkey",
+        "n|fk|public.stock_entries.stock_entries_receipt_id_receipts_id_fkey",
+        "e|fk|public.stock_entries.stock_entries_receipt_id_receipts_id_fkey",
+        "n|con|public.stock_entries.stock_entries_receipt_id_receipts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.stock_entries",
+        "n|sch|public",
+        "n|tbl|public.receipts",
+        "n|sch|public",
+        "n|col|public.stock_entries.receipt_id",
+        "n|col|public.receipts.id",
+        "e|uniqueness|public.receipts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "suppliers"
+      ],
+      "writes": [
+        "s|fk|public.suppliers.suppliers_created_by_id_users_id_fkey",
+        "n|fk|public.suppliers.suppliers_created_by_id_users_id_fkey",
+        "e|fk|public.suppliers.suppliers_created_by_id_users_id_fkey",
+        "n|con|public.suppliers.suppliers_created_by_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.suppliers",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.suppliers.created_by_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "purchase_order_lines",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "purchase_orders",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "receipt_lines",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "suppliers",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "purchase_order_lines_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "order_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "item_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "quantity",
+        "type": "numeric(14,3)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "cost",
+        "type": "numeric(12,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "purchase_orders_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "supplier_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "order_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "expected_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "status",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'draft'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "notes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "created_by_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "receipt_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "order_line_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "quantity",
+        "type": "numeric(14,3)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "receipts_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "order_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "note",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "created_by_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_entries",
+        "name": "receipt_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "suppliers_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "name",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "contact_person",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "phone",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "email",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "created_by_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "purchase_order_lines_item_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "item_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "purchase_orders_supplier_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "supplier_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "purchase_orders_created_by_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "receipt_lines_order_line_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "order_line_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "receipts_order_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "order_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "receipts_created_by_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_entries",
+        "name": "stock_entries_receipt_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "receipt_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "suppliers_created_by_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "purchase_order_lines_order_id_purchase_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "order_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "purchase_orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "purchase_order_lines_item_id_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "item_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "purchase_orders_supplier_id_suppliers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "supplier_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "suppliers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "purchase_orders_created_by_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "receipt_lines_receipt_id_receipts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "receipt_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "receipts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "receipt_lines_order_line_id_purchase_order_lines_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "order_line_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "purchase_order_lines",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "receipts_order_id_purchase_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "order_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "purchase_orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "receipts_created_by_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_entries",
+        "name": "stock_entries_receipt_id_receipts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "receipt_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "receipts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "suppliers_created_by_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipt_lines",
+        "name": "receipt_lines_pkey",
+        "columns": [
+          "receipt_id",
+          "order_line_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "purchase_order_lines_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "purchase_orders_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "receipts",
+        "name": "receipts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "suppliers_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "purchase_order_lines_order_id_item_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "order_id",
+          "item_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

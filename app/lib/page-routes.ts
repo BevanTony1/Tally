@@ -1,12 +1,13 @@
 import { toPageType } from './page-types'
 
 // Pages with a screen written in code, so fields don't apply to them
-// These can be in the sidebar, and all but the dashboard have a list
-const mainRoutes = ['/dashboard', '/todo', '/page', '/user', '/role', '/item', '/stock']
+const listRoutes = ['/todo', '/page', '/user', '/role', '/item', '/stock', '/supplier', '/purchase', '/receiving']
+// These can be in the sidebar
+const mainRoutes = ['/dashboard', ...listRoutes]
 const builtInRoutes = [...mainRoutes, '/dashboard/edit', '/profile', '/signin', '/signup']
 
-// These also own the level below them, like /page/new and the settings of a page at /page/2
-export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || /^\/(page|todo|user|role|item|stock)\/[^/]+$/.test(route)
+// The lists also own the level below them, like /page/new and the settings of a page at /page/2
+export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || (/^\/[^/]+\/[^/]+$/.test(route) && listRoutes.includes(route.slice(0, route.lastIndexOf('/'))))
 
 // Routes a new page can't have, because another screen would open instead. The main screens are left out, so they can be added to the sidebar.
 export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !mainRoutes.includes(route)

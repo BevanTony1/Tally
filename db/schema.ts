@@ -3,6 +3,7 @@ import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryK
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Unit } from '@/app/lib/item-options'
 import type { RecordScope } from '@/app/lib/page-access'
+import type { OrderStatus } from '@/app/lib/purchase-options'
 import type { RoleKey } from '@/app/lib/roles'
 import type { StockEntryType } from '@/app/lib/stock-options'
 import type { Priority, TodoOrder, TodoStatus } from '@/app/lib/todo-options'
@@ -140,6 +141,60 @@ export const itemTable = pgTable('items', {
     ...timestamps,
 }, (table) => [index().on(table.createdById)])
 
+// Who things are bought from
+export const supplierTable = pgTable('suppliers', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: varchar({ length: 255 }).notNull(),
+    contactPerson: varchar('contact_person', { length: 255 }).notNull().default(''),
+    phone: varchar({ length: 50 }).notNull().default(''),
+    email: varchar({ length: 255 }).notNull().default(''),
+    address: text().notNull().default(''),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.createdById)])
+
+export const purchaseOrderTable = pgTable('purchase_orders', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // A supplier with orders can't be deleted
+    supplierId: integer('supplier_id').notNull().references(() => supplierTable.id),
+    orderDate: date('order_date', { mode: 'string' }).notNull(),
+    expectedDate: date('expected_date', { mode: 'string' }),
+    status: varchar({ length: 50 }).$type<OrderStatus>().notNull().default('draft'),
+    notes: text().notNull().default(''),
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.supplierId), index().on(table.createdById)])
+
+export const purchaseOrderLineTable = pgTable('purchase_order_lines', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    orderId: integer('order_id').notNull().references(() => purchaseOrderTable.id, { onDelete: 'cascade' }),
+    itemId: integer('item_id').notNull().references(() => itemTable.id),
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    // For one unit. Apart from items.price, which is what it is sold for.
+    cost: numeric({ precision: 12, scale: 2 }).notNull(),
+    position: integer().notNull().default(0),
+    ...timestamps,
+}, (table) => [unique().on(table.orderId, table.itemId), index().on(table.itemId)])
+
+// What arrived from a purchase order at one time. History, like the stock entries it adds.
+export const receiptTable = pgTable('receipts', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    orderId: integer('order_id').notNull().references(() => purchaseOrderTable.id),
+    date: date({ mode: 'string' }).notNull(),
+    // Like the number on the delivery note
+    note: varchar({ length: 255 }).notNull().default(''),
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.orderId), index().on(table.createdById)])
+
+export const receiptLineTable = pgTable('receipt_lines', {
+    receiptId: integer('receipt_id').notNull().references(() => receiptTable.id, { onDelete: 'cascade' }),
+    orderLineId: integer('order_line_id').notNull().references(() => purchaseOrderLineTable.id),
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    ...timestamps,
+}, (table) => [primaryKey({ columns: [table.receiptId, table.orderLineId] }), index().on(table.orderLineId)])
+
 // Every change in stock. What is on hand is the sum of these, so they are never edited or deleted.
 export const stockEntryTable = pgTable('stock_entries', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -151,7 +206,9 @@ export const stockEntryTable = pgTable('stock_entries', {
     // The day it happened, like 2026-12-29
     date: date({ mode: 'string' }).notNull(),
     reason: varchar({ length: 255 }).notNull().default(''),
+    // Only when it came in with a receipt
+    receiptId: integer('receipt_id').references(() => receiptTable.id),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.itemId), index().on(table.createdById)])
+}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId)])

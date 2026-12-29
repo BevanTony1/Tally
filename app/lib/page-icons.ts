@@ -1,7 +1,7 @@
 import {
   RiBarChartLine, RiBookLine, RiBox3Line, RiCalendarLine, RiCheckboxLine, RiComputerLine, RiFileTextLine,
   RiFolderLine, RiGroupLine, RiHeartLine, RiHomeLine, RiImageLine, RiListUnordered,
-  RiMailLine, RiNotification3Line, RiSettings3Line, RiShoppingCartLine, RiStarLine,
+  RiMailLine, RiNotification3Line, RiSettings3Line, RiShoppingCartLine, RiStarLine, RiTruckLine,
   type RemixiconComponentType
 } from "@remixicon/react"
 
@@ -23,6 +23,7 @@ export const pageIcons = {
   image: { label: 'Image', Icon: RiImageLine },
   box: { label: 'Box', Icon: RiBox3Line },
   cart: { label: 'Cart', Icon: RiShoppingCartLine },
+  truck: { label: 'Truck', Icon: RiTruckLine },
   star: { label: 'Star', Icon: RiStarLine },
   heart: { label: 'Heart', Icon: RiHeartLine },
 } satisfies Record<string, { label: string, Icon: RemixiconComponentType }>

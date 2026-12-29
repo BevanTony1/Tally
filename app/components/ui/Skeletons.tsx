@@ -205,6 +205,33 @@ export function StockListSkeleton(){
   )
 }
 
+// For lists with a search above plain text columns
+export function ListSkeleton({ label, columns }: { label: string, columns: string[] }){
+  return (
+    <div role="status" aria-label={label} className="flex flex-col gap-3">
+      <Skeleton className="h-9 w-full max-w-md"/>
+      <TableCard>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableIndexHead/>
+              {columns.map((column) => <TableHead key={column}>{column}</TableHead>)}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableRows.slice(0, 3).map((width) => (
+              <TableRow key={width}>
+                <TableCell><Skeleton className="h-4 w-4"/></TableCell>
+                {columns.map((column) => <TableCell key={column}><Skeleton className={`h-4 ${width}`}/></TableCell>)}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
+    </div>
+  )
+}
+
 export function RoleListSkeleton(){
   return (
     <div role="status" aria-label="Loading roles" className="flex flex-col gap-3">

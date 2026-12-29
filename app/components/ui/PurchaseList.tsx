@@ -1,0 +1,83 @@
+'use client'
+import Link from 'next/link'
+import { useState } from 'react'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import OrderStatusBadge from './OrderStatusBadge'
+import TableCard from './TableCard'
+import TableEmptyRow from './TableEmptyRow'
+import { TableIndexCell, TableIndexHead } from './TableIndex'
+import TableSearch from './TableSearch'
+import type { PurchaseListData } from '@/app/lib/list-data'
+import { orderStatuses, orderStatusNames, type OrderStatus } from '@/app/lib/purchase-options'
+import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
+
+const searchColumns: SearchColumn<PurchaseListData['orders'][number]>[] = [
+    { key: 'order', label: 'Order', getText: (order) => `#${order.id}` },
+    { key: 'supplier', label: 'Supplier', getText: (order) => order.supplier },
+    { key: 'orderDate', label: 'Order date', getText: (order) => order.orderDate },
+    { key: 'expectedDate', label: 'Expected', getText: (order) => order.expectedDate ?? '' },
+    { key: 'status', label: 'Status', getText: (order) => orderStatuses[order.status].label },
+    { key: 'total', label: 'Total', getText: (order) => order.total },
+    { key: 'createdBy', label: 'Added by', getText: (order) => order.createdBy ?? '' }
+]
+
+const filterItems: { value: OrderStatus | 'all', label: string }[] = [{ value: 'all', label: 'All' }, ...orderStatusNames.map((name) => ({ value: name, label: orderStatuses[name].label }))]
+
+export default function PurchaseList({ orders, hasOlder }: PurchaseListData){
+    const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all')
+    const filteredOrders = statusFilter === 'all' ? orders : orders.filter((order) => order.status === statusFilter)
+    const { results, search } = useTableSearch(filteredOrders, searchColumns)
+
+    return(
+        <div className='flex flex-col gap-3'>
+            <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
+                <TableSearch search={search} label='Search purchase orders'/>
+                <div className='flex items-center gap-2'>
+                    <Label htmlFor='status-filter'>Status</Label>
+                    <Select items={filterItems} value={statusFilter} onValueChange={(value) => setStatusFilter(value ?? 'all')}>
+                        <SelectTrigger id='status-filter' className='w-40'>
+                            <SelectValue/>
+                        </SelectTrigger>
+                        <SelectContent>
+                            {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+            <TableCard>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableIndexHead/>
+                            <TableHead>Order</TableHead>
+                            <TableHead>Supplier</TableHead>
+                            <TableHead>Order date</TableHead>
+                            <TableHead>Expected</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className='text-right'>Total</TableHead>
+                            <TableHead>Added by</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {results.map((order, index) => (
+                            <TableRow key={order.id}>
+                                <TableIndexCell index={index}/>
+                                <TableCell className='font-medium'><Link href={`/purchase/${order.id}`} className='hover:underline'>#{order.id}</Link></TableCell>
+                                <TableCell className='min-w-40 whitespace-normal wrap-anywhere'>{order.supplier}</TableCell>
+                                <TableCell className='tabular-nums'>{order.orderDate}</TableCell>
+                                <TableCell className='tabular-nums'>{order.expectedDate}</TableCell>
+                                <TableCell><OrderStatusBadge status={order.status}/></TableCell>
+                                <TableCell className='text-right tabular-nums'>{order.total}</TableCell>
+                                <TableCell className='max-w-48 truncate text-muted-foreground'>{order.createdBy}</TableCell>
+                            </TableRow>
+                        ))}
+                        {results.length === 0 && <TableEmptyRow colSpan={8}>{orders.length === 0 ? 'No purchase orders yet.' : filteredOrders.length === 0 ? 'No purchase orders with this status.' : 'No purchase orders match your search.'}</TableEmptyRow>}
+                    </TableBody>
+                </Table>
+            </TableCard>
+            {hasOlder && <p className='text-sm text-muted-foreground'>These are the newest {orders.length} orders.</p>}
+        </div>
+    )
+}

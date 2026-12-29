@@ -1,12 +1,13 @@
 import 'server-only'
-import { getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getSections, getStockEntries, getTodoOrder, getTodos, getUserData } from './dal'
+import { getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getSections, getPurchaseOrders, getReceipts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
 
 // What the list screens show. The browser gets it as JSON from app/api/lists, so there are no dates in here.
 
 const entryLimit = 100
-const stockEntryLimit = 500
+// For history that keeps growing
+const historyLimit = 500
 
 export async function getDashboardList(){
     const [user, { columns, sections }, pages, managesPages] = await Promise.all([getUserData(), getDashboard(), getOpenPages(), getPageAccess('/page')])
@@ -38,8 +39,23 @@ export async function getItemList(){
 
 export async function getStockList(){
     // One more than fits tells whether there are older ones
-    const entries = await getStockEntries(stockEntryLimit + 1)
-    return { entries: entries.slice(0, stockEntryLimit), hasOlder: entries.length > stockEntryLimit }
+    const entries = await getStockEntries(historyLimit + 1)
+    return { entries: entries.slice(0, historyLimit), hasOlder: entries.length > historyLimit }
+}
+
+export async function getSupplierList(){
+    const [suppliers, access] = await Promise.all([getSuppliers(), getPageAccess('/supplier')])
+    return { suppliers, canEdit: access?.canEdit ?? false }
+}
+
+export async function getPurchaseList(){
+    const orders = await getPurchaseOrders(historyLimit + 1)
+    return { orders: orders.slice(0, historyLimit), hasOlder: orders.length > historyLimit }
+}
+
+export async function getReceiptList(){
+    const receipts = await getReceipts(historyLimit + 1)
+    return { receipts: receipts.slice(0, historyLimit), hasOlder: receipts.length > historyLimit }
 }
 
 export async function getPageList(){
@@ -70,5 +86,8 @@ export type DashboardListData = Awaited<ReturnType<typeof getDashboardList>>
 export type TodoListData = Awaited<ReturnType<typeof getTodoList>>
 export type ItemListData = Awaited<ReturnType<typeof getItemList>>
 export type StockListData = Awaited<ReturnType<typeof getStockList>>
+export type SupplierListData = Awaited<ReturnType<typeof getSupplierList>>
+export type PurchaseListData = Awaited<ReturnType<typeof getPurchaseList>>
+export type ReceiptListData = Awaited<ReturnType<typeof getReceiptList>>
 export type PageListData = Awaited<ReturnType<typeof getPageList>>
 export type EntryListData = Awaited<ReturnType<typeof getEntryList>>

@@ -22,7 +22,7 @@ export const viewAccess: PageAccess = { records: 'all', canCreate: false, canEdi
 const openOnlyRoutes = ['/todo', '/page']
 
 // Pages where saved records can't be changed, because they are history
-const createOnlyRoutes = ['/stock']
+const createOnlyRoutes = ['/stock', '/receiving']
 
 // Pages that know who created a record
 const ownedRoutes = ['/item']

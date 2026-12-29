@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
-import { verifyPageAccess } from '@/app/lib/dal'
+import { getItemFilter, verifyPageAccess } from '@/app/lib/dal'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { newStockEntryTypeNames, stockEntryTypes, type NewStockEntryType } from '@/app/lib/stock-options'
 import { pastDateSchema, quantitySchema } from '@/app/lib/stock-schemas'
@@ -42,8 +42,9 @@ export async function createStockEntry(prevState: StockFormState, formData: Form
     }
 
     const { type, quantity, ...values } = parsedData.data
+    const filter = await getItemFilter()
     try {
-        await db.transaction((tx) => addStockEntries(tx, [{ ...values, type, quantity: stockEntryTypes[type].isIn ? quantity : `-${quantity}`, createdById: userId }]))
+        await db.transaction((tx) => addStockEntries(tx, [{ ...values, type, quantity: stockEntryTypes[type].isIn ? quantity : `-${quantity}`, createdById: userId }], filter))
     } catch (error) {
         if(error instanceof StockError) return { message: error.message, inputs }
         throw error
