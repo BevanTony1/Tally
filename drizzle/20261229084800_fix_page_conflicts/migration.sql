@@ -5,6 +5,9 @@ DECLARE
 	seeded_at timestamptz := (SELECT "created_at" FROM "roles" WHERE "key" = 'super_admin');
 	base text;
 	builtin record;
+	moving record;
+	new_route text;
+	copy int;
 	suffix int;
 	free_name text;
 	new_id int;
@@ -26,8 +29,20 @@ BEGIN
 				AND base = '/role' AND p."route" = base AND p."created_at" < seeded_at
 			ON CONFLICT DO NOTHING;
 
-			UPDATE "pages" SET "route" = base || '-' || suffix || substr("route", length(base) + 1), "updated_at" = now()
-			WHERE "route" ~ ('^' || base || '(/[^/]+)?$') AND "created_at" < seeded_at;
+			-- A route has room for 255 characters, so the end of a longer one is cut off. A number keeps those apart.
+			FOR moving IN
+				SELECT "id", base || '-' || suffix || substr("route", length(base) + 1) AS "route" FROM "pages"
+				WHERE "route" ~ ('^' || base || '(/[^/]+)?$') AND "created_at" < seeded_at
+				ORDER BY "id"
+			LOOP
+				new_route := left(moving."route", 255);
+				copy := 2;
+				WHILE EXISTS (SELECT 1 FROM "pages" WHERE "route" = new_route) LOOP
+					new_route := left(moving."route", 254 - length(copy::text)) || '-' || copy;
+					copy := copy + 1;
+				END LOOP;
+				UPDATE "pages" SET "route" = new_route, "updated_at" = now() WHERE "id" = moving."id";
+			END LOOP;
 		END IF;
 	END LOOP;
 
