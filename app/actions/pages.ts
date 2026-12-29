@@ -105,7 +105,7 @@ const updatePageSettingsSchema = z.object({
     type: typeSchema
 })
 
-type PageSettingsState = {
+export type PageSettingsState = {
     message?: string
     type?: string
 } | null

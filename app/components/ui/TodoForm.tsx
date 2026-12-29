@@ -10,19 +10,21 @@ import { Textarea } from '@/components/ui/textarea'
 import DeleteDialog from './DeleteDialog'
 import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
-import { deleteTodo, saveTodo } from '@/app/actions/todos'
+import { deleteTodo, type TodoFormState } from '@/app/actions/todos'
 import { defaultPriority, priorities, priorityNames, type Priority } from '@/app/lib/todo-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 
 const priorityItems = priorityNames.map((name) => ({ value: name, label: priorities[name].label }))
 
 type TodoFormProps = {
+    // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
+    action: (prevState: TodoFormState, formData: FormData) => Promise<TodoFormState>
     // The saved todo, or nothing when creating one
     todo?: { id: number, subject: string, description: string, dueDate: string | null, priority: Priority, done: boolean }
 }
 
-export default function TodoForm({ todo }: TodoFormProps){
-    const [data, action, isPending] = useActionState(saveTodo.bind(null, todo?.id ?? null), null)
+export default function TodoForm({ action: saveAction, todo }: TodoFormProps){
+    const [data, action, isPending] = useActionState(saveAction, null)
     const { value, previous, isChanged, change, undo, reset } = useFormHistory({
         saved: {
             subject: todo?.subject ?? '',

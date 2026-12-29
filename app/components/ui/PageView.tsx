@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import DocumentDetails from './DocumentDetails'
 import DocumentForm from './DocumentForm'
 import DocumentList from './DocumentList'
+import { saveDocument } from '@/app/actions/documents'
 import { getDocument, getDocuments, getFields, getPages, getSingleDocument, getUserData } from '@/app/lib/dal'
 import { isListPage, parseEntryRoute } from '@/app/lib/page-routes'
 import { canEditEntries } from '@/app/lib/roles'
@@ -39,17 +40,17 @@ export default async function PageView({ path, searchParams }: PageViewProps){
     if(document){
         if(!canEdit) return <DocumentDetails title={`${page.name} #${document.id}`} fields={fields} data={document.data}/>
         // The key starts a fresh form once the entry was saved
-        return <DocumentForm key={`${document.id}-${document.updatedAt.getTime()}`} page={page} fields={fields} document={document}/>
+        return <DocumentForm key={`${document.id}-${document.updatedAt.getTime()}`} action={saveDocument.bind(null, page.id, document.id)} page={page} fields={fields} document={document}/>
     }
     if(entryRoute){
         // The key starts a fresh form once an entry was created
         const [latest] = await getDocuments(page.id, 1)
-        return <DocumentForm key={`new-${latest?.id}`} page={page} fields={fields}/>
+        return <DocumentForm key={`new-${latest?.id}`} action={saveDocument.bind(null, page.id, null)} page={page} fields={fields}/>
     }
     if(page.type === 'single'){
         const saved = await getSingleDocument(page.id)
         if(saved && !canEdit) return <DocumentDetails title={page.name} fields={fields} data={saved.data}/>
-        return <DocumentForm page={page} fields={fields} document={saved}/>
+        return <DocumentForm action={saveDocument.bind(null, page.id, saved?.id ?? null)} page={page} fields={fields} document={saved}/>
     }
 
     const { page: pageParam } = await searchParams

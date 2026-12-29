@@ -5,17 +5,19 @@ import { ButtonGroup } from '@/components/ui/button-group'
 import FormHeader from './FormHeader'
 import PageTypeField from './PageTypeField'
 import UndoResetButtons from './UndoResetButtons'
-import { updatePageSettings } from '@/app/actions/pages'
+import type { PageSettingsState } from '@/app/actions/pages'
 import { toPageType } from '@/app/lib/page-types'
 import { useFormHistory } from '@/hooks/use-form-history'
 
 type PageSettingsFormProps = {
+    // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
+    action: (prevState: PageSettingsState, formData: FormData) => Promise<PageSettingsState>
     page: { id: number, name: string, route: string, type: string }
 }
 
-export default function PageSettingsForm({ page }: PageSettingsFormProps){
+export default function PageSettingsForm({ action: saveAction, page }: PageSettingsFormProps){
 
-    const [data, action, isPending] = useActionState(updatePageSettings.bind(null, page.id), null)
+    const [data, action, isPending] = useActionState(saveAction, null)
     const { value, previous, isChanged, change, undo, reset } = useFormHistory({
         saved: { type: toPageType(page.type) },
         // Without JavaScript the page reloads, so what was chosen comes back from the server
