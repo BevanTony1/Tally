@@ -24,15 +24,15 @@ try {
     await client.connect()
 
     if(command === 'done'){
-        const { rows: [todo] } = await client.query('update todos set done = true, updated_at = now() where id = $1 and not done returning id, subject', [idText])
+        const { rows: [todo] } = await client.query(`update todos set status = 'done', done = true, updated_at = now() where id = $1 and status not in ('done', 'cancelled') returning id, subject`, [idText])
         if(!todo) throw new Error(`There is no open todo with id ${idText}`)
         console.log(`Done: ${todo.id} ${todo.subject}`)
     } else {
         // Newest first, like the Todo page does by default
         const { rows } = await client.query(`
-            select todos.id, users.name as owner, subject, priority, due_date::text as due, description
+            select todos.id, users.name as owner, subject, status, priority, due_date::text as due, description
             from todos join users on users.id = todos.user_id
-            where not done order by todos.created_at desc, todos.id desc`)
+            where status not in ('done', 'cancelled') order by todos.created_at desc, todos.id desc`)
         for(const todo of rows) console.log(JSON.stringify(todo))
         if(rows.length === 0) console.log('No open todos')
     }

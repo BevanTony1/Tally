@@ -33,6 +33,8 @@ A PR belongs to a todo when its description has the line `Todo: <subject>`, or w
 - **Merged**: the todo may only need ticking off. Compare what was merged with the todo, then do step 6 for it and pick the next one.
 - **Open**: tell the user, and ask whether to continue that PR or take another todo.
 
+Skip todos with the status `on_hold`, unless the user names one. Done and cancelled ones aren't listed.
+
 Then choose:
 
 1. The todo the user named, by id or subject.
