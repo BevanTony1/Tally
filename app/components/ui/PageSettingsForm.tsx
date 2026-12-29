@@ -2,6 +2,7 @@
 import { useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
+import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import PageTypeField from './PageTypeField'
 import UndoResetButtons from './UndoResetButtons'
@@ -34,15 +35,17 @@ export default function PageSettingsForm({ action: saveAction, page }: PageSetti
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
-            <FormHeader title={`${page.name} settings`} description={page.route} isUpdated={isChanged}>
-                <ButtonGroup aria-label='Page settings actions'>
-                    <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
-                    <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
-                </ButtonGroup>
-            </FormHeader>
-            {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
-            <PageTypeField className='gap-x-8 lg:grid-cols-2' value={value.type} onChange={(type) => change({ type })}/>
+        <form action={action} onReset={(event) => event.preventDefault()}>
+            <FormCard>
+                <FormHeader title={`${page.name} settings`} description={page.route} isUpdated={isChanged}>
+                    <ButtonGroup aria-label='Page settings actions'>
+                        <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
+                        <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
+                    </ButtonGroup>
+                </FormHeader>
+                {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
+                <PageTypeField className='gap-x-8 lg:grid-cols-2' value={value.type} onChange={(type) => change({ type })}/>
+            </FormCard>
         </form>
     )
 }

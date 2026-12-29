@@ -4,6 +4,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { useOptimistic, useState, useTransition } from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import TableSearch from './TableSearch'
 import { updateUserRole } from '@/app/actions/users'
@@ -68,7 +69,7 @@ export default function UserList({ users, currentUserId }: { users: User[], curr
     return(
         <div className='flex flex-col gap-3'>
             <TableSearch search={search} label='Search users'/>
-            <div className='rounded-lg border'>
+            <TableCard>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -82,7 +83,7 @@ export default function UserList({ users, currentUserId }: { users: User[], curr
                         {results.length === 0 && <TableEmptyRow colSpan={3}>No users match your search.</TableEmptyRow>}
                     </TableBody>
                 </Table>
-            </div>
+            </TableCard>
         </div>
     )
 }

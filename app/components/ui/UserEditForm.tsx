@@ -5,6 +5,7 @@ import { ButtonGroup } from '@/components/ui/button-group'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import DeleteDialog from './DeleteDialog'
+import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
 import { deleteUser, type UserEditFormState } from '@/app/actions/users'
@@ -36,34 +37,36 @@ export default function UserEditForm({ user, action: saveUser, isSelf }: UserEdi
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
-            <FormHeader title={`User #${user.id}`} description={user.name} isUpdated={isChanged}>
-                <ButtonGroup aria-label='User actions'>
-                    {!isSelf && (
-                        <DeleteDialog
-                          title='Delete this user?'
-                          description={<><span className='font-medium text-foreground'>{user.name}</span> ({user.email}) and their todos will be deleted. This can&apos;t be undone.</>}
-                          disabled={isPending}
-                          onDelete={() => deleteUser(user.id)}
-                        />
-                    )}
-                    <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
-                    <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
-                </ButtonGroup>
-            </FormHeader>
-            {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
-            <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
-                <div className='grid content-start gap-2'>
-                    <Label htmlFor='user-name'>Name</Label>
-                    <Input id='user-name' name='name' type='text' value={value.name} onChange={(event) => change({ name: event.target.value }, 'name')} autoComplete='off' maxLength={255} required/>
-                    {result?.errors?.name && <p className='text-red-500 text-sm'>{result.errors.name[0]}</p>}
+        <form action={action} onReset={(event) => event.preventDefault()}>
+            <FormCard>
+                <FormHeader title={`User #${user.id}`} description={user.name} isUpdated={isChanged}>
+                    <ButtonGroup aria-label='User actions'>
+                        {!isSelf && (
+                            <DeleteDialog
+                              title='Delete this user?'
+                              description={<><span className='font-medium text-foreground'>{user.name}</span> ({user.email}) and their todos will be deleted. This can&apos;t be undone.</>}
+                              disabled={isPending}
+                              onDelete={() => deleteUser(user.id)}
+                            />
+                        )}
+                        <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
+                        <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
+                    </ButtonGroup>
+                </FormHeader>
+                {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
+                <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='user-name'>Name</Label>
+                        <Input id='user-name' name='name' type='text' value={value.name} onChange={(event) => change({ name: event.target.value }, 'name')} autoComplete='off' maxLength={255} required/>
+                        {result?.errors?.name && <p className='text-red-500 text-sm'>{result.errors.name[0]}</p>}
+                    </div>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='user-email'>Email</Label>
+                        <Input id='user-email' name='email' type='email' value={value.email} onChange={(event) => change({ email: event.target.value }, 'email')} autoComplete='off' maxLength={255} required/>
+                        {result?.errors?.email && <p className='text-red-500 text-sm'>{result.errors.email[0]}</p>}
+                    </div>
                 </div>
-                <div className='grid content-start gap-2'>
-                    <Label htmlFor='user-email'>Email</Label>
-                    <Input id='user-email' name='email' type='email' value={value.email} onChange={(event) => change({ email: event.target.value }, 'email')} autoComplete='off' maxLength={255} required/>
-                    {result?.errors?.email && <p className='text-red-500 text-sm'>{result.errors.email[0]}</p>}
-                </div>
-            </div>
+            </FormCard>
         </form>
     )
 }

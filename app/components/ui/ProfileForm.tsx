@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import UndoResetButtons from './UndoResetButtons'
 import { updateProfile } from '@/app/actions/profile'
@@ -29,25 +30,27 @@ export default function ProfileForm({ user }: { user: { name: string, email: str
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()} className='flex flex-col gap-6'>
-            <FormHeader title='Profile' description={user.name} isUpdated={isChanged}>
-                <ButtonGroup aria-label='Profile actions'>
-                    <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
-                    <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
-                </ButtonGroup>
-            </FormHeader>
-            <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
-                <div className='grid content-start gap-2'>
-                    <Label htmlFor='profile-name'>Name</Label>
-                    <Input id='profile-name' name='name' type='text' value={value.name} onChange={(event) => change({ name: event.target.value }, 'name')} autoComplete='name' maxLength={255} required/>
-                    {result?.errors?.name && <p className='text-red-500 text-sm'>{result.errors.name[0]}</p>}
+        <form action={action} onReset={(event) => event.preventDefault()}>
+            <FormCard>
+                <FormHeader title='Profile' description={user.name} isUpdated={isChanged}>
+                    <ButtonGroup aria-label='Profile actions'>
+                        <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
+                        <Button type='submit' disabled={isPending || !isChanged}>{isPending ? 'Saving...' : 'Save'}</Button>
+                    </ButtonGroup>
+                </FormHeader>
+                <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='profile-name'>Name</Label>
+                        <Input id='profile-name' name='name' type='text' value={value.name} onChange={(event) => change({ name: event.target.value }, 'name')} autoComplete='name' maxLength={255} required/>
+                        {result?.errors?.name && <p className='text-red-500 text-sm'>{result.errors.name[0]}</p>}
+                    </div>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='profile-email'>Email</Label>
+                        <Input id='profile-email' type='email' value={user.email} autoComplete='email' aria-describedby='profile-email-help' className='text-muted-foreground' readOnly/>
+                        <p id='profile-email-help' className='text-sm text-muted-foreground'>Only a super admin can change your email.</p>
+                    </div>
                 </div>
-                <div className='grid content-start gap-2'>
-                    <Label htmlFor='profile-email'>Email</Label>
-                    <Input id='profile-email' type='email' value={user.email} autoComplete='email' aria-describedby='profile-email-help' className='text-muted-foreground' readOnly/>
-                    <p id='profile-email-help' className='text-sm text-muted-foreground'>Only a super admin can change your email.</p>
-                </div>
-            </div>
+            </FormCard>
         </form>
     )
 }

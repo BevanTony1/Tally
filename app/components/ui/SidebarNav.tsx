@@ -127,8 +127,8 @@ function EditableRow({ row, disabled, isInvalid, onRename, onRemove }: EditableR
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        'flex h-8 items-center gap-2 rounded-md bg-sidebar pr-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0',
-        row.type === 'section' ? 'mt-2 pr-0 text-xs font-medium text-sidebar-foreground/70' : 'pl-2',
+        'flex items-center gap-2 rounded-md bg-sidebar pr-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0',
+        row.type === 'section' ? 'mt-2 h-8 pr-0 text-xs font-medium text-sidebar-foreground/70' : 'h-9 pl-2',
         isDragging && 'relative z-10 bg-sidebar-accent shadow-md'
       )}
     >

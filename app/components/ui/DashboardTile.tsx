@@ -93,7 +93,7 @@ export default function DashboardTile({ section, preview, page, columns, disable
         >
             <div
               className={cn(
-                  'relative flex size-full flex-col gap-2 rounded-lg border bg-background px-4 py-3',
+                  'relative flex size-full flex-col gap-2 rounded-2xl bg-card px-4 py-3 ring-1 ring-foreground/10',
                   (isDragging || isResizing) && 'opacity-80 shadow-md',
                   isOver && !isDragging && 'ring-2 ring-ring'
               )}
@@ -120,20 +120,20 @@ export default function DashboardTile({ section, preview, page, columns, disable
                 {columns > 1 && (
                     <>
                         {/* For sections at the right side of the screen, where there is no space to drag the other edge */}
-                        <div {...getHandleProps('left')} aria-hidden className={cn(handleClass, 'inset-y-3 left-0 hidden w-3 cursor-ew-resize rounded-l-lg @xl:flex')}>
+                        <div {...getHandleProps('left')} aria-hidden className={cn(handleClass, 'inset-y-3 left-0 hidden w-3 cursor-ew-resize rounded-l-2xl @xl:flex')}>
                             <div className='h-8 w-1 rounded-full bg-border'/>
                         </div>
-                        <div {...getHandleProps('right')} {...getSliderProps('Width', width, columns, ['ArrowLeft', 'ArrowRight'], (width) => onResize({ width }))} className={cn(handleClass, 'inset-y-3 right-0 hidden w-3 cursor-ew-resize rounded-r-lg @xl:flex')}>
+                        <div {...getHandleProps('right')} {...getSliderProps('Width', width, columns, ['ArrowLeft', 'ArrowRight'], (width) => onResize({ width }))} className={cn(handleClass, 'inset-y-3 right-0 hidden w-3 cursor-ew-resize rounded-r-2xl @xl:flex')}>
                             <div className='h-8 w-1 rounded-full bg-border'/>
                         </div>
                     </>
                 )}
-                <div {...getHandleProps('bottom')} {...getSliderProps('Height', section.height, maxSectionHeight, ['ArrowUp', 'ArrowDown'], (height) => onResize({ height }))} className={cn(handleClass, 'inset-x-3 bottom-0 flex h-3 cursor-ns-resize rounded-b-lg')}>
+                <div {...getHandleProps('bottom')} {...getSliderProps('Height', section.height, maxSectionHeight, ['ArrowUp', 'ArrowDown'], (height) => onResize({ height }))} className={cn(handleClass, 'inset-x-3 bottom-0 flex h-3 cursor-ns-resize rounded-b-2xl')}>
                     <div className='h-1 w-8 rounded-full bg-border'/>
                 </div>
             </div>
             {/* Where the section will be when it is let go */}
-            {isResizing && <div aria-hidden data-snap-outline className='pointer-events-none absolute inset-0 rounded-lg border-2 border-dashed border-primary bg-primary/5'/>}
+            {isResizing && <div aria-hidden data-snap-outline className='pointer-events-none absolute inset-0 rounded-2xl border-2 border-dashed border-primary bg-primary/5'/>}
         </li>
     )
 }

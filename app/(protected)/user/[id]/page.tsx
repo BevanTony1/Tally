@@ -15,7 +15,7 @@ async function EditUserContent({ params }: { params: Promise<{ id: string }> }){
     const isSelf = user.id === userId
     // The keys start a fresh form once it was saved, and leave the other one as it is
     return(
-        <div className='flex flex-col gap-10'>
+        <div className='flex flex-col gap-6'>
             <UserEditForm key={`user-${user.id}-${user.name}-${user.email}`} user={{ id: user.id, name: user.name, email: user.email }} action={updateUser.bind(null, user.id)} isSelf={isSelf}/>
             {isSelf
                 ? <p className='text-sm text-muted-foreground'>Change your own password on your <Link href='/profile' className='underline'>profile</Link>.</p>

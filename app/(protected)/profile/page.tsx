@@ -9,7 +9,7 @@ async function ProfileContent(){
     const { name, email, sessionVersion } = await getUserData()
     // The keys start a fresh form once it was saved, and leave the other one as it is
     return(
-        <div className='flex flex-col gap-10'>
+        <div className='flex flex-col gap-6'>
             <ProfileForm key={`profile-${name}`} user={{ name, email }}/>
             <PasswordForm
               key={`password-${sessionVersion}`}

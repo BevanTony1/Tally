@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import IconSelect from './IconSelect'
 import PageTypeField from './PageTypeField'
@@ -60,78 +61,80 @@ export default function PageForm({ sections }: PageFormProps){
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
-        <form action={action} onReset={(event) => event.preventDefault()} onInvalidCapture={showInvalidField} className='flex flex-col gap-6'>
-            <FormHeader title={value.name.trim() || 'New page'}>
-                <Button type='submit' disabled={isPending}>{isPending ? 'Submitting...' : 'Submit'}</Button>
-            </FormHeader>
-            {data?.message && <p className='text-red-500 text-sm'>{data.message}</p>}
-            <Tabs value={tab} onValueChange={setTab} className='gap-6'>
-                <TabsList activateOnFocus>
-                    <TabsTrigger value='details'>Details</TabsTrigger>
-                    <TabsTrigger value='type'>Type</TabsTrigger>
-                </TabsList>
-                {/* Both tabs stay mounted, so everything is submitted together */}
-                <TabsContent value='details' keepMounted>
-                    <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
-                        <div className='grid content-start gap-2'>
-                            <Label htmlFor='name'>Page Name</Label>
-                            <Input
-                              id='name'
-                              name='name'
-                              type='text'
-                              placeholder='Name'
-                              value={value.name}
-                              onChange={(event) => change({ name: event.target.value })}
-                              required
-                            />
-                            {data?.errors?.name && <p className='text-red-500 text-sm'>{data.errors.name[0]}</p>}
-                        </div>
+        <form action={action} onReset={(event) => event.preventDefault()} onInvalidCapture={showInvalidField}>
+            <FormCard>
+                <FormHeader title={value.name.trim() || 'New page'}>
+                    <Button type='submit' disabled={isPending}>{isPending ? 'Submitting...' : 'Submit'}</Button>
+                </FormHeader>
+                {data?.message && <p className='text-red-500 text-sm'>{data.message}</p>}
+                <Tabs value={tab} onValueChange={setTab} className='gap-6'>
+                    <TabsList activateOnFocus>
+                        <TabsTrigger value='details'>Details</TabsTrigger>
+                        <TabsTrigger value='type'>Type</TabsTrigger>
+                    </TabsList>
+                    {/* Both tabs stay mounted, so everything is submitted together */}
+                    <TabsContent value='details' keepMounted>
+                        <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
+                            <div className='grid content-start gap-2'>
+                                <Label htmlFor='name'>Page Name</Label>
+                                <Input
+                                  id='name'
+                                  name='name'
+                                  type='text'
+                                  placeholder='Name'
+                                  value={value.name}
+                                  onChange={(event) => change({ name: event.target.value })}
+                                  required
+                                />
+                                {data?.errors?.name && <p className='text-red-500 text-sm'>{data.errors.name[0]}</p>}
+                            </div>
 
-                        <div className='grid content-start gap-2'>
-                            <Label htmlFor='route'>Route</Label>
-                            <Input
-                              id='route'
-                              name='route'
-                              type='text'
-                              placeholder='/dashboard'
-                              value={value.route}
-                              onChange={(event) => change({ route: event.target.value })}
-                              required
-                            />
-                            {data?.errors?.route && <p className='text-red-500 text-sm'>{data.errors.route[0]}</p>}
-                        </div>
+                            <div className='grid content-start gap-2'>
+                                <Label htmlFor='route'>Route</Label>
+                                <Input
+                                  id='route'
+                                  name='route'
+                                  type='text'
+                                  placeholder='/dashboard'
+                                  value={value.route}
+                                  onChange={(event) => change({ route: event.target.value })}
+                                  required
+                                />
+                                {data?.errors?.route && <p className='text-red-500 text-sm'>{data.errors.route[0]}</p>}
+                            </div>
 
-                        <div className='grid content-start gap-2'>
-                            <Label htmlFor='sectionId'>Section</Label>
-                            <Select name='sectionId' items={items} value={value.sectionId} onValueChange={(sectionId) => change({ sectionId })} required>
-                                <SelectTrigger id='sectionId' className='w-full'>
-                                    <SelectValue placeholder='Select a section'/>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {items.map((item) => (
-                                        <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {data?.errors?.sectionId && <p className='text-red-500 text-sm'>{data.errors.sectionId[0]}</p>}
-                        </div>
+                            <div className='grid content-start gap-2'>
+                                <Label htmlFor='sectionId'>Section</Label>
+                                <Select name='sectionId' items={items} value={value.sectionId} onValueChange={(sectionId) => change({ sectionId })} required>
+                                    <SelectTrigger id='sectionId' className='w-full'>
+                                        <SelectValue placeholder='Select a section'/>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {items.map((item) => (
+                                            <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {data?.errors?.sectionId && <p className='text-red-500 text-sm'>{data.errors.sectionId[0]}</p>}
+                            </div>
 
-                        <div className='grid content-start gap-2'>
-                            <Label htmlFor='icon'>Icon</Label>
-                            <IconSelect id='icon' name='icon' value={value.icon} onValueChange={(icon) => change({ icon })} className='w-full'/>
-                            {data?.errors?.icon && <p className='text-red-500 text-sm'>{data.errors.icon[0]}</p>}
+                            <div className='grid content-start gap-2'>
+                                <Label htmlFor='icon'>Icon</Label>
+                                <IconSelect id='icon' name='icon' value={value.icon} onValueChange={(icon) => change({ icon })} className='w-full'/>
+                                {data?.errors?.icon && <p className='text-red-500 text-sm'>{data.errors.icon[0]}</p>}
+                            </div>
                         </div>
-                    </div>
-                </TabsContent>
-                <TabsContent value='type' keepMounted>
-                    <PageTypeField
-                      className='gap-x-8 lg:grid-cols-2'
-                      value={value.type}
-                      onChange={(type) => change({ type })}
-                      error={data?.errors?.type?.[0]}
-                    />
-                </TabsContent>
-            </Tabs>
+                    </TabsContent>
+                    <TabsContent value='type' keepMounted>
+                        <PageTypeField
+                          className='gap-x-8 lg:grid-cols-2'
+                          value={value.type}
+                          onChange={(type) => change({ type })}
+                          error={data?.errors?.type?.[0]}
+                        />
+                    </TabsContent>
+                </Tabs>
+            </FormCard>
         </form>
     )
 }

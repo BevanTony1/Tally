@@ -1,3 +1,4 @@
+import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import { formatValue, type DocumentData, type Field } from '@/app/lib/field-types'
 
@@ -10,7 +11,7 @@ type DocumentDetailsProps = {
 // A saved document for users who can't edit it
 export default function DocumentDetails({ title, fields, data }: DocumentDetailsProps){
     return(
-        <div className='flex flex-col gap-6'>
+        <FormCard>
             <FormHeader title={title} description='Only admins can edit this.'>{null}</FormHeader>
             <dl className='grid gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3'>
                 {fields.map((field) => (
@@ -20,6 +21,6 @@ export default function DocumentDetails({ title, fields, data }: DocumentDetails
                     </div>
                 ))}
             </dl>
-        </div>
+        </FormCard>
     )
 }
