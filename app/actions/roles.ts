@@ -73,7 +73,7 @@ export async function saveRole(roleId: number | null, prevState: RoleFormState, 
             } else {
                 const [role] = await tx.select({ key: roleTable.key }).from(roleTable).where(eq(roleTable.id, id)).for('update')
                 if(!role) return { message: 'This role no longer exists' }
-                if(role.key === roleKeys.superAdmin) return { message: 'The super admin role can\'t be changed' }
+                if(role.key === roleKeys.superAdmin) return { message: 'The administrator role can\'t be changed' }
                 await tx.update(roleTable).set({ name }).where(eq(roleTable.id, id))
                 await tx.delete(rolePageTable).where(eq(rolePageTable.roleId, id))
             }

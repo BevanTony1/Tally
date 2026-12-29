@@ -44,18 +44,18 @@ async function main(){
         const email = parsedEmail.data
 
         const [superAdmin] = await db.select({ id: roleTable.id }).from(roleTable).where(eq(roleTable.key, roleKeys.superAdmin)).limit(1)
-        if(!superAdmin) throw new Error('There is no super admin role. Run npx drizzle-kit migrate first.')
+        if(!superAdmin) throw new Error('There is no administrator role. Run npx drizzle-kit migrate first.')
 
         const [existing] = await db.select({ id: userTable.id, name: userTable.name, roleId: userTable.roleId, role: roleTable.name, password: userTable.password, createdAt: userTable.createdAt }).from(userTable).leftJoin(roleTable, eq(userTable.roleId, roleTable.id)).where(eq(userTable.email, email)).limit(1)
         if(existing){
             if(existing.roleId === superAdmin.id){
-                console.log(`${email} is already a super admin.`)
+                console.log(`${email} is already an administrator.`)
                 return
             }
             // Signup doesn't check who owns an email, so the account may belong to someone else
             console.log(`${email} already has an account: ${existing.name}, ${existing.role ?? 'no role'}, created ${existing.createdAt.toLocaleString()}.`)
-            console.log('Anyone can sign up with any email. Whoever knows the password of this account becomes a super admin, so only continue if you know it is theirs.')
-            const answer = await terminal.question('Make it a super admin? (y/N) ')
+            console.log('Anyone can sign up with any email. Whoever knows the password of this account becomes an administrator, so only continue if you know it is theirs.')
+            const answer = await terminal.question('Make it an administrator? (y/N) ')
             if(!/^y(es)?$/i.test(answer.trim())){
                 console.log('Nothing was changed.')
                 return
@@ -64,7 +64,7 @@ async function main(){
             const updated = await db.update(userTable).set({ roleId: superAdmin.id })
                 .where(and(eq(userTable.id, existing.id), eq(userTable.email, email), eq(userTable.password, existing.password))).returning({ id: userTable.id })
             if(updated.length === 0) throw new Error('This account was changed or deleted meanwhile. Nothing was changed, run this again.')
-            console.log(`${email} is now a super admin. The password stays the same.`)
+            console.log(`${email} is now an administrator. The password stays the same.`)
             return
         }
 
@@ -80,7 +80,7 @@ async function main(){
             .values({ ...parsedData.data, password: await bcrypt.hash(password, 10), roleId: superAdmin.id })
             .onConflictDoNothing({ target: userTable.email }).returning({ id: userTable.id })
         if(created.length === 0) throw new Error('Email is already in use')
-        console.log(`Super admin ${email} created. Sign in at /signin.`)
+        console.log(`Administrator ${email} created. Sign in at /signin.`)
     } finally {
         terminal.close()
         await pool.end()

@@ -2,7 +2,7 @@
 
 An app for running a small business, growing into a small-scale ERP one part at a time.
 
-- **Roles** decide which pages someone can open, and whether they can create, edit and delete there. Super admins make roles and add pages to them on the Roles page, and give users a role on the User page. Create the first super admin with `npm run create-super-admin`.
+- **Roles** decide which pages someone can open, and whether they can create, edit and delete there. Administrators make roles and add pages to them on the Roles page, and give users a role on the User page. Create the first administrator with `npm run create-super-admin`.
 - **Items** is the catalog that the other parts will build on. A role can show every item, or only the ones someone added themselves.
 
 Planned next, in this order:
