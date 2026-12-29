@@ -1,5 +1,5 @@
 import {
-  RiBarChartLine, RiBookLine, RiCalendarLine, RiCheckboxLine, RiComputerLine, RiFileTextLine,
+  RiBarChartLine, RiBookLine, RiBox3Line, RiCalendarLine, RiCheckboxLine, RiComputerLine, RiFileTextLine,
   RiFolderLine, RiGroupLine, RiHeartLine, RiHomeLine, RiImageLine, RiListUnordered,
   RiMailLine, RiNotification3Line, RiSettings3Line, RiShoppingCartLine, RiStarLine,
   type RemixiconComponentType
@@ -21,6 +21,7 @@ export const pageIcons = {
   bell: { label: 'Bell', Icon: RiNotification3Line },
   book: { label: 'Book', Icon: RiBookLine },
   image: { label: 'Image', Icon: RiImageLine },
+  box: { label: 'Box', Icon: RiBox3Line },
   cart: { label: 'Cart', Icon: RiShoppingCartLine },
   star: { label: 'Star', Icon: RiStarLine },
   heart: { label: 'Heart', Icon: RiHeartLine },

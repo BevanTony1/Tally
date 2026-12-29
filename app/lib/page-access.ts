@@ -1,0 +1,34 @@
+// The keys are what gets saved in role_pages.records, so don't rename keys that are in use
+export const recordScopes = {
+    all: { label: 'All' },
+    own: { label: 'Only their own' }
+}
+
+export type RecordScope = keyof typeof recordScopes
+
+export const recordScopeNames = Object.keys(recordScopes) as RecordScope[]
+
+// What someone can do on a page they can open. Editing and deleting is limited to the records they can see.
+export type PageAccess = { records: RecordScope, canCreate: boolean, canEdit: boolean, canDelete: boolean }
+
+export type PageAction = 'canCreate' | 'canEdit' | 'canDelete'
+
+export const fullAccess: PageAccess = { records: 'all', canCreate: true, canEdit: true, canDelete: true }
+
+// What a role gets when a page is added to it: only viewing
+export const viewAccess: PageAccess = { records: 'all', canCreate: false, canEdit: false, canDelete: false }
+
+// Todos are always someone's own, and managing pages is all or nothing, so opening these is the only thing to choose
+const openOnlyRoutes = ['/todo', '/page']
+
+// Pages that know who created a record
+const ownedRoutes = ['/item']
+
+export const hasActionSettings = (route: string) => !openOnlyRoutes.includes(route)
+export const hasRecordSetting = (route: string) => ownedRoutes.includes(route)
+
+// Leaves out the settings a page doesn't have
+export function toPageAccess(route: string, access: PageAccess): PageAccess {
+    if(!hasActionSettings(route)) return viewAccess
+    return { ...access, records: hasRecordSetting(route) ? access.records : 'all' }
+}

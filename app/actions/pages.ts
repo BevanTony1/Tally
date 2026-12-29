@@ -5,11 +5,12 @@ import { eq, ne, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
-import { documentTable, fieldTable, pagetable, sectionTable } from '@/db/schema'
-import { verifyAdmin } from '@/app/lib/dal'
+import { documentTable, fieldTable, pagetable, rolePageTable, sectionTable, userTable } from '@/db/schema'
+import { isSuperAdmin, verifyAdmin } from '@/app/lib/dal'
+import { fullAccess, toPageAccess } from '@/app/lib/page-access'
 import { setToast } from '@/app/lib/toast'
 import { pageIconNames, type PageIconName } from '@/app/lib/page-icons'
-import { findRouteConflict, isReservedRoute } from '@/app/lib/page-routes'
+import { canAddToRole, findRouteConflict, isReservedRoute } from '@/app/lib/page-routes'
 import { pageTypeNames } from '@/app/lib/page-types'
 
 const iconSchema = z.enum(pageIconNames, 'Choose an icon from the list')
@@ -34,7 +35,8 @@ type PageFormState = {
 } | null
 
 export async function createPage(prevState: PageFormState, formData: FormData): Promise<PageFormState> {
-    await verifyAdmin()
+    const { userId } = await verifyAdmin()
+    const canOpenEveryPage = await isSuperAdmin()
 
     const rawData = Object.fromEntries(formData)
     const inputs = { name: String(rawData.name ?? ''), route: String(rawData.route ?? ''), type: String(rawData.type ?? '') }
@@ -63,6 +65,11 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
         const [page] = await tx.insert(pagetable).values({ name, route, sectionId, icon, type, position }).onConflictDoNothing().returning({ id: pagetable.id })
         // Something to fill in, so a list has a table and a create form and a single page has a form
         if(page) await tx.insert(fieldTable).values({ pageId: page.id, label: 'Name', type: 'text', required: true })
+        // Otherwise whoever made the page couldn't open it. Other roles get it on the Roles screen.
+        if(page && canAddToRole(route) && !canOpenEveryPage){
+            const [user] = await tx.select({ roleId: userTable.roleId }).from(userTable).where(eq(userTable.id, userId)).limit(1)
+            if(user?.roleId) await tx.insert(rolePageTable).values({ roleId: user.roleId, pageId: page.id, ...toPageAccess(route, fullAccess) })
+        }
         return { created: page }
     })
     if(conflict){
