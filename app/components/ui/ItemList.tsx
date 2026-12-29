@@ -24,6 +24,7 @@ const searchColumns: SearchColumn<Item>[] = [
     { key: 'unit', label: 'Unit', getText: (item) => units[item.unit].label },
     { key: 'price', label: 'Price', getText: (item) => item.price ?? '' },
     { key: 'stock', label: 'Stock', getText: (item) => stockLabel(item.hasStock) },
+    { key: 'onHand', label: 'On hand', getText: (item) => item.hasStock ? item.onHand : '' },
     { key: 'createdBy', label: 'Added by', getText: (item) => item.createdBy ?? '' }
 ]
 
@@ -70,6 +71,7 @@ export default function ItemList({ items, canEdit }: ItemListData){
                             <TableHead>Unit</TableHead>
                             <TableHead className='text-right'>Price</TableHead>
                             <TableHead>Stock</TableHead>
+                            <TableHead className='text-right'>On hand</TableHead>
                             <TableHead>Added by</TableHead>
                             <TableHead className='w-12'><span className='sr-only'>Edit</span></TableHead>
                         </TableRow>
@@ -86,6 +88,7 @@ export default function ItemList({ items, canEdit }: ItemListData){
                                 <TableCell>{units[item.unit].label}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{item.price}</TableCell>
                                 <TableCell><Badge variant={item.hasStock ? 'default' : 'outline'}>{stockLabel(item.hasStock)}</Badge></TableCell>
+                                <TableCell className='text-right tabular-nums'>{item.hasStock && item.onHand}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{item.createdBy}</TableCell>
                                 <TableCell>
                                     {canEdit && (
@@ -96,7 +99,7 @@ export default function ItemList({ items, canEdit }: ItemListData){
                                 </TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={9}>{items.length === 0 ? 'No items yet.' : filteredItems.length === 0 ? filter.emptyMessage : 'No items match your search.'}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={10}>{items.length === 0 ? 'No items yet.' : filteredItems.length === 0 ? filter.emptyMessage : 'No items match your search.'}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

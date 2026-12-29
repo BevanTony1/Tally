@@ -4,6 +4,7 @@ import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Unit } from '@/app/lib/item-options'
 import type { RecordScope } from '@/app/lib/page-access'
 import type { RoleKey } from '@/app/lib/roles'
+import type { StockEntryType } from '@/app/lib/stock-options'
 import type { Priority, TodoOrder, TodoStatus } from '@/app/lib/todo-options'
 
 // When a row was created and last modified. Drizzle sets updatedAt on every update.
@@ -138,3 +139,19 @@ export const itemTable = pgTable('items', {
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
 }, (table) => [index().on(table.createdById)])
+
+// Every change in stock. What is on hand is the sum of these, so they are never edited or deleted.
+export const stockEntryTable = pgTable('stock_entries', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // An item with entries can't be deleted
+    itemId: integer('item_id').notNull().references(() => itemTable.id),
+    type: varchar({ length: 50 }).$type<StockEntryType>().notNull(),
+    // Below zero when stock goes out
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    // The day it happened, like 2026-12-29
+    date: date({ mode: 'string' }).notNull(),
+    reason: varchar({ length: 255 }).notNull().default(''),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.itemId), index().on(table.createdById)])

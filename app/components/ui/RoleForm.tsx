@@ -15,7 +15,7 @@ import FormHeader from './FormHeader'
 import TableEmptyRow from './TableEmptyRow'
 import UndoResetButtons from './UndoResetButtons'
 import { deleteRole, type RoleFormState } from '@/app/actions/roles'
-import { hasActionSettings, hasRecordSetting, recordScopeNames, recordScopes, viewAccess, type PageAction } from '@/app/lib/page-access'
+import { hasActionSetting, hasActionSettings, hasRecordSetting, recordScopeNames, recordScopes, viewAccess, type PageAction } from '@/app/lib/page-access'
 import type { RolePage } from '@/app/lib/roles'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
@@ -61,7 +61,9 @@ function PageRow({ page, rolePage, onChange, onRemove }: PageRowProps){
             {hasActionSettings(page.route)
                 ? actions.map(({ key, label }) => (
                     <TableCell key={key}>
-                        <Checkbox checked={rolePage[key]} onCheckedChange={(checked) => onChange({ [key]: checked })} aria-label={`${label} on ${page.name}`}/>
+                        {hasActionSetting(page.route, key)
+                            ? <Checkbox checked={rolePage[key]} onCheckedChange={(checked) => onChange({ [key]: checked })} aria-label={`${label} on ${page.name}`}/>
+                            : <span className='text-muted-foreground'>-</span>}
                     </TableCell>
                 ))
                 : <TableCell colSpan={actions.length} className='text-muted-foreground'>Everything</TableCell>}

@@ -1,10 +1,10 @@
 import DeleteItemButton from './DeleteItemButton'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
-import { stockLabel, units, type ItemValues } from '@/app/lib/item-options'
+import { stockLabel, units, type SavedItem } from '@/app/lib/item-options'
 
 type ItemDetailsProps = {
-    item: Omit<ItemValues, 'price'> & { id: number, price: string | null, createdBy: string | null }
+    item: SavedItem
     canDelete: boolean
 }
 
@@ -17,6 +17,7 @@ export default function ItemDetails({ item, canDelete }: ItemDetailsProps){
         { label: 'Category', text: item.category },
         { label: 'Price', text: item.price },
         { label: 'Stock', text: stockLabel(item.hasStock) },
+        ...(item.hasStock ? [{ label: 'On hand', text: item.onHand }] : []),
         { label: 'Added by', text: item.createdBy }
     ]
 

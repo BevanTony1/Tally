@@ -13,9 +13,10 @@ import FormHeader from './FormHeader'
 import InfoTip from './InfoTip'
 import UndoResetButtons from './UndoResetButtons'
 import type { ItemFormState } from '@/app/actions/items'
-import { defaultUnit, unitNames, units, type ItemValues } from '@/app/lib/item-options'
+import { defaultUnit, unitNames, units, type ItemValues, type SavedItem } from '@/app/lib/item-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
+import { useToday } from '@/hooks/use-today'
 
 const unitItems = unitNames.map((name) => ({ value: name, label: units[name].label }))
 
@@ -23,12 +24,13 @@ type ItemFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
     action: (prevState: ItemFormState, formData: FormData) => Promise<ItemFormState>
     // The saved item, or nothing when creating one
-    item?: Omit<ItemValues, 'price'> & { id: number, price: string | null, createdBy: string | null }
+    item?: SavedItem
     canDelete?: boolean
 }
 
 export default function ItemForm({ action: saveAction, item, canDelete }: ItemFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
+    const today = useToday()
     const { value, previous, isChanged, change, undo, reset } = useFormHistory<ItemValues>({
         saved: {
             name: item?.name ?? '',
@@ -37,6 +39,7 @@ export default function ItemForm({ action: saveAction, item, canDelete }: ItemFo
             category: item?.category ?? '',
             price: item?.price ?? '',
             hasStock: item?.hasStock ?? true,
+            openingStock: '',
             description: item?.description ?? ''
         },
         // Without JavaScript the page reloads, so what was typed comes back from the server
@@ -53,13 +56,15 @@ export default function ItemForm({ action: saveAction, item, canDelete }: ItemFo
 
     const errorText = (key: keyof ItemValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key][0]}</p>
 
+    const description = item && [item.name, item.hasStock && `${item.onHand} on hand`, item.createdBy && `added by ${item.createdBy}`].filter(Boolean).join(', ')
+
     // The values live in state, so skip the reset React does after a form is submitted
     return(
         <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             <FormCard>
                 <FormHeader
                   title={item ? `Item #${item.id}` : value.name.trim() || 'New item'}
-                  description={item && (item.createdBy ? `${item.name}, added by ${item.createdBy}` : item.name)}
+                  description={description}
                   isUpdated={Boolean(item) && isChanged}
                 >
                     <ButtonGroup aria-label='Item actions'>
@@ -116,6 +121,17 @@ export default function ItemForm({ action: saveAction, item, canDelete }: ItemFo
                         </div>
                         {errorText('hasStock')}
                     </div>
+                    {!item && value.hasStock && (
+                        <div className='grid content-start gap-2'>
+                            <div className='flex h-3.5 items-center gap-2'>
+                                <Label htmlFor='item-opening-stock'>Opening stock</Label>
+                                <InfoTip label='Opening stock' text='How many you have now. Leave this empty for none. Later changes go in Stock Entries.'/>
+                            </div>
+                            <Input id='item-opening-stock' name='openingStock' type='text' inputMode='decimal' placeholder='0' value={value.openingStock} onChange={(event) => change({ openingStock: event.target.value }, 'openingStock')} autoComplete='off' maxLength={14}/>
+                            <input type='hidden' name='today' value={today ?? ''}/>
+                            {errorText('openingStock')}
+                        </div>
+                    )}
                     <div className='col-span-full grid content-start gap-2'>
                         <Label htmlFor='item-description'>Description</Label>
                         <Textarea id='item-description' name='description' placeholder='Add more details' value={value.description} onChange={(event) => change({ description: event.target.value }, 'description')} maxLength={5000} rows={5}/>
