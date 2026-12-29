@@ -135,6 +135,10 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    /* A slim bar in the theme's grey, without the track the browser draws behind it.
+       Below 80% it has too little contrast on the light cards (3:1 is the minimum). */
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 80%, transparent) transparent;
   }
   body {
     @apply bg-background text-foreground;
