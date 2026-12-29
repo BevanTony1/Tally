@@ -4,7 +4,7 @@ import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Unit } from '@/app/lib/item-options'
 import type { RecordScope } from '@/app/lib/page-access'
 import type { RoleKey } from '@/app/lib/roles'
-import type { Priority, TodoOrder } from '@/app/lib/todo-options'
+import type { Priority, TodoOrder, TodoStatus } from '@/app/lib/todo-options'
 
 // When a row was created and last modified. Drizzle sets updatedAt on every update.
 const timestamps = {
@@ -112,6 +112,8 @@ export const todoTable = pgTable('todos', {
     userId: integer('user_id').notNull().references(() => userTable.id, { onDelete: 'cascade' }),
     subject: varchar({ length: 255 }).notNull(),
     description: text().notNull().default(''),
+    status: varchar({ length: 50 }).$type<TodoStatus>().notNull().default('todo'),
+    // Replaced by status. Only kept up to date for versions of the app from before that, a later migration can drop it.
     done: boolean().notNull().default(false),
     // A day without a time, like 2026-12-28
     dueDate: date('due_date', { mode: 'string' }),
