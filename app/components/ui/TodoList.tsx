@@ -129,8 +129,8 @@ function TodoRow({ todo, today }: { todo: Todo, today: string | null }){
                 </div>
             </TableCell>
             <TableCell>{priorities[todo.priority].label}</TableCell>
-            <TableCell className='text-muted-foreground'>
-                {statusLabel(done)}
+            <TableCell>
+                <Badge variant={done ? 'default' : 'outline'}>{statusLabel(done)}</Badge>
                 {error && <p className='text-red-500 text-sm'>{error}</p>}
             </TableCell>
             <TableCell>

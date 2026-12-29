@@ -141,7 +141,7 @@ export function TodoListSkeleton(){
                 <TableCell><Skeleton className="h-4 w-40"/></TableCell>
                 <TableCell><Skeleton className="h-4 w-20"/></TableCell>
                 <TableCell><Skeleton className="h-4 w-14"/></TableCell>
-                <TableCell><Skeleton className="h-4 w-12"/></TableCell>
+                <TableCell><Skeleton className="h-5 w-12 rounded-4xl"/></TableCell>
                 <TableCell><Skeleton className="size-8"/></TableCell>
               </TableRow>
             ))}
