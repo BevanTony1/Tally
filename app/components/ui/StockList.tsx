@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
@@ -24,6 +24,7 @@ const searchColumns: SearchColumn<StockEntry>[] = [
     { key: 'sku', label: 'SKU', getText: (entry) => entry.sku },
     { key: 'type', label: 'Type', getText: (entry) => stockEntryTypes[entry.type].label },
     { key: 'quantity', label: 'Quantity', getText: quantityText },
+    { key: 'unit', label: 'Unit', getText: (entry) => units[entry.unit].label },
     { key: 'reason', label: 'Reason', getText: (entry) => entry.reason },
     { key: 'createdBy', label: 'Added by', getText: (entry) => entry.createdBy ?? '' }
 ]
@@ -46,7 +47,9 @@ export default function StockList({ entries, hasOlder }: StockListData){
                             <SelectValue/>
                         </SelectTrigger>
                         <SelectContent>
-                            {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            <SelectGroup>
+                                {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                            </SelectGroup>
                         </SelectContent>
                     </Select>
                 </div>

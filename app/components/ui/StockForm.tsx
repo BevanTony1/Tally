@@ -3,7 +3,7 @@ import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import DatePicker from './DatePicker'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
@@ -57,7 +57,9 @@ export default function StockForm({ action: saveAction, items }: StockFormProps)
                                 <SelectValue/>
                             </SelectTrigger>
                             <SelectContent>
-                                {typeItems.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>)}
+                                <SelectGroup>
+                                    {typeItems.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>)}
+                                </SelectGroup>
                             </SelectContent>
                         </Select>
                         {errorText('type')}
