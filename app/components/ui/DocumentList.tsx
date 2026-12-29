@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
+import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { formatValue, type DocumentData, type Field } from '@/app/lib/field-types'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
@@ -17,10 +18,12 @@ type DocumentListProps = {
     documents: DocumentItem[]
     // Which part of the list this is, starting at 1 with the newest
     pageNumber: number
+    // How many newer entries are on the pages before this one
+    offset: number
     hasOlder: boolean
 }
 
-export default function DocumentList({ page, fields, documents, pageNumber, hasOlder }: DocumentListProps){
+export default function DocumentList({ page, fields, documents, pageNumber, offset, hasOlder }: DocumentListProps){
     const searchColumns: SearchColumn<DocumentItem>[] = [
         { key: 'id', label: 'ID', getText: (document) => [`#${document.id}`, String(document.id)] },
         ...fields.map((field) => ({
@@ -40,13 +43,15 @@ export default function DocumentList({ page, fields, documents, pageNumber, hasO
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableIndexHead/>
                             <TableHead className='w-16'>ID</TableHead>
                             {fields.map((field) => <TableHead key={field.id}>{field.label}</TableHead>)}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {results.map((document) => (
+                        {results.map((document, index) => (
                             <TableRow key={document.id}>
+                                <TableIndexCell index={offset + index}/>
                                 <TableCell className='font-medium'>
                                     <Link href={`${page.route}/${document.id}`} className='underline-offset-4 hover:underline'>#{document.id}</Link>
                                 </TableCell>
@@ -61,7 +66,7 @@ export default function DocumentList({ page, fields, documents, pageNumber, hasO
                             </TableRow>
                         ))}
                         {results.length === 0 && (
-                            <TableEmptyRow colSpan={fields.length + 1}>
+                            <TableEmptyRow colSpan={fields.length + 2}>
                                 {documents.length > 0
                                     ? (hasMorePages ? 'No entries on this page match your search.' : 'No entries match your search.')
                                     : pageNumber > 1

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import { formatValue, type DocumentData, type Field } from '@/app/lib/field-types'
@@ -6,13 +7,15 @@ type DocumentDetailsProps = {
     title: string
     fields: Field[]
     data: DocumentData
+    // Buttons for what the user can still do
+    children?: ReactNode
 }
 
 // A saved document for users who can't edit it
-export default function DocumentDetails({ title, fields, data }: DocumentDetailsProps){
+export default function DocumentDetails({ title, fields, data, children }: DocumentDetailsProps){
     return(
         <FormCard>
-            <FormHeader title={title} description='Only admins can edit this.'>{null}</FormHeader>
+            <FormHeader title={title} description='Your role can&apos;t edit this.'>{children}</FormHeader>
             <dl className='grid gap-x-8 gap-y-6 lg:grid-cols-2 2xl:grid-cols-3'>
                 {fields.map((field) => (
                     <div key={field.id} className={field.type === 'textarea' ? 'col-span-full grid content-start gap-2' : 'grid content-start gap-2'}>
