@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
+import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { roleKeys, type RoleKey } from '@/app/lib/roles'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
@@ -29,6 +30,7 @@ export default function RoleList({ roles }: { roles: Role[] }){
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableIndexHead/>
                             <TableHead>Name</TableHead>
                             <TableHead className='w-32'>Pages</TableHead>
                             <TableHead className='w-24'>Users</TableHead>
@@ -36,11 +38,12 @@ export default function RoleList({ roles }: { roles: Role[] }){
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {results.map((role) => {
+                        {results.map((role, index) => {
                             // Super admins can always do everything, so there is nothing to open
                             const canEdit = role.key !== roleKeys.superAdmin
                             return(
                                 <TableRow key={role.id}>
+                                    <TableIndexCell index={index}/>
                                     <TableCell className='min-w-40 font-medium whitespace-normal wrap-anywhere'>
                                         {canEdit ? <Link href={`/role/${role.id}`} className='hover:underline'>{role.name}</Link> : role.name}
                                     </TableCell>
@@ -56,7 +59,7 @@ export default function RoleList({ roles }: { roles: Role[] }){
                                 </TableRow>
                             )
                         })}
-                        {results.length === 0 && <TableEmptyRow colSpan={4}>No roles match your search.</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={5}>No roles match your search.</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

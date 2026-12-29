@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
+import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { updateUserRole } from '@/app/actions/users'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
@@ -19,7 +20,7 @@ const getSearchColumns = (roles: Role[]): SearchColumn<User>[] => [
     { key: 'role', label: 'Role', getText: (user) => roles.find((role) => role.id === user.roleId)?.name ?? 'No role' }
 ]
 
-function UserRow({ user, roles, isSelf }: { user: User, roles: Role[], isSelf: boolean }){
+function UserRow({ user, index, roles, isSelf }: { user: User, index: number, roles: Role[], isSelf: boolean }){
     const items = roles.map((role) => ({ value: String(role.id), label: role.name }))
     const [roleId, setRoleId] = useOptimistic(user.roleId === null ? null : String(user.roleId))
     const [error, setError] = useState<string | null>(null)
@@ -42,6 +43,7 @@ function UserRow({ user, roles, isSelf }: { user: User, roles: Role[], isSelf: b
 
     return(
         <TableRow>
+            <TableIndexCell index={index}/>
             <TableCell className='font-medium'>
                 <Link href={`/user/${user.id}`} className='hover:underline'>{user.name}</Link>{isSelf && ' (you)'}
             </TableCell>
@@ -72,14 +74,15 @@ export default function UserList({ users, roles, currentUserId }: { users: User[
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableIndexHead/>
                             <TableHead>Name</TableHead>
                             <TableHead>Email</TableHead>
                             <TableHead className='w-48'>Role</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {results.map((user) => <UserRow key={user.id} user={user} roles={roles} isSelf={user.id === currentUserId}/>)}
-                        {results.length === 0 && <TableEmptyRow colSpan={3}>No users match your search.</TableEmptyRow>}
+                        {results.map((user, index) => <UserRow key={user.id} user={user} index={index} roles={roles} isSelf={user.id === currentUserId}/>)}
+                        {results.length === 0 && <TableEmptyRow colSpan={4}>No users match your search.</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

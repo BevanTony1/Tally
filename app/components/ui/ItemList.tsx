@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
+import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { stockLabel, units } from '@/app/lib/item-options'
 import type { ItemListData } from '@/app/lib/list-data'
@@ -62,6 +63,7 @@ export default function ItemList({ items, canEdit }: ItemListData){
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableIndexHead/>
                             <TableHead>Name</TableHead>
                             <TableHead>SKU</TableHead>
                             <TableHead>Category</TableHead>
@@ -73,8 +75,9 @@ export default function ItemList({ items, canEdit }: ItemListData){
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {results.map((item) => (
+                        {results.map((item, index) => (
                             <TableRow key={item.id}>
+                                <TableIndexCell index={index}/>
                                 <TableCell className='min-w-40 font-medium whitespace-normal wrap-anywhere'>
                                     <Link href={`/item/${item.id}`} className='hover:underline'>{item.name}</Link>
                                 </TableCell>
@@ -93,7 +96,7 @@ export default function ItemList({ items, canEdit }: ItemListData){
                                 </TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={8}>{items.length === 0 ? 'No items yet.' : filteredItems.length === 0 ? filter.emptyMessage : 'No items match your search.'}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={9}>{items.length === 0 ? 'No items yet.' : filteredItems.length === 0 ? filter.emptyMessage : 'No items match your search.'}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

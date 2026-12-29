@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import IconSelect from './IconSelect'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
+import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { updatePageIcon } from '@/app/actions/pages'
 import type { PageListData } from '@/app/lib/list-data'
@@ -34,7 +35,7 @@ type PageListProps = {
     sections: { id: number, name: string }[]
 }
 
-function PageRow({ page }: { page: PageItem }){
+function PageRow({ page, index }: { page: PageItem, index: number }){
     const [icon, setIcon] = useOptimistic(toPageIconName(page.icon))
     const [error, setError] = useState<string | null>(null)
     const [isPending, startTransition] = useTransition()
@@ -56,6 +57,7 @@ function PageRow({ page }: { page: PageItem }){
 
     return(
         <TableRow>
+            <TableIndexCell index={index}/>
             <TableCell className='font-medium'>
                 <Link href={page.route} className='hover:underline'>{page.name}</Link>
             </TableCell>
@@ -123,6 +125,7 @@ export default function PageList({ pages, sections }: PageListProps){
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableIndexHead/>
                             <TableHead>Name</TableHead>
                             <TableHead>Route</TableHead>
                             <TableHead>Section</TableHead>
@@ -132,9 +135,9 @@ export default function PageList({ pages, sections }: PageListProps){
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {visiblePages.map((page) => <PageRow key={page.id} page={page}/>)}
+                        {visiblePages.map((page, index) => <PageRow key={page.id} page={page} index={index}/>)}
                         {visiblePages.length === 0 && (
-                            <TableEmptyRow colSpan={6}>{emptyMessage}</TableEmptyRow>
+                            <TableEmptyRow colSpan={7}>{emptyMessage}</TableEmptyRow>
                         )}
                     </TableBody>
                 </Table>

@@ -45,14 +45,16 @@ export async function getEntryList(path: string, pageNumber: number){
     const page = (await getOpenPages()).find((page) => page.route === path)
     if(!page || !isListPage(page)) return null
 
+    const offset = (pageNumber - 1) * entryLimit
     // One more than fits tells whether there are older ones
-    const [fields, documents] = await Promise.all([getFields(page.id), getDocuments(page.id, entryLimit + 1, (pageNumber - 1) * entryLimit)])
+    const [fields, documents] = await Promise.all([getFields(page.id), getDocuments(page.id, entryLimit + 1, offset)])
     if(fields.length === 0) return null
     return {
         page: { name: page.name, route: page.route },
         fields,
         documents: documents.slice(0, entryLimit),
         pageNumber,
+        offset,
         hasOlder: documents.length > entryLimit
     }
 }
