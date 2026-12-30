@@ -18,6 +18,8 @@ export type Field = {
   required: boolean
   // The choices of a dropdown, empty for other types
   options: string[]
+  // Only for the fields the app itself reads, see tax-options.ts
+  key: string | null
 }
 
 export type FieldValue = string | number | boolean | null

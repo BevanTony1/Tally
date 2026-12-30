@@ -1,0 +1,101 @@
+'use server'
+
+import * as z from 'zod'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { revalidatePath } from 'next/cache'
+import { db } from '@/db/index'
+import { itemTable, saleLineTable, saleTable } from '@/db/schema'
+import { selectTax } from '@/app/lib/accounting'
+import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
+import { getItemFilter, verifyPageAccess } from '@/app/lib/dal'
+import { paymentMethodNames, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
+import { addStockEntries, StockError } from '@/app/lib/stock'
+import { pastDateSchema, quantitySchema } from '@/app/lib/stock-schemas'
+import { addTax } from '@/app/lib/tax-options'
+
+const amountSchema = z.string().regex(/^\d{1,27}(\.\d{1,2})?$/)
+
+const checkoutSchema = z.object({
+    key: z.uuid(),
+    date: pastDateSchema,
+    lines: z.array(z.object({ itemId: z.int().positive().max(2147483647), quantity: quantitySchema, price: amountSchema })).min(1, 'Add at least one item').max(500, 'Too many items for one sale')
+        .refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length),
+    total: amountSchema,
+    taxAmount: amountSchema,
+    paymentMethod: z.enum(paymentMethodNames),
+    received: z.string().trim().max(20)
+})
+
+export type SaleResult = { success: true, sale: CompletedSale } | { success: false, message: string }
+
+// Thrown to undo everything, with words for the cashier
+class SaleError extends Error {}
+
+const changedMessage = 'A price, the tax or an item was changed meanwhile. Check the new total and try again.'
+
+export async function completeSale(checkout: Checkout): Promise<SaleResult> {
+    const { userId } = await verifyPageAccess('/pos')
+
+    const parsedData = checkoutSchema.safeParse(checkout)
+    if(!parsedData.success){
+        const [{ path, message }] = parsedData.error.issues
+        // Only these can go wrong on the screen
+        return { success: false, message: path[0] === 'lines' && (path.length === 1 || path[2] === 'quantity') ? message : 'Could not complete the sale' }
+    }
+    const { key, date, lines, paymentMethod, ...shown } = parsedData.data
+    const itemFilter = await getItemFilter()
+
+    try {
+        const sale = await db.transaction(async (tx): Promise<CompletedSale> => {
+            // The same checkout can arrive twice, when the answer to the first one got lost. The second one waits here for the first.
+            await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
+            const [earlier] = await tx.select({ id: saleTable.id, total: saleTable.total, received: saleTable.received, paymentMethod: saleTable.paymentMethod, createdById: saleTable.createdById })
+                .from(saleTable).where(eq(saleTable.checkoutKey, key)).limit(1)
+            if(earlier){
+                if(earlier.createdById !== userId) throw new SaleError('Could not complete the sale')
+                const { id, total, received } = earlier
+                // After changing the cart it is another sale, so don't pretend that one went through
+                const earlierLines = await tx.select({ itemId: saleLineTable.itemId, quantity: saleLineTable.quantity }).from(saleLineTable).where(eq(saleLineTable.saleId, id))
+                const isSame = earlier.paymentMethod === paymentMethod && (paymentMethod !== 'cash' || toCents(received) === toCents(shown.received)) && earlierLines.length === lines.length
+                    && lines.every((line) => earlierLines.some(({ itemId, quantity }) => itemId === line.itemId && toThousandths(quantity) === toThousandths(line.quantity)))
+                if(!isSame) throw new SaleError(`Sale #${id} already went through before you changed this. Press Clear, and only sell what is not in it yet.`)
+                return { id, total, received, change: formatCents(toCents(received)! - toCents(total)!), paymentMethod: earlier.paymentMethod, isEarlier: true }
+            }
+
+            // Locked in the same order as addStockEntries does, so prices and stock stay the same until this is saved
+            const items = await tx.select({ id: itemTable.id, name: itemTable.name, unit: itemTable.unit, price: itemTable.price, hasStock: itemTable.hasStock }).from(itemTable)
+                .where(and(inArray(itemTable.id, lines.map((line) => line.itemId)), itemFilter)).orderBy(asc(itemTable.id)).for('update')
+            const sold = lines.map((line) => {
+                const item = items.find((item) => item.id === line.itemId)
+                if(!item || item.price === null || toCents(item.price) !== toCents(line.price)) throw new SaleError(changedMessage)
+                return { ...item, price: item.price, quantity: line.quantity, cents: lineCents(line.quantity, item.price)! }
+            })
+
+            const tax = await selectTax(tx)
+            const { total, taxAmount } = addTax(sold.reduce((sum, line) => sum + line.cents, BigInt(0)), tax)
+            // The customer never pays something else than the screen said
+            if(total !== toCents(shown.total) || taxAmount !== toCents(shown.taxAmount)) throw new SaleError(changedMessage)
+
+            const received = paymentMethod === 'cash' ? toCents(shown.received) : total
+            if(received === null) throw new SaleError('Fill in the amount received, like 500 or 500.50')
+            if(received < total) throw new SaleError('The amount received is less than the total')
+
+            const [{ id }] = await tx.insert(saleTable).values({
+                checkoutKey: key, date, total: formatCents(total), taxMode: tax.mode, taxName: tax.name, taxRate: tax.rate, taxAmount: formatCents(taxAmount),
+                paymentMethod, received: formatCents(received), createdById: userId
+            }).returning({ id: saleTable.id })
+            await tx.insert(saleLineTable).values(sold.map((line, position) => ({ saleId: id, itemId: line.id, name: line.name, unit: line.unit, price: line.price, quantity: line.quantity, position })))
+            // Services can be sold too, but have no stock
+            await addStockEntries(tx, sold.filter((line) => line.hasStock).map((line) => ({
+                itemId: line.id, type: 'sale' as const, quantity: `-${line.quantity}`, date, reason: `Sale #${id}`, saleId: id, createdById: userId
+            })))
+            return { id, total: formatCents(total), received: formatCents(received), change: formatCents(received - total), paymentMethod, isEarlier: false }
+        })
+        // No toast and no redirect: the POS shows the change, and stays open for the next customer
+        revalidatePath('/', 'layout')
+        return { success: true, sale }
+    } catch (error) {
+        if(error instanceof SaleError || error instanceof StockError) return { success: false, message: error.message }
+        throw error
+    }
+}

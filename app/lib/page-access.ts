@@ -18,8 +18,9 @@ export const fullAccess: PageAccess = { records: 'all', canCreate: true, canEdit
 // What a role gets when a page is added to it: only viewing
 export const viewAccess: PageAccess = { records: 'all', canCreate: false, canEdit: false, canDelete: false }
 
-// Todos are always someone's own, and managing pages is all or nothing, so opening these is the only thing to choose
-const openOnlyRoutes = ['/todo', '/page']
+// Todos are always someone's own, managing pages is all or nothing, and the POS is only for selling.
+// Sales are made in the POS and can't be changed. So opening these is the only thing to choose.
+const openOnlyRoutes = ['/todo', '/page', '/pos', '/sale']
 
 // Pages where saved records can't be changed, because they are history
 const createOnlyRoutes = ['/stock', '/receiving']

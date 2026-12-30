@@ -6,9 +6,11 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { documentTable, pagetable } from '@/db/schema'
+import { checkAccounting } from '@/app/lib/accounting'
 import { getOpenPages, selectFields, verifySession } from '@/app/lib/dal'
 import { setToast } from '@/app/lib/toast'
 import { parseDocument } from '@/app/lib/parse-document'
+import { accountingRoute } from '@/app/lib/tax-options'
 import type { DocumentData } from '@/app/lib/field-types'
 
 const idSchema = z.int().positive().max(2147483647)
@@ -48,6 +50,10 @@ export async function saveDocument(pageId: number, documentId: number | null, pr
         const { success, data, inputs, errors } = parseDocument(fields, formData)
         if(!success){
             return { result: { success: false, errors, inputs } }
+        }
+        const settingErrors = page.route === accountingRoute ? checkAccounting(fields, data) : {}
+        if(Object.keys(settingErrors).length > 0){
+            return { result: { success: false, errors: settingErrors, inputs } }
         }
 
         const isSingle = page.type === 'single'

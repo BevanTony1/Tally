@@ -423,3 +423,19 @@ export function PageViewSkeleton(){
     </div>
   )
 }
+
+export function PosSkeleton(){
+  return (
+    <div role="status" aria-label="Loading items" className="@container">
+      <div className="grid items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_20rem] @5xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="flex min-w-0 flex-col gap-3">
+          <Skeleton className="h-9 w-full"/>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+            {[1, 2, 3, 4, 5, 6].map((tile) => <Skeleton key={tile} className="h-28 rounded-2xl"/>)}
+          </div>
+        </div>
+        <Skeleton className="h-96 rounded-2xl"/>
+      </div>
+    </div>
+  )
+}

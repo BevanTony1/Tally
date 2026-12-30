@@ -1,0 +1,24 @@
+// The key is what gets saved in sales.payment_method, so don't rename keys that are in use
+export const paymentMethods = {
+    cash: { label: 'Cash' },
+    card: { label: 'Card' },
+    ewallet: { label: 'E-wallet' }
+}
+
+export type PaymentMethod = keyof typeof paymentMethods
+
+export const paymentMethodNames = Object.keys(paymentMethods) as PaymentMethod[]
+
+// What the POS sends. The prices, tax and total are what the cashier saw, to check that they still apply.
+export type Checkout = {
+    key: string
+    date: string
+    lines: { itemId: number, quantity: string, price: string }[]
+    total: string
+    taxAmount: string
+    paymentMethod: PaymentMethod
+    // Only for cash
+    received: string
+}
+
+export type CompletedSale = { id: number, total: string, received: string, change: string, paymentMethod: PaymentMethod, isEarlier: boolean }

@@ -1,9 +1,9 @@
 import { toPageType } from './page-types'
 
 // Pages with a screen written in code, so fields don't apply to them
-const listRoutes = ['/todo', '/page', '/user', '/role', '/item', '/stock', '/supplier', '/purchase', '/receiving']
+const listRoutes = ['/todo', '/page', '/user', '/role', '/item', '/stock', '/supplier', '/purchase', '/receiving', '/sale']
 // These can be in the sidebar
-const mainRoutes = ['/dashboard', ...listRoutes]
+const mainRoutes = ['/dashboard', '/pos', '/accounting', ...listRoutes]
 const builtInRoutes = [...mainRoutes, '/dashboard/edit', '/profile', '/signin', '/signup']
 
 // The lists also own the level below them, like /page/new and the settings of a page at /page/2
