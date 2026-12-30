@@ -439,3 +439,22 @@ export function PosSkeleton(){
     </div>
   )
 }
+
+export function ReportTableSkeleton(){
+  return (
+    <div role="status" aria-label="Loading report" className="flex flex-col gap-4">
+      <Skeleton className="h-12 w-48"/>
+      <Skeleton className="h-48 w-full rounded-2xl"/>
+    </div>
+  )
+}
+
+export function ReportSkeleton(){
+  return (
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-9 w-full max-w-md"/>
+      <Skeleton className="h-14 w-full"/>
+      <ReportTableSkeleton/>
+    </div>
+  )
+}
