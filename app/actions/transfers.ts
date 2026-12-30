@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { transferLineTable, transferTable } from '@/db/schema'
-import { getItemFilter, verifyPageAccess } from '@/app/lib/dal'
+import { verifyPageAccess } from '@/app/lib/dal'
 import { lockLocations } from '@/app/lib/locations'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { pastDateSchema, quantitySchema } from '@/app/lib/stock-schemas'
@@ -41,7 +41,7 @@ function parseLines(text: FormDataEntryValue | null){
 }
 
 export async function createTransfer(prevState: TransferFormState, formData: FormData): Promise<TransferFormState> {
-    const { userId } = await verifyPageAccess('/transfer', 'canCreate')
+    const { userId, itemFilter } = await verifyPageAccess('/transfer', 'canCreate')
 
     const lineInputs = parseLines(formData.get('lines'))
     const inputs = {
@@ -65,7 +65,6 @@ export async function createTransfer(prevState: TransferFormState, formData: For
     }
 
     const { fromId, toId, date, note, lines } = parsedData.data
-    const itemFilter = await getItemFilter()
     try {
         await db.transaction(async (tx) => {
             await lockLocations(tx, [fromId, toId])

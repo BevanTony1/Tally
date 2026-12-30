@@ -7,7 +7,7 @@ import { db } from '@/db/index'
 import { customerTable, itemTable, saleLineTable, saleTable } from '@/db/schema'
 import { selectTax } from '@/app/lib/accounting'
 import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
-import { getItemFilter, verifyPageAccess } from '@/app/lib/dal'
+import { verifyPageAccess } from '@/app/lib/dal'
 import { findLocation } from '@/app/lib/locations'
 import { customerGoneMessage, paymentMethodNames, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
 import { addStockEntries, StockError } from '@/app/lib/stock'
@@ -46,7 +46,7 @@ class CustomerGoneError extends Error {}
 const changedMessage = 'A price, the tax or an item was changed meanwhile. Check the new total and try again.'
 
 export async function completeSale(checkout: Checkout): Promise<SaleResult> {
-    const { userId } = await verifyPageAccess('/pos')
+    const { userId, itemFilter } = await verifyPageAccess('/pos')
 
     const parsedData = checkoutSchema.safeParse(checkout)
     if(!parsedData.success){
@@ -56,7 +56,6 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
     }
     const { key, cashierId, locationId, customerId, date, lines, paymentMethod, ...shown } = parsedData.data
     if(cashierId !== userId) return otherCashierResult
-    const itemFilter = await getItemFilter()
 
     try {
         const sale = await db.transaction(async (tx): Promise<CompletedSale> => {
