@@ -1,7 +1,8 @@
 import 'server-only'
 import { db } from '@/db/index'
 import { selectTax } from './accounting'
-import { getCustomers, getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getUserData } from './dal'
+import { hasSeveralLocations } from './location-options'
+import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
 
@@ -39,10 +40,23 @@ export async function getItemList(){
     return { items, canEdit: access?.canEdit ?? false }
 }
 
+// Whether the lists need a column for it
+const getShowLocation = async() => hasSeveralLocations(await getLocationOptions())
+
+export async function getLocationList(){
+    const [locations, access] = await Promise.all([getLocations(), getPageAccess('/location')])
+    return { locations, canEdit: access?.canEdit ?? false }
+}
+
+export async function getTransferList(){
+    const transfers = await getTransfers(historyLimit + 1)
+    return { transfers: transfers.slice(0, historyLimit), hasOlder: transfers.length > historyLimit }
+}
+
 export async function getStockList(){
     // One more than fits tells whether there are older ones
-    const entries = await getStockEntries(historyLimit + 1)
-    return { entries: entries.slice(0, historyLimit), hasOlder: entries.length > historyLimit }
+    const [entries, showLocation] = await Promise.all([getStockEntries(historyLimit + 1), getShowLocation()])
+    return { entries: entries.slice(0, historyLimit), hasOlder: entries.length > historyLimit, showLocation }
 }
 
 export async function getSupplierList(){
@@ -56,8 +70,8 @@ export async function getPurchaseList(){
 }
 
 export async function getReceiptList(){
-    const receipts = await getReceipts(historyLimit + 1)
-    return { receipts: receipts.slice(0, historyLimit), hasOlder: receipts.length > historyLimit }
+    const [receipts, showLocation] = await Promise.all([getReceipts(historyLimit + 1), getShowLocation()])
+    return { receipts: receipts.slice(0, historyLimit), hasOlder: receipts.length > historyLimit, showLocation }
 }
 
 export async function getCustomerList(){
@@ -69,13 +83,13 @@ export async function getPosList(){
     // The access check comes first
     const { userId } = await verifyPageAccess('/pos')
     const items = await getPosItems()
-    const [customers, tax, sales, customerAccess] = await Promise.all([getPosCustomers(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer')])
-    return { items, customers, tax, userId, canOpenSales: sales !== null, canAddCustomer: customerAccess?.canCreate ?? false }
+    const [customers, locations, tax, sales, customerAccess] = await Promise.all([getPosCustomers(), getLocationOptions(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer')])
+    return { items, customers, locations, tax, userId, canOpenSales: sales !== null, canAddCustomer: customerAccess?.canCreate ?? false }
 }
 
 export async function getSaleList(){
-    const sales = await getSales(historyLimit + 1)
-    return { sales: sales.slice(0, historyLimit), hasOlder: sales.length > historyLimit }
+    const [sales, showLocation] = await Promise.all([getSales(historyLimit + 1), getShowLocation()])
+    return { sales: sales.slice(0, historyLimit), hasOlder: sales.length > historyLimit, showLocation }
 }
 
 export async function getPageList(){
@@ -106,6 +120,8 @@ export type DashboardListData = Awaited<ReturnType<typeof getDashboardList>>
 export type TodoListData = Awaited<ReturnType<typeof getTodoList>>
 export type ItemListData = Awaited<ReturnType<typeof getItemList>>
 export type StockListData = Awaited<ReturnType<typeof getStockList>>
+export type LocationListData = Awaited<ReturnType<typeof getLocationList>>
+export type TransferListData = Awaited<ReturnType<typeof getTransferList>>
 export type SupplierListData = Awaited<ReturnType<typeof getSupplierList>>
 export type PurchaseListData = Awaited<ReturnType<typeof getPurchaseList>>
 export type ReceiptListData = Awaited<ReturnType<typeof getReceiptList>>

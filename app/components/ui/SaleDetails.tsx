@@ -9,14 +9,16 @@ import { paymentMethods, type PaymentMethod } from '@/app/lib/sale-options'
 import { taxLabel, type TaxMode } from '@/app/lib/tax-options'
 
 type SaleDetailsProps = {
+    // Left out when there is only one
+    showLocation: boolean
     sale: {
         id: number, date: string, total: string, taxMode: TaxMode, taxName: string, taxRate: string, taxAmount: string
-        paymentMethod: PaymentMethod, received: string, customer: string | null, createdBy: string | null
+        paymentMethod: PaymentMethod, received: string, customer: string | null, location: string, createdBy: string | null
         lines: { id: number, name: string, unit: Unit, price: string, quantity: string }[]
     }
 }
 
-export default function SaleDetails({ sale }: SaleDetailsProps){
+export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
     const total = toCents(sale.total)!
     const tax = taxLabel({ name: sale.taxName, rate: sale.taxRate })
     const amounts = [
@@ -30,6 +32,7 @@ export default function SaleDetails({ sale }: SaleDetailsProps){
             <FormHeader title={`Sale #${sale.id}`} description='What was sold can&apos;t be changed.'>{null}</FormHeader>
             <DetailList details={[
                 { label: 'Date', text: sale.date },
+                ...(showLocation ? [{ label: 'Location', text: sale.location }] : []),
                 { label: 'Customer', text: sale.customer },
                 { label: 'Cashier', text: sale.createdBy },
                 { label: 'Payment', text: paymentMethods[sale.paymentMethod].label },

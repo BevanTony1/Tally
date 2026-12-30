@@ -14,6 +14,8 @@ export type Checkout = {
     key: string
     // Who made it, because someone else can sign in from another tab before it is sent
     cashierId: number
+    // Where the stock is taken from
+    locationId: number | null
     // Null for a walk-in
     customerId: number | null
     date: string

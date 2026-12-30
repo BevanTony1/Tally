@@ -25,16 +25,19 @@ const searchColumns: SearchColumn<StockEntry>[] = [
     { key: 'type', label: 'Type', getText: (entry) => stockEntryTypes[entry.type].label },
     { key: 'quantity', label: 'Quantity', getText: quantityText },
     { key: 'unit', label: 'Unit', getText: (entry) => units[entry.unit].label },
+    { key: 'location', label: 'Location', getText: (entry) => entry.location },
     { key: 'reason', label: 'Reason', getText: (entry) => entry.reason },
     { key: 'createdBy', label: 'Added by', getText: (entry) => entry.createdBy ?? '' }
 ]
 
 const filterItems: { value: StockEntryType | 'all', label: string }[] = [{ value: 'all', label: 'All' }, ...stockEntryTypeNames.map((name) => ({ value: name, label: stockEntryTypes[name].label }))]
 
-export default function StockList({ entries, hasOlder }: StockListData){
+const columnsWithoutLocation = searchColumns.filter((column) => column.key !== 'location')
+
+export default function StockList({ entries, hasOlder, showLocation }: StockListData){
     const [typeFilter, setTypeFilter] = useState<StockEntryType | 'all'>('all')
     const filteredEntries = typeFilter === 'all' ? entries : entries.filter((entry) => entry.type === typeFilter)
-    const { results, search } = useTableSearch(filteredEntries, searchColumns)
+    const { results, search } = useTableSearch(filteredEntries, showLocation ? searchColumns : columnsWithoutLocation)
     // The search and the filter only see the loaded entries, so an older one can still match
     const scope = hasOlder ? `None of the newest ${entries.length} stock entries` : 'No stock entries'
     const emptyText = entries.length === 0 ? 'No stock entries yet.' : filteredEntries.length === 0 ? `${scope} ${hasOlder ? 'are ' : ''}of this type.` : `${scope} match your search.`
@@ -68,6 +71,7 @@ export default function StockList({ entries, hasOlder }: StockListData){
                             <TableHead>Type</TableHead>
                             <TableHead className='text-right'>Quantity</TableHead>
                             <TableHead>Unit</TableHead>
+                            {showLocation && <TableHead>Location</TableHead>}
                             <TableHead>Reason</TableHead>
                             <TableHead>Added by</TableHead>
                         </TableRow>
@@ -82,11 +86,12 @@ export default function StockList({ entries, hasOlder }: StockListData){
                                 <TableCell><Badge variant={stockEntryTypes[entry.type].isIn ? 'default' : 'orange'}>{stockEntryTypes[entry.type].label}</Badge></TableCell>
                                 <TableCell className='text-right tabular-nums'>{quantityText(entry)}</TableCell>
                                 <TableCell>{units[entry.unit].label}</TableCell>
+                                {showLocation && <TableCell className='max-w-48 truncate'>{entry.location}</TableCell>}
                                 <TableCell className='min-w-40 whitespace-normal wrap-anywhere'>{entry.reason}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{entry.createdBy}</TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={9}>{emptyText}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={showLocation ? 10 : 9}>{emptyText}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

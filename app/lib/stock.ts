@@ -1,6 +1,6 @@
 import 'server-only'
-import { and, asc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm'
-import { itemTable, stockEntryTable } from '@/db/schema'
+import { and, asc, inArray, lt, sql, type SQL } from 'drizzle-orm'
+import { itemTable, locationTable, stockEntryTable } from '@/db/schema'
 import type { Transaction } from './dal'
 
 // Why stock can't be changed, in words for the user
@@ -22,12 +22,17 @@ export async function addStockEntries(tx: Transaction, entries: NewEntry[], filt
     await tx.insert(stockEntryTable).values(entries)
 
     const total = sql<string>`sum(${stockEntryTable.quantity})`
-    const [short] = await tx.select({ itemId: stockEntryTable.itemId }).from(stockEntryTable)
-        .where(inArray(stockEntryTable.itemId, itemIds)).groupBy(stockEntryTable.itemId).having(lt(total, sql`0`)).limit(1)
+    // Each location by itself, because stock somewhere else can't be taken from here
+    const locationIds = [...new Set(entries.map((entry) => entry.locationId))]
+    const [short] = await tx.select({ itemId: stockEntryTable.itemId, locationId: stockEntryTable.locationId, total }).from(stockEntryTable)
+        .where(and(inArray(stockEntryTable.itemId, itemIds), inArray(stockEntryTable.locationId, locationIds)))
+        .groupBy(stockEntryTable.itemId, stockEntryTable.locationId).having(lt(total, sql`0`)).orderBy(asc(stockEntryTable.itemId)).limit(1)
     if(short){
         // Without the entries that were just added
-        const added = entries.filter((entry) => entry.itemId === short.itemId).map((entry) => sql`${entry.quantity}::numeric`)
-        const [{ onHand }] = await tx.select({ onHand: sql<string>`trim_scale(${total} - (${sql.join(added, sql` + `)}))::text` }).from(stockEntryTable).where(eq(stockEntryTable.itemId, short.itemId))
-        throw new StockError(`There is not enough stock of ${items.find((item) => item.id === short.itemId)?.name}, only ${onHand} on hand`)
+        const added = entries.filter((entry) => entry.itemId === short.itemId && entry.locationId === short.locationId).map((entry) => sql`${entry.quantity}::numeric`)
+        const { rows: [{ onHand }] } = await tx.execute<{ onHand: string }>(sql`select trim_scale(${short.total}::numeric - (${sql.join(added, sql` + `)}))::text as "onHand"`)
+        const locations = await tx.select({ id: locationTable.id, name: locationTable.name }).from(locationTable)
+        const place = locations.length > 1 ? ` at ${locations.find((location) => location.id === short.locationId)?.name}` : ''
+        throw new StockError(`There is not enough stock of ${items.find((item) => item.id === short.itemId)?.name}, only ${onHand} on hand${place}`)
     }
 }

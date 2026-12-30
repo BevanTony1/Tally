@@ -186,11 +186,13 @@ export const receiptTable = pgTable('receipts', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     orderId: integer('order_id').notNull().references(() => purchaseOrderTable.id),
     date: date({ mode: 'string' }).notNull(),
+    // Where it arrived. A location that was used can't be deleted.
+    locationId: integer('location_id').notNull().references(() => locationTable.id),
     // Like the number on the delivery note
     note: varchar({ length: 255 }).notNull().default(''),
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.orderId), index().on(table.createdById)])
+}, (table) => [index().on(table.orderId), index().on(table.createdById), index().on(table.locationId)])
 
 export const receiptLineTable = pgTable('receipt_lines', {
     receiptId: integer('receipt_id').notNull().references(() => receiptTable.id, { onDelete: 'cascade' }),
@@ -198,6 +200,16 @@ export const receiptLineTable = pgTable('receipt_lines', {
     quantity: numeric({ precision: 14, scale: 3 }).notNull(),
     ...timestamps,
 }, (table) => [primaryKey({ columns: [table.receiptId, table.orderLineId] }), index().on(table.orderLineId)])
+
+// Where stock is, like a store or a warehouse. There is always at least one, the migration adds the first.
+export const locationTable = pgTable('locations', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: varchar({ length: 255 }).notNull().unique(),
+    address: text().notNull().default(''),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.createdById)])
 
 export const customerTable = pgTable('customers', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -217,6 +229,8 @@ export const saleTable = pgTable('sales', {
     checkoutKey: uuid('checkout_key').notNull().unique(),
     // The day in the time zone of the cashier
     date: date({ mode: 'string' }).notNull(),
+    // Where it was sold, also when nothing in it has stock
+    locationId: integer('location_id').notNull().references(() => locationTable.id),
     // Empty for a walk-in. A customer with sales can't be deleted.
     customerId: integer('customer_id').references(() => customerTable.id),
     // What the customer paid, with the tax
@@ -233,7 +247,7 @@ export const saleTable = pgTable('sales', {
     // The cashier. Empty once that user was deleted.
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.createdById), index().on(table.customerId)])
+}, (table) => [index().on(table.createdById), index().on(table.customerId), index().on(table.locationId)])
 
 export const saleLineTable = pgTable('sale_lines', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -250,10 +264,33 @@ export const saleLineTable = pgTable('sale_lines', {
 }, (table) => [unique().on(table.saleId, table.itemId), index().on(table.itemId)])
 
 // Every change in stock. What is on hand is the sum of these, so they are never edited or deleted.
+// Stock that was moved from one location to another
+export const transferTable = pgTable('transfers', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    fromId: integer('from_id').notNull().references(() => locationTable.id),
+    toId: integer('to_id').notNull().references(() => locationTable.id),
+    date: date({ mode: 'string' }).notNull(),
+    note: varchar({ length: 255 }).notNull().default(''),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.fromId), index().on(table.toId), index().on(table.createdById)])
+
+export const transferLineTable = pgTable('transfer_lines', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    transferId: integer('transfer_id').notNull().references(() => transferTable.id),
+    itemId: integer('item_id').notNull().references(() => itemTable.id),
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    position: integer().notNull().default(0),
+    ...timestamps,
+}, (table) => [unique().on(table.transferId, table.itemId), index().on(table.itemId)])
+
 export const stockEntryTable = pgTable('stock_entries', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     // An item with entries can't be deleted
     itemId: integer('item_id').notNull().references(() => itemTable.id),
+    // Never below zero in total, for each location
+    locationId: integer('location_id').notNull().references(() => locationTable.id),
     type: varchar({ length: 50 }).$type<StockEntryType>().notNull(),
     // Below zero when stock goes out
     quantity: numeric({ precision: 14, scale: 3 }).notNull(),
@@ -264,7 +301,9 @@ export const stockEntryTable = pgTable('stock_entries', {
     receiptId: integer('receipt_id').references(() => receiptTable.id),
     // Only when it went out with a sale
     saleId: integer('sale_id').references(() => saleTable.id),
+    // Only when it was moved. One entry takes it out and another one puts it in the other location.
+    transferId: integer('transfer_id').references(() => transferTable.id),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId), index().on(table.saleId)])
+}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId), index().on(table.saleId), index().on(table.locationId), index().on(table.transferId)])

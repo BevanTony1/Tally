@@ -11,9 +11,12 @@ import DeleteItemButton from './DeleteItemButton'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import InfoTip from './InfoTip'
+import ItemStock from './ItemStock'
+import LocationField from './LocationField'
 import UndoResetButtons from './UndoResetButtons'
 import type { ItemFormState } from '@/app/actions/items'
 import { defaultUnit, unitNames, units, type ItemValues, type SavedItem } from '@/app/lib/item-options'
+import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
@@ -24,11 +27,12 @@ type ItemFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
     action: (prevState: ItemFormState, formData: FormData) => Promise<ItemFormState>
     // The saved item, or nothing when creating one
-    item?: SavedItem
+    item?: SavedItem & { stock: StockByLocation }
+    locations: LocationOption[]
     canDelete?: boolean
 }
 
-export default function ItemForm({ action: saveAction, item, canDelete }: ItemFormProps){
+export default function ItemForm({ action: saveAction, item, locations, canDelete }: ItemFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
     const { value, previous, isChanged, change, undo, reset } = useFormHistory<ItemValues>({
@@ -40,6 +44,7 @@ export default function ItemForm({ action: saveAction, item, canDelete }: ItemFo
             price: item?.price ?? '',
             hasStock: item?.hasStock ?? true,
             openingStock: '',
+            locationId: '',
             description: item?.description ?? ''
         },
         // Without JavaScript the page reloads, so what was typed comes back from the server
@@ -132,12 +137,14 @@ export default function ItemForm({ action: saveAction, item, canDelete }: ItemFo
                             {errorText('openingStock')}
                         </div>
                     )}
+                    {!item && value.hasStock && hasSeveralLocations(locations) && <LocationField id='item-location' name='locationId' label='Opening stock at' locations={locations} value={value.locationId} onChange={(locationId) => change({ locationId })}>{errorText('locationId')}</LocationField>}
                     <div className='col-span-full grid content-start gap-2'>
                         <Label htmlFor='item-description'>Description</Label>
                         <Textarea id='item-description' name='description' placeholder='Add more details' value={value.description} onChange={(event) => change({ description: event.target.value }, 'description')} maxLength={5000} rows={5}/>
                         {errorText('description')}
                     </div>
                 </div>
+                {item?.hasStock && hasSeveralLocations(locations) && <ItemStock locations={locations} stock={item.stock} onHand={item.onHand}/>}
             </FormCard>
         </form>
     )

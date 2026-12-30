@@ -8,8 +8,10 @@ import DatePicker from './DatePicker'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import ItemPicker from './ItemPicker'
+import LocationField from './LocationField'
 import type { StockEntryValues, StockFormState } from '@/app/actions/stock'
 import { units, type Unit } from '@/app/lib/item-options'
+import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
 import { newStockEntryTypeNames, stockEntryTypes } from '@/app/lib/stock-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
@@ -19,19 +21,23 @@ const typeItems = newStockEntryTypeNames.map((name) => ({ value: name, label: st
 
 type StockFormProps = {
     action: (prevState: StockFormState, formData: FormData) => Promise<StockFormState>
-    items: { id: number, name: string, sku: string, unit: Unit, onHand: string }[]
+    items: { id: number, name: string, sku: string, unit: Unit, onHand: string, stock: StockByLocation }[]
+    locations: LocationOption[]
 }
 
 // Only creates, because entries are never changed
-export default function StockForm({ action: saveAction, items }: StockFormProps){
+export default function StockForm({ action: saveAction, items, locations }: StockFormProps){
     const [result, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
     const { value, change } = useFormHistory<StockEntryValues>({
-        saved: { type: 'in', itemId: '', quantity: '', date: '', reason: '' },
+        saved: { type: 'in', itemId: '', locationId: '', quantity: '', date: '', reason: '' },
         // Without JavaScript the page reloads, so what was typed comes back from the server
         initial: result?.inputs
     })
     const item = items.find((item) => String(item.id) === value.itemId)
+    const showLocation = hasSeveralLocations(locations)
+    // At the chosen location, or everywhere until there is one
+    const onHand = item && (showLocation && value.locationId !== '' ? item.stock[value.locationId] ?? '0' : item.onHand)
 
     const errorText = (key: keyof StockEntryValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key][0]}</p>
 
@@ -47,9 +53,10 @@ export default function StockForm({ action: saveAction, items }: StockFormProps)
                     <div className='grid content-start gap-2'>
                         <Label htmlFor='stock-item'>Item</Label>
                         <ItemPicker id='stock-item' name='itemId' items={items} value={value.itemId} onChange={(itemId) => change({ itemId })}/>
-                        {item && <p className='text-sm text-muted-foreground'>{item.onHand} on hand, counted in: {units[item.unit].label}</p>}
+                        {item && <p className='text-sm text-muted-foreground'>{onHand} on hand{showLocation && (value.locationId === '' ? ' in total' : ' there')}, counted in: {units[item.unit].label}</p>}
                         {errorText('itemId')}
                     </div>
+                    {showLocation && <LocationField id='stock-location' name='locationId' locations={locations} value={value.locationId} onChange={(locationId) => change({ locationId })}>{errorText('locationId')}</LocationField>}
                     <div className='grid content-start gap-2'>
                         <Label htmlFor='stock-type'>Type</Label>
                         <Select name='type' items={typeItems} value={value.type} onValueChange={(type) => type && change({ type })}>

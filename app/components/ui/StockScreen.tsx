@@ -9,5 +9,5 @@ export default function StockScreen(){
     const { data, hasFailed, isLoading, reload } = useList<StockListData>(listKeys.stock)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <StockListSkeleton/>
-    return <StockList entries={data.entries} hasOlder={data.hasOlder}/>
+    return <StockList entries={data.entries} hasOlder={data.hasOlder} showLocation={data.showLocation}/>
 }

@@ -7,11 +7,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import DatePicker from './DatePicker'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import LocationField from './LocationField'
 import RecordPicker from './RecordPicker'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import type { ReceiptFormState, ReceiptValues } from '@/app/actions/receiving'
 import { units, type Unit } from '@/app/lib/item-options'
+import { hasSeveralLocations, type LocationOption } from '@/app/lib/location-options'
 import { quantityPrefix } from '@/app/lib/purchase-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
@@ -26,6 +28,7 @@ type ReceiptFormProps = {
     action: (prevState: ReceiptFormState, formData: FormData) => Promise<ReceiptFormState>
     // The orders something can still arrive from
     orders: OpenOrder[]
+    locations: LocationOption[]
     // The order that was chosen on another screen
     orderId?: number
 }
@@ -34,12 +37,12 @@ type ReceiptFormProps = {
 const allRemaining = (order: OpenOrder | undefined) => Object.fromEntries(order?.lines.map((line) => [line.id, line.remaining]) ?? [])
 
 // Only creates, because what was received is history
-export default function ReceiptForm({ action: saveAction, orders, orderId }: ReceiptFormProps){
+export default function ReceiptForm({ action: saveAction, orders, locations, orderId }: ReceiptFormProps){
     const [result, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
     const chosen = orders.find((order) => order.id === orderId)
     const { value, change } = useFormHistory<ReceiptValues>({
-        saved: { orderId: chosen ? String(chosen.id) : '', date: '', note: '', quantities: allRemaining(chosen) },
+        saved: { orderId: chosen ? String(chosen.id) : '', locationId: '', date: '', note: '', quantities: allRemaining(chosen) },
         // Without JavaScript the page reloads, so what was typed comes back from the server
         initial: result?.inputs
     })
@@ -62,6 +65,7 @@ export default function ReceiptForm({ action: saveAction, orders, orderId }: Rec
                         <RecordPicker id='receipt-order' name='orderId' records={orders} getLabel={(order) => `#${order.id} ${order.supplier}`} getDetail={(order) => order.orderDate} value={value.orderId} onChange={pickOrder} placeholder='Search by number or supplier' emptyMessage='No orders to receive. Place a purchase order first.'/>
                         {errorText('orderId')}
                     </div>
+                    {hasSeveralLocations(locations) && <LocationField id='receipt-location' name='locationId' locations={locations} value={value.locationId} onChange={(locationId) => change({ locationId })}>{errorText('locationId')}</LocationField>}
                     <div className='grid content-start gap-2'>
                         <Label id='receipt-date-label' htmlFor='receipt-date'>Date</Label>
                         <DatePicker id='receipt-date' name='date' labelId='receipt-date-label' value={value.date || today || ''} onChange={(date) => change({ date })}/>
