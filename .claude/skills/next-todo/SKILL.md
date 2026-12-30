@@ -70,7 +70,7 @@ A description is a wish list, not a finished design. It describes what to build:
 - Run `npx tsc --noEmit`, `npm run lint` and `npm run build`, and try the change in the running app. Report what failed or wasn't tested.
 - Update the roadmap in `README.md` if this finishes a step.
 - Commit, push and open a PR. When continuing one, push to it and update its description instead of opening another. The user asking for the todo covers this. Put `Todo: <subject>` on its own line in the description.
-- Then follow the `coderabbit-review` skill, which also decides about merging.
+- Then follow the `coderabbit-review` skill, which also decides about merging, and updates the local default branch and database after it.
 
 ## 6. Tick it off
 

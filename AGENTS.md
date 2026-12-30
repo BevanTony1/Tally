@@ -50,6 +50,7 @@ Whenever a change touches `db/schema.ts`, or code that depends on new or renamed
 3. Make sure it works with the rows that already exist: a new required column needs a default, or the migration has to fill it in.
 4. Never edit a migration that was already applied. Add a new one instead.
 5. Apply it with `npx drizzle-kit migrate`, then check that it worked. The app can break until it is applied.
-   - Without asking, if every pending migration is safe and the database is local (`DATABASE_URL` points to `localhost` or `127.0.0.1`). Safe means it only adds: new tables, new indexes that aren't unique, or new columns that are nullable or have a default. Tell the user what was applied.
+   - Without asking, if every pending migration is safe and the database is local (`node .claude/skills/database-migrations/scripts/pending.mjs` says `Database: local`). Safe means it only adds: new tables, new indexes that aren't unique, or new columns that are nullable or have a default. Tell the user what was applied.
+   - Also without asking, right after a PR was merged into the default branch: update that branch locally and apply its migrations, if the database is local and no migration can lose data that is there. Step 8 of the `coderabbit-review` skill says how.
    - Ask first in every other case, such as dropping, renaming or changing the type of something, adding a constraint to an existing table, changing existing rows, or a database that isn't local. Say what it changes and that the app can break until then. If you're not sure, ask.
 6. Commit the migration together with the code that needs it.
