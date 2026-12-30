@@ -51,7 +51,7 @@ export default function ReceiptList({ receipts, hasOlder }: ReceiptListData){
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{receipt.createdBy}</TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={8}>{receipts.length === 0 ? 'Nothing received yet.' : 'No receipts match your search.'}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={8}>{receipts.length === 0 ? 'Nothing received yet.' : hasOlder ? `None of the newest ${receipts.length} receipts match your search.` : 'No receipts match your search.'}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

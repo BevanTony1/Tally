@@ -29,6 +29,8 @@ export default function PurchaseList({ orders, hasOlder }: PurchaseListData){
     const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all')
     const filteredOrders = statusFilter === 'all' ? orders : orders.filter((order) => order.status === statusFilter)
     const { results, search } = useTableSearch(filteredOrders, searchColumns)
+    // The search and the filter only see the loaded orders, so an older one can still match
+    const scope = hasOlder ? `None of the newest ${orders.length} purchase orders` : 'No purchase orders'
 
     return(
         <div className='flex flex-col gap-3'>
@@ -75,7 +77,7 @@ export default function PurchaseList({ orders, hasOlder }: PurchaseListData){
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{order.createdBy}</TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={8}>{orders.length === 0 ? 'No purchase orders yet.' : filteredOrders.length === 0 ? 'No purchase orders with this status.' : 'No purchase orders match your search.'}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={8}>{orders.length === 0 ? 'No purchase orders yet.' : filteredOrders.length === 0 ? `${scope} ${hasOlder ? 'have' : 'with'} this status.` : `${scope} match your search.`}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>
