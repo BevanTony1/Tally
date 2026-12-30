@@ -4,11 +4,11 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, rolePageTable, roleTable, sectionTable, todoTable, userTable } from '@/db/schema'
+import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, rolePageTable, roleTable, sectionTable, stockEntryTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { defaultDashboardColumns } from './dashboard-grid'
-import { fullAccess, toPageAccess, type PageAccess, type PageAction } from './page-access'
+import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction } from './page-access'
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
 import { roleKeys } from './roles'
 import { priorities, priorityNames, todoStatuses, todoStatusNames, type TodoOrder } from './todo-options'
@@ -181,9 +181,12 @@ export const visibleItem = (itemId: number | undefined, userId: number, access: 
     access.records === 'own' ? eq(itemTable.createdById, userId) : undefined
 )
 
+// How much of an item there is, without zeros at the end, like 12 or 2.5
+const onHand = sql<string>`(select trim_scale(coalesce(sum(s.quantity), 0))::text from ${stockEntryTable} s where s.item_id = "items"."id")`
+
 const itemColumns = {
     id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, category: itemTable.category, price: itemTable.price,
-    hasStock: itemTable.hasStock, description: itemTable.description, createdBy: userTable.name
+    hasStock: itemTable.hasStock, description: itemTable.description, createdBy: userTable.name, onHand: onHand
 }
 
 // The items the user can see, newest first
@@ -206,6 +209,37 @@ export const getLatestItemId = cache(async() => {
     const { userId } = await verifyPageAccess('/item')
     const [item] = await db.select({ id: itemTable.id }).from(itemTable).where(eq(itemTable.createdById, userId)).orderBy(desc(itemTable.id)).limit(1)
     return item?.id
+})
+
+// Limits other pages to the items someone can see. A role without the Items page works with all of them.
+export const getItemFilter = cache(async() => {
+    const { userId } = await verifySession()
+    return visibleItem(undefined, userId, await getPageAccess('/item') ?? viewAccess)
+})
+
+// The items that stock can be added to or taken from, by name
+export const getStockItems = cache(async() => {
+    await verifyPageAccess('/stock', 'canCreate')
+    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, onHand })
+        .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+        .where(and(eq(itemTable.hasStock, true), await getItemFilter())).orderBy(asc(itemTable.name), asc(itemTable.id))
+})
+
+// The newest changes in stock, of the items the user can see
+export const getStockEntries = cache(async(limit: number) => {
+    await verifyPageAccess('/stock')
+    return db.select({
+        id: stockEntryTable.id, type: stockEntryTable.type, quantity: sql<string>`trim_scale(${stockEntryTable.quantity})::text`, date: stockEntryTable.date,
+        reason: stockEntryTable.reason, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, createdBy: userTable.name
+    }).from(stockEntryTable).innerJoin(itemTable, eq(stockEntryTable.itemId, itemTable.id)).leftJoin(userTable, eq(stockEntryTable.createdById, userTable.id))
+        .where(await getItemFilter()).orderBy(desc(stockEntryTable.id)).limit(limit)
+})
+
+// The last entry the user added, to start a fresh form after it
+export const getLatestStockEntryId = cache(async() => {
+    const { userId } = await verifyPageAccess('/stock')
+    const [entry] = await db.select({ id: stockEntryTable.id }).from(stockEntryTable).where(eq(stockEntryTable.createdById, userId)).orderBy(desc(stockEntryTable.id)).limit(1)
+    return entry?.id
 })
 
 export const getSections = cache(async() => {

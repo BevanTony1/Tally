@@ -21,14 +21,23 @@ export const viewAccess: PageAccess = { records: 'all', canCreate: false, canEdi
 // Todos are always someone's own, and managing pages is all or nothing, so opening these is the only thing to choose
 const openOnlyRoutes = ['/todo', '/page']
 
+// Pages where saved records can't be changed, because they are history
+const createOnlyRoutes = ['/stock']
+
 // Pages that know who created a record
 const ownedRoutes = ['/item']
 
 export const hasActionSettings = (route: string) => !openOnlyRoutes.includes(route)
+export const hasActionSetting = (route: string, action: PageAction) => hasActionSettings(route) && (action === 'canCreate' || !createOnlyRoutes.includes(route))
 export const hasRecordSetting = (route: string) => ownedRoutes.includes(route)
 
 // Leaves out the settings a page doesn't have
 export function toPageAccess(route: string, access: PageAccess): PageAccess {
     if(!hasActionSettings(route)) return viewAccess
-    return { ...access, records: hasRecordSetting(route) ? access.records : 'all' }
+    return {
+        records: hasRecordSetting(route) ? access.records : 'all',
+        canCreate: access.canCreate,
+        canEdit: access.canEdit && hasActionSetting(route, 'canEdit'),
+        canDelete: access.canDelete && hasActionSetting(route, 'canDelete')
+    }
 }

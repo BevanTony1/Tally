@@ -24,7 +24,12 @@ export type ItemValues = {
     category: string
     price: string
     hasStock: boolean
+    // Only when creating an item, later changes are stock entries
+    openingStock: string
     description: string
 }
+
+// An item as it was saved
+export type SavedItem = Omit<ItemValues, 'price' | 'openingStock'> & { id: number, price: string | null, createdBy: string | null, onHand: string }
 
 export const stockLabel = (hasStock: boolean) => hasStock ? 'Has stock' : 'No stock'

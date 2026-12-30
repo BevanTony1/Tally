@@ -1,0 +1,15 @@
+// The key is what gets saved in stock_entries.type, so don't rename keys that are in use
+export const stockEntryTypes = {
+    opening: { label: 'Opening', isIn: true },
+    in: { label: 'Stock in', isIn: true },
+    out: { label: 'Stock out', isIn: false }
+}
+
+export type StockEntryType = keyof typeof stockEntryTypes
+
+export const stockEntryTypeNames = Object.keys(stockEntryTypes) as StockEntryType[]
+
+// What can be chosen for a new entry. Opening stock is only added together with its item.
+export const newStockEntryTypeNames = ['in', 'out'] as const satisfies StockEntryType[]
+
+export type NewStockEntryType = typeof newStockEntryTypeNames[number]

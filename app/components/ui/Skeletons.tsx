@@ -135,6 +135,7 @@ export function ItemListSkeleton(){
               <TableHead>Unit</TableHead>
               <TableHead className="text-right">Price</TableHead>
               <TableHead>Stock</TableHead>
+              <TableHead className="text-right">On hand</TableHead>
               <TableHead>Added by</TableHead>
               <TableHead className="w-12"/>
             </TableRow>
@@ -149,8 +150,52 @@ export function ItemListSkeleton(){
                 <TableCell><Skeleton className="h-4 w-12"/></TableCell>
                 <TableCell><Skeleton className="ml-auto h-4 w-14"/></TableCell>
                 <TableCell><Skeleton className="h-5 w-16 rounded-4xl"/></TableCell>
+                <TableCell><Skeleton className="ml-auto h-4 w-8"/></TableCell>
                 <TableCell><Skeleton className="h-4 w-20"/></TableCell>
                 <TableCell><Skeleton className="size-8"/></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
+    </div>
+  )
+}
+
+export function StockListSkeleton(){
+  return (
+    <div role="status" aria-label="Loading stock entries" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Skeleton className="h-9 w-full max-w-md"/>
+        <Skeleton className="h-9 w-44"/>
+      </div>
+      <TableCard>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableIndexHead/>
+              <TableHead>Date</TableHead>
+              <TableHead>Item</TableHead>
+              <TableHead>SKU</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead className="text-right">Quantity</TableHead>
+              <TableHead>Unit</TableHead>
+              <TableHead>Reason</TableHead>
+              <TableHead>Added by</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableRows.slice(0, 3).map((width) => (
+              <TableRow key={width}>
+                <TableCell><Skeleton className="h-4 w-4"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-20"/></TableCell>
+                <TableCell><Skeleton className={`h-4 ${width}`}/></TableCell>
+                <TableCell><Skeleton className="h-4 w-16"/></TableCell>
+                <TableCell><Skeleton className="h-5 w-16 rounded-4xl"/></TableCell>
+                <TableCell><Skeleton className="ml-auto h-4 w-8"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-12"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-32"/></TableCell>
+                <TableCell><Skeleton className="h-4 w-20"/></TableCell>
               </TableRow>
             ))}
           </TableBody>
