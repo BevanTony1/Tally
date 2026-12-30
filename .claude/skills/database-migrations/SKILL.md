@@ -38,6 +38,8 @@ It only reads, so it is safe to run at any time. `drizzle-kit check` doesn't ans
 - Safe means it only adds: new tables (with their own keys and constraints), new indexes that aren't unique, or new columns that are nullable or have a default.
 - Local means the host in `DATABASE_URL` is `localhost` or `127.0.0.1`. Check only the host, and don't print the URL, because it contains the password.
 
+**After a PR was merged**, also apply the ones that aren't only adding, without asking, when the database is local and no migration can lose data. Step 8 of the `coderabbit-review` skill says how, and when to stop.
+
 **Ask first** in every other case, or when not sure. For example: dropping, renaming or changing the type of something, adding a constraint or unique index to an existing table, `INSERT`, `UPDATE` or `DELETE`, or a database that isn't local. Say which migrations are pending, what they change, whether they touch existing data, and what breaks until they are applied. A yes covers only the migrations you named.
 
 Then run `npx drizzle-kit migrate` and step 2 again. Only call it applied when it says "Up to date", and tell the user what was applied. If it fails, show the error and stop.

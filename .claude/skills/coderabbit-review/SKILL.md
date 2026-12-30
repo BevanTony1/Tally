@@ -1,12 +1,12 @@
 ---
 name: coderabbit-review
-description: Handle CodeRabbit's review of a pull request - judge each suggestion against what the PR is building, fix the ones that make sense, push, and reply to CodeRabbit on each thread, then merge the PR once nothing is left unanswered and delete its branch. Use right after creating a PR in this repo, when a CodeRabbit review arrives on an open PR, or when the user asks to check, address or reply to CodeRabbit or PR review comments.
+description: Handle CodeRabbit's review of a pull request - judge each suggestion against what the PR is building, fix the ones that make sense, push, and reply to CodeRabbit on each thread, then merge the PR once nothing is left unanswered, delete its branch, and update the local main branch and database. Use right after creating a PR in this repo, when a CodeRabbit review arrives on an open PR, or when the user asks to check, address or reply to CodeRabbit or PR review comments.
 argument-hint: "[pr-number]"
 ---
 
 # CodeRabbit review
 
-Using this skill covers committing the fixes, pushing them to the PR's branch, replying on the CodeRabbit threads, merging the PR when step 7 allows it, and deleting its branch after that. It does not cover force-pushing, resolving or dismissing reviews, or replying to people.
+Using this skill covers committing the fixes, pushing them to the PR's branch, replying on the CodeRabbit threads, merging the PR when step 7 allows it, deleting its branch after that, and updating the local default branch and database (step 8). It does not cover force-pushing, resolving or dismissing reviews, or replying to people.
 
 ## 1. Find the PR and its state
 
@@ -70,7 +70,7 @@ Severity labels help with order, not with whether a finding is right.
 ## 4. Fix
 
 - Make the smallest change that solves the actual problem. CodeRabbit's proposed patch is one option, not the required one.
-- Follow `AGENTS.md`, including the Next.js docs, shadcn and database migration rules. Never edit a migration that was already applied; add a new one, and ask before running it.
+- Follow `AGENTS.md`, including the Next.js docs, shadcn and database migration rules. Never edit a migration that was already applied; add a new one. Before the merge, the rules in `AGENTS.md` decide whether to ask before running it.
 - Check the result: `npx tsc --noEmit`, `npx eslint <changed files>`, and `npm run build` when routes, server actions or config changed. Exercise the behaviour where practical. Do not push a fix that fails; separate failures that were there before.
 
 ## 5. Commit and push
@@ -120,7 +120,7 @@ Squash, like the earlier PRs, with a short summary as the body. Keep the migrati
 gh pr merge <number> --squash --match-head-commit <head> --subject "<PR title> (#<number>)" --body-file <file>
 ```
 
-Then confirm that the state is `MERGED`, and update the default branch locally with `git switch` and `git pull --ff-only`, unless uncommitted changes are in the way.
+Then confirm that the state is `MERGED`.
 
 Once it is merged, delete the PR's branch on GitHub and locally, without asking. Only that branch, and only after checking that nothing gets lost:
 
@@ -133,8 +133,31 @@ git push origin --delete <branch>   # skip when GitHub already deleted it
 git branch -D <branch>              # from the default branch; -d refuses after a squash
 ```
 
-## 8. Report
+## 8. Update the local default branch and database
 
-Tell the user, briefly: whether it was merged and its branch deleted, or what is in the way, what was fixed (with the commit), what was skipped and why, what needs their decision, any pending migration, and any check that failed or was not run.
+Do this right after every merge, without asking. It is what makes the merged work show up in the user's own app.
+
+Work in the checkout that has the default branch, which `git worktree list` shows. That can be another folder than this one, and a worktree usually has no `.env`. If no checkout has it, switch to it in this one.
+
+1. **Look first.** Run `git fetch`, then `git status -sb` in that checkout. Read the SQL of every migration that comes in: `git diff HEAD origin/<default> -- drizzle/`. Also run `node .claude/skills/database-migrations/scripts/pending.mjs` there, for migrations that were pending already, and read those too.
+2. **Stop and ask, before updating anything**, when:
+   - the database isn't local. The host in `DATABASE_URL` has to be `localhost` or `127.0.0.1`. Don't print the URL.
+   - a migration can lose data that is there: it drops a table or column, deletes rows, overwrites what users entered, or changes a type in a way that cuts values off. Say what would be lost.
+   - uncommitted changes, another branch or local commits are in the way of `git pull --ff-only`. Never discard, stash or reset them.
+3. **Update both**, in that checkout and right after each other, because the new code can break until the database has the migrations:
+
+   ```bash
+   git pull --ff-only
+   npx drizzle-kit migrate
+   node .claude/skills/database-migrations/scripts/pending.mjs
+   ```
+
+   Skip `migrate` when nothing is pending. Only call it applied when the last command says "Up to date". If a command fails, show the error and stop: don't edit the database by hand.
+
+If the merge changed `package-lock.json`, tell the user to run `npm install` there. Don't restart their dev server.
+
+## 9. Report
+
+Tell the user, briefly: whether it was merged and its branch deleted, or what is in the way, what was fixed (with the commit), what was skipped and why, what needs their decision, whether the local default branch is updated, which migrations were applied or are still pending, and any check that failed or was not run.
 
 Do one pass over the review. If CodeRabbit raises something new afterwards, don't merge. Report it, and handle it when the user asks.
