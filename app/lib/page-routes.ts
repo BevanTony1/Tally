@@ -1,7 +1,7 @@
 import { toPageType } from './page-types'
 
 // Pages with a screen written in code, so fields don't apply to them
-const listRoutes = ['/todo', '/page', '/user', '/role', '/item', '/stock', '/location', '/transfer', '/supplier', '/purchase', '/receiving', '/customer', '/sale'] as const
+const listRoutes = ['/todo', '/page', '/user', '/role', '/item', '/stock', '/location', '/transfer', '/supplier', '/purchase', '/receiving', '/customer', '/sale', '/return'] as const
 // These can be in the sidebar. Each one needs an explanation in help-texts.ts.
 const mainRoutes = ['/dashboard', '/knowledge-base', '/low-stock', '/report', '/pos', '/accounting', '/company', ...listRoutes] as const
 const builtInRoutes: string[] = [...mainRoutes, '/dashboard/edit', '/profile', '/signin', '/signup']

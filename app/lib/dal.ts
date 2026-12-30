@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { StockByLocation } from './location-options'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
@@ -14,6 +14,7 @@ import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction 
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
 import { roleKeys } from './roles'
 import { openOrderStatuses } from './purchase-options'
+import { returnRoute, type ReturnState } from './return-options'
 import { priorities, priorityNames, todoStatuses, todoStatusNames, type TodoOrder } from './todo-options'
 
 // The signed cookie, and the user it belongs to. The user is null once they were deleted or their password changed.
@@ -496,9 +497,23 @@ export const getSales = cache(async(limit: number) => {
     await verifyPageAccess('/sale')
     return db.select({
         id: saleTable.id, date: saleTable.date, total: saleTable.total, paymentMethod: saleTable.paymentMethod, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name,
-        items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${saleLineTable} l where l.sale_id = "sales"."id")`
+        items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${saleLineTable} l where l.sale_id = "sales"."id")`,
+        returnState: sql<ReturnState>`case when not exists (select 1 from ${returnTable} r where r.sale_id = "sales"."id") then 'none'
+            when exists (select 1 from ${saleLineTable} l where l.sale_id = "sales"."id" and l.quantity > (select coalesce(sum(r.quantity), 0) from ${returnLineTable} r where r.sale_line_id = l.id)) then 'partial' else 'full' end`
     }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).orderBy(desc(saleTable.id)).limit(limit)
 })
+
+// What was sold, with what came back so far. Only what the sale took out of the stock can go back in.
+export function selectSaleLines(tx: Transaction | typeof db, saleId: number){
+    const returned = sql`(select coalesce(sum(r.quantity), 0) from ${returnLineTable} r where r.sale_line_id = "sale_lines"."id")`
+    return tx.select({
+        id: saleLineTable.id, itemId: saleLineTable.itemId, name: saleLineTable.name, unit: saleLineTable.unit, price: saleLineTable.price,
+        quantity: sql<string>`trim_scale(${saleLineTable.quantity})::text`,
+        returned: sql<string>`trim_scale(${returned})::text`,
+        remaining: sql<string>`trim_scale(${saleLineTable.quantity} - ${returned})::text`,
+        canRestock: sql<boolean>`exists (select 1 from ${stockEntryTable} e where e.sale_id = "sale_lines"."sale_id" and e.item_id = "sale_lines"."item_id")`
+    }).from(saleLineTable).where(eq(saleLineTable.saleId, saleId)).orderBy(asc(saleLineTable.position), asc(saleLineTable.id))
+}
 
 export const getSale = cache(async(saleId: number) => {
     await verifyPageAccess('/sale')
@@ -507,9 +522,51 @@ export const getSale = cache(async(saleId: number) => {
         paymentMethod: saleTable.paymentMethod, received: saleTable.received, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name
     }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).where(eq(saleTable.id, saleId)).limit(1)
     if(!sale) return undefined
-    const lines = await db.select({ id: saleLineTable.id, name: saleLineTable.name, unit: saleLineTable.unit, price: saleLineTable.price, quantity: sql<string>`trim_scale(${saleLineTable.quantity})::text` })
-        .from(saleLineTable).where(eq(saleLineTable.saleId, saleId)).orderBy(asc(saleLineTable.position), asc(saleLineTable.id))
-    return { ...sale, lines }
+    const [lines, returns] = await Promise.all([
+        selectSaleLines(db, saleId),
+        db.select({ id: returnTable.id, date: returnTable.date, refundMethod: returnTable.refundMethod, total: returnTable.total }).from(returnTable).where(eq(returnTable.saleId, saleId)).orderBy(asc(returnTable.id))
+    ])
+    return { ...sale, lines, returns }
+})
+
+const returnColumns = {
+    id: returnTable.id, saleId: returnTable.saleId, date: returnTable.date, customer: customerTable.name, location: locationTable.name,
+    refundMethod: returnTable.refundMethod, total: returnTable.total, note: returnTable.note, createdBy: userTable.name
+}
+
+export const getReturns = cache(async(limit: number) => {
+    await verifyPageAccess(returnRoute)
+    return db.select({
+        ...returnColumns,
+        items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${returnLineTable} r join ${saleLineTable} l on l.id = r.sale_line_id where r.return_id = "returns"."id")`
+    }).from(returnTable).innerJoin(saleTable, eq(returnTable.saleId, saleTable.id)).innerJoin(locationTable, eq(returnTable.locationId, locationTable.id))
+        .leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(userTable, eq(returnTable.createdById, userTable.id)).orderBy(desc(returnTable.id)).limit(limit)
+})
+
+export const getReturn = cache(async(returnId: number) => {
+    await verifyPageAccess(returnRoute)
+    const [found] = await db.select({ ...returnColumns, taxAmount: returnTable.taxAmount, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate })
+        .from(returnTable).innerJoin(saleTable, eq(returnTable.saleId, saleTable.id)).innerJoin(locationTable, eq(returnTable.locationId, locationTable.id))
+        .leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(userTable, eq(returnTable.createdById, userTable.id)).where(eq(returnTable.id, returnId)).limit(1)
+    if(!found) return undefined
+    const lines = await db.select({
+        id: saleLineTable.id, name: saleLineTable.name, unit: saleLineTable.unit, price: saleLineTable.price, quantity: sql<string>`trim_scale(${returnLineTable.quantity})::text`, amount: returnLineTable.amount, isRestocked: returnLineTable.isRestocked
+    }).from(returnLineTable).innerJoin(saleLineTable, eq(returnLineTable.saleLineId, saleLineTable.id)).where(eq(returnLineTable.returnId, returnId)).orderBy(asc(saleLineTable.position), asc(saleLineTable.id))
+    return { ...found, lines }
+})
+
+// A sale that something is brought back from. Without the customer, because whoever does this may not be allowed to open sales.
+export const getReturnableSale = cache(async(saleId: number) => {
+    await verifyPageAccess(returnRoute, 'canCreate')
+    const [sale] = await db.select({ id: saleTable.id, date: saleTable.date, locationId: saleTable.locationId, paymentMethod: saleTable.paymentMethod, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate })
+        .from(saleTable).where(eq(saleTable.id, saleId)).limit(1)
+    return sale && { ...sale, lines: await selectSaleLines(db, saleId) }
+})
+
+export const getLatestReturnId = cache(async() => {
+    const { userId } = await verifyPageAccess(returnRoute)
+    const [latest] = await db.select({ id: returnTable.id }).from(returnTable).where(eq(returnTable.createdById, userId)).orderBy(desc(returnTable.id)).limit(1)
+    return latest?.id
 })
 
 export const getSections = cache(async() => {

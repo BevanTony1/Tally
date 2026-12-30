@@ -10,20 +10,17 @@ import { selectOrderLines, verifyPageAccess } from '@/app/lib/dal'
 import { toThousandths } from '@/app/lib/amounts'
 import { locationIdSchema } from '@/app/lib/location-options'
 import { findLocation } from '@/app/lib/locations'
-import { openOrderStatuses, quantityPrefix } from '@/app/lib/purchase-options'
+import { openOrderStatuses } from '@/app/lib/purchase-options'
 import { addStockEntries, StockError } from '@/app/lib/stock'
-import { isPositive, optionalQuantitySchema, pastDateSchema } from '@/app/lib/stock-schemas'
+import { isPositive, parseQuantityInputs, pastDateSchema, someQuantitySchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
-
-// What the form sent, by the id of the order line
-const quantityInputsSchema = z.record(z.string().regex(/^[1-9]\d{0,8}$/), z.string().max(50)).refine((quantities) => Object.keys(quantities).length <= 500)
 
 const receiptSchema = z.object({
     orderId: z.string().regex(/^[1-9]\d{0,8}$/, 'Choose a purchase order').transform(Number),
     locationId: locationIdSchema,
     date: pastDateSchema,
     note: z.string().trim().max(255, 'Delivery note is too long'),
-    quantities: z.record(z.string(), optionalQuantitySchema).refine((quantities) => Object.values(quantities).some(isPositive), 'Fill in what arrived')
+    quantities: someQuantitySchema('Fill in what arrived')
 })
 
 export type ReceiptValues = { orderId: string, locationId: string, date: string, note: string, quantities: Record<string, string> }
@@ -34,16 +31,10 @@ export type ReceiptFormState = {
     inputs: ReceiptValues
 } | null
 
-// Each input sends its own value, so what is on the screen is what gets saved, also when the scripts aren't loaded yet
-function parseQuantities(formData: FormData){
-    const inputs = [...formData].filter(([name]) => name.startsWith(quantityPrefix)).map(([name, value]) => [name.slice(quantityPrefix.length), value])
-    return quantityInputsSchema.safeParse(Object.fromEntries(inputs)).data
-}
-
 export async function createReceipt(prevState: ReceiptFormState, formData: FormData): Promise<ReceiptFormState> {
     const { userId } = await verifyPageAccess('/receiving', 'canCreate')
 
-    const quantityInputs = parseQuantities(formData)
+    const quantityInputs = parseQuantityInputs(formData)
     const inputs = {
         orderId: String(formData.get('orderId') ?? ''),
         locationId: String(formData.get('locationId') ?? ''),
