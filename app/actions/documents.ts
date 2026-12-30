@@ -10,6 +10,7 @@ import { checkAccounting } from '@/app/lib/accounting'
 import { getOpenPages, selectFields, verifySession } from '@/app/lib/dal'
 import { setToast } from '@/app/lib/toast'
 import { parseDocument } from '@/app/lib/parse-document'
+import { hasActionSetting } from '@/app/lib/page-access'
 import { accountingRoute } from '@/app/lib/tax-options'
 import type { DocumentData } from '@/app/lib/field-types'
 
@@ -90,7 +91,8 @@ export async function saveDocument(pageId: number, documentId: number | null, pr
 export async function deleteDocument(pageId: number, documentId: number): Promise<void> {
     await verifySession()
     const page = (await getOpenPages()).find((page) => page.id === pageId)
-    if(!page?.access.canDelete) redirect('/dashboard')
+    // Super admins have every right, but the settings the app reads have to stay for them too
+    if(!page?.access.canDelete || !hasActionSetting(page.route, 'canDelete')) redirect('/dashboard')
 
     await db.delete(documentTable).where(and(eq(documentTable.id, idSchema.parse(documentId)), eq(documentTable.pageId, page.id)))
     revalidatePath('/', 'layout')

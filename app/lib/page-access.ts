@@ -1,3 +1,5 @@
+import { accountingRoute } from './tax-options'
+
 // The keys are what gets saved in role_pages.records, so don't rename keys that are in use
 export const recordScopes = {
     all: { label: 'All' },
@@ -25,11 +27,14 @@ const openOnlyRoutes = ['/todo', '/page', '/pos', '/sale']
 // Pages where saved records can't be changed, because they are history
 const createOnlyRoutes = ['/stock', '/receiving']
 
+// Pages with settings the app reads. Without them it would act as if nothing was set, like selling without tax.
+const keepRoutes = [accountingRoute]
+
 // Pages that know who created a record
 const ownedRoutes = ['/item']
 
 export const hasActionSettings = (route: string) => !openOnlyRoutes.includes(route)
-export const hasActionSetting = (route: string, action: PageAction) => hasActionSettings(route) && (action === 'canCreate' || !createOnlyRoutes.includes(route))
+export const hasActionSetting = (route: string, action: PageAction) => hasActionSettings(route) && (action === 'canCreate' || !createOnlyRoutes.includes(route)) && (action !== 'canDelete' || !keepRoutes.includes(route))
 export const hasRecordSetting = (route: string) => ownedRoutes.includes(route)
 
 // Leaves out the settings a page doesn't have
