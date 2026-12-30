@@ -279,14 +279,19 @@ const fromLocation = alias(locationTable, 'from_location')
 const toLocation = alias(locationTable, 'to_location')
 const transferColumns = { id: transferTable.id, date: transferTable.date, from: fromLocation.name, to: toLocation.name, note: transferTable.note, createdBy: userTable.name }
 
+// The lines of a transfer with items the user can see, like in the stock entries. A transfer without any of those is hidden.
+const visibleTransferLine = async() => sql`l.transfer_id = "transfers"."id" and ${await getItemFilter() ?? sql`true`}`
+
 // The newest transfers, with the names of the items
 export const getTransfers = cache(async(limit: number) => {
     await verifyPageAccess('/transfer')
+    const visibleLine = await visibleTransferLine()
     return db.select({
         ...transferColumns,
-        items: sql<string>`(select string_agg(i.name, ', ' order by l.position, l.id) from ${transferLineTable} l join ${itemTable} i on i.id = l.item_id where l.transfer_id = "transfers"."id")`
+        items: sql<string>`(select string_agg(${itemTable.name}, ', ' order by l.position, l.id) from ${transferLineTable} l join ${itemTable} on ${itemTable.id} = l.item_id where ${visibleLine})`
     }).from(transferTable).innerJoin(fromLocation, eq(transferTable.fromId, fromLocation.id)).innerJoin(toLocation, eq(transferTable.toId, toLocation.id))
-        .leftJoin(userTable, eq(transferTable.createdById, userTable.id)).orderBy(desc(transferTable.id)).limit(limit)
+        .leftJoin(userTable, eq(transferTable.createdById, userTable.id))
+        .where(sql`exists (select 1 from ${transferLineTable} l join ${itemTable} on ${itemTable.id} = l.item_id where ${visibleLine})`).orderBy(desc(transferTable.id)).limit(limit)
 })
 
 export const getTransfer = cache(async(transferId: number) => {
@@ -295,8 +300,9 @@ export const getTransfer = cache(async(transferId: number) => {
         .leftJoin(userTable, eq(transferTable.createdById, userTable.id)).where(eq(transferTable.id, transferId)).limit(1)
     if(!transfer) return undefined
     const lines = await db.select({ id: transferLineTable.id, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, quantity: sql<string>`trim_scale(${transferLineTable.quantity})::text` })
-        .from(transferLineTable).innerJoin(itemTable, eq(transferLineTable.itemId, itemTable.id)).where(eq(transferLineTable.transferId, transferId)).orderBy(asc(transferLineTable.position), asc(transferLineTable.id))
-    return { ...transfer, lines }
+        .from(transferLineTable).innerJoin(itemTable, eq(transferLineTable.itemId, itemTable.id)).where(and(eq(transferLineTable.transferId, transferId), await getItemFilter())).orderBy(asc(transferLineTable.position), asc(transferLineTable.id))
+    // Not found when the user can't see any of the items
+    return lines.length === 0 ? undefined : { ...transfer, lines }
 })
 
 export const getLatestTransferId = cache(async() => {

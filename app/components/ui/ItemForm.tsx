@@ -59,6 +59,7 @@ export default function ItemForm({ action: saveAction, item, locations, canDelet
         setDismissedData(data)
     }
 
+    const showLocation = !item && value.hasStock && hasSeveralLocations(locations)
     const errorText = (key: keyof ItemValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key][0]}</p>
 
     const description = item && [item.name, item.hasStock && `${item.onHand} on hand`, item.createdBy && `added by ${item.createdBy}`].filter(Boolean).join(', ')
@@ -84,6 +85,8 @@ export default function ItemForm({ action: saveAction, item, locations, canDelet
                     </ButtonGroup>
                 </FormHeader>
                 {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
+                {/* The field is gone when the other locations were deleted meanwhile */}
+                {!showLocation && errorText('locationId')}
                 <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
                     <div className='grid content-start gap-2'>
                         <Label htmlFor='item-name'>Name</Label>
@@ -137,7 +140,7 @@ export default function ItemForm({ action: saveAction, item, locations, canDelet
                             {errorText('openingStock')}
                         </div>
                     )}
-                    {!item && value.hasStock && hasSeveralLocations(locations) && <LocationField id='item-location' name='locationId' label='Opening stock at' locations={locations} value={value.locationId} onChange={(locationId) => change({ locationId })}>{errorText('locationId')}</LocationField>}
+                    {showLocation && <LocationField id='item-location' name='locationId' label='Opening stock at' locations={locations} value={value.locationId} onChange={(locationId) => change({ locationId })}>{errorText('locationId')}</LocationField>}
                     <div className='col-span-full grid content-start gap-2'>
                         <Label htmlFor='item-description'>Description</Label>
                         <Textarea id='item-description' name='description' placeholder='Add more details' value={value.description} onChange={(event) => change({ description: event.target.value }, 'description')} maxLength={5000} rows={5}/>
