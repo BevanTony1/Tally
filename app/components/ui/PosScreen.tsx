@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -15,6 +15,7 @@ import { formatCents, formatPesos, lineCents, toCents, toThousandths } from '@/a
 import type { PosListData } from '@/app/lib/list-data'
 import { paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
 import { addTax, taxLabel } from '@/app/lib/tax-options'
+import { readUnfinishedSale, saveUnfinishedSale } from '@/app/lib/unfinished-sale'
 import { listKeys, refreshList, useList } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
 
@@ -26,6 +27,8 @@ function findProblem(item: PosItem, quantity: string, isMissing: boolean){
     return item.hasStock && thousandths > (toThousandths(item.onHand) ?? BigInt(0)) ? `Only ${item.onHand} on hand` : null
 }
 
+const unansweredMessage = 'No answer from the server, so this may already be sold. Try again to find out, it won\'t be sold twice.'
+
 export default function PosScreen(){
     const { data, hasFailed, isLoading, reload } = useList<PosListData>(listKeys.pos)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
@@ -33,14 +36,19 @@ export default function PosScreen(){
     return <Register {...data}/>
 }
 
-function Register({ items, tax, canOpenSales }: PosListData){
+function Register({ items, tax, userId, canOpenSales }: PosListData){
+    // Only there when the page was reloaded or left before the outcome was known
+    const [unfinished] = useState(() => readUnfinishedSale(userId))
     // The items as they were when they were added. The prices and stock on screen come from the list, so they stay up to date.
-    const [cart, setCart] = useState<{ item: PosItem, quantity: string }[]>([])
-    const [method, setMethod] = useState<PaymentMethod>('cash')
-    const [received, setReceived] = useState('')
-    const [message, setMessage] = useState('')
+    const [cart, setCart] = useState<{ item: PosItem, quantity: string }[]>(() => unfinished?.checkout.lines.flatMap(({ itemId, quantity }) => {
+        const item = unfinished.items.find((item) => item.id === itemId)
+        return item ? [{ item, quantity }] : []
+    }) ?? [])
+    const [method, setMethod] = useState<PaymentMethod>(unfinished?.checkout.paymentMethod ?? 'cash')
+    const [received, setReceived] = useState(unfinished?.checkout.received ?? '')
+    const [message, setMessage] = useState(unfinished ? unansweredMessage : '')
     // Sent, but the answer never came. It may have been sold, so only this same checkout can be sent until that is known.
-    const [unanswered, setUnanswered] = useState<Checkout | null>(null)
+    const [unanswered, setUnanswered] = useState<Checkout | null>(unfinished?.checkout ?? null)
     const [completed, setCompleted] = useState<CompletedSale | null>(null)
     const [isPending, startCompleting] = useTransition()
     // Stays the same until the sale went through or was cleared, so trying again after losing the connection can't sell twice
@@ -48,6 +56,11 @@ function Register({ items, tax, canOpenSales }: PosListData){
     const searchRef = useRef<HTMLInputElement>(null)
     const [saleCount, setSaleCount] = useState(0)
     const today = useToday()
+
+    // Only forgotten once the cashier can see it. After leaving the page this doesn't run.
+    useEffect(() => {
+        if(completed) saveUnfinishedSale(userId, null)
+    }, [completed, userId])
 
     const lines: CartLine[] = cart.map(({ item: added, quantity }) => {
         const current = items.find((item) => item.id === added.id)
@@ -89,10 +102,13 @@ function Register({ items, tax, canOpenSales }: PosListData){
             paymentMethod: method,
             received
         }
+        saveUnfinishedSale(userId, { checkout, items: lines.map((line) => line.item) })
         startCompleting(async () => {
             setMessage('')
             try {
                 const result = await completeSale(checkout)
+                // Nothing was sold
+                if(!result.success) saveUnfinishedSale(userId, null)
                 // Also after a refusal, because then something changed
                 await refreshList(listKeys.pos)
                 startCompleting(() => {
@@ -109,7 +125,7 @@ function Register({ items, tax, canOpenSales }: PosListData){
             } catch {
                 startCompleting(() => {
                     setUnanswered(checkout)
-                    setMessage('No answer from the server, so this may already be sold. Try again to find out, it won\'t be sold twice.')
+                    setMessage(unansweredMessage)
                 })
             }
         })

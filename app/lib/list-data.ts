@@ -1,7 +1,7 @@
 import 'server-only'
 import { db } from '@/db/index'
 import { selectTax } from './accounting'
-import { getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getPosItems, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getUserData } from './dal'
+import { getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
 
@@ -62,9 +62,10 @@ export async function getReceiptList(){
 
 export async function getPosList(){
     // The access check comes first
+    const { userId } = await verifyPageAccess('/pos')
     const items = await getPosItems()
     const [tax, sales] = await Promise.all([selectTax(db), getPageAccess('/sale')])
-    return { items, tax, canOpenSales: sales !== null }
+    return { items, tax, userId, canOpenSales: sales !== null }
 }
 
 export async function getSaleList(){
