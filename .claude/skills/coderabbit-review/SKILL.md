@@ -139,15 +139,15 @@ Do this right after every merge, without asking. It is what makes the merged wor
 
 Work in the checkout that has the default branch, which `git worktree list` shows. That can be another folder than this one, and a worktree usually has no `.env`. If no checkout has it, switch to it in this one.
 
-1. **Look first.** Run `git fetch`, then `git status -sb` in that checkout. Read the SQL of every migration that comes in: `git diff HEAD origin/<default> -- drizzle/`. Also run `node .claude/skills/database-migrations/scripts/pending.mjs` there, for migrations that were pending already, and read those too.
+1. **Look first.** Run `git fetch`, then `git status -sb` in that checkout. Note the commit to update to: `git rev-parse origin/<default>`. Read the SQL of every migration that comes in: `git diff HEAD <commit> -- drizzle/`. Also run `node .claude/skills/database-migrations/scripts/pending.mjs` there, for migrations that were pending already, and read those too.
 2. **Stop and ask, before updating anything**, when:
    - the database isn't local. The host in `DATABASE_URL` has to be `localhost` or `127.0.0.1`. Don't print the URL.
    - a migration can lose data that is there: it drops a table or column, deletes rows, overwrites what users entered, or changes a type in a way that cuts values off. Say what would be lost.
-   - uncommitted changes, another branch or local commits are in the way of `git pull --ff-only`. Never discard, stash or reset them.
-3. **Update both**, in that checkout and right after each other, because the new code can break until the database has the migrations:
+   - uncommitted changes, another branch or local commits are in the way of a fast-forward. Never discard, stash or reset them.
+3. **Update both**, in that checkout and right after each other, because the new code can break until the database has the migrations. Use the commit you noted, not `git pull`: that fetches again, and could bring in migrations you didn't read.
 
    ```bash
-   git pull --ff-only
+   git merge --ff-only <commit>
    npx drizzle-kit migrate
    node .claude/skills/database-migrations/scripts/pending.mjs
    ```
