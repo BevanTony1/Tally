@@ -43,6 +43,7 @@ export default function ItemForm({ action: saveAction, item, locations, canDelet
             category: item?.category ?? '',
             price: item?.price ?? '',
             hasStock: item?.hasStock ?? true,
+            minimumStock: item?.minimumStock ?? '',
             openingStock: '',
             locationId: '',
             description: item?.description ?? ''
@@ -129,6 +130,16 @@ export default function ItemForm({ action: saveAction, item, locations, canDelet
                         </div>
                         {errorText('hasStock')}
                     </div>
+                    {value.hasStock && (
+                        <div className='grid content-start gap-2'>
+                            <div className='flex h-3.5 items-center gap-2'>
+                                <Label htmlFor='item-minimum-stock'>Minimum stock</Label>
+                                <InfoTip label='Minimum stock' text='With less than this, in all locations together, the item is on the Low Stock page. Leave this empty for no warning.'/>
+                            </div>
+                            <Input id='item-minimum-stock' name='minimumStock' type='text' inputMode='decimal' placeholder='No minimum' value={value.minimumStock} onChange={(event) => change({ minimumStock: event.target.value }, 'minimumStock')} autoComplete='off' maxLength={14}/>
+                            {errorText('minimumStock')}
+                        </div>
+                    )}
                     {!item && value.hasStock && (
                         <div className='grid content-start gap-2'>
                             <div className='flex h-3.5 items-center gap-2'>

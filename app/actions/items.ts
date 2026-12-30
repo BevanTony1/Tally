@@ -26,6 +26,8 @@ const itemSchema = z.object({
     price: z.string().trim().regex(/^(\d{1,10}(\.\d{1,2})?)?$/, 'Price must be a number like 12.50').transform((price) => price || null),
     // A checkbox is only sent when it is checked
     hasStock: z.literal('on').optional().transform((hasStock) => hasStock === 'on'),
+    // Nothing is less than 0, so that is the same as none
+    minimumStock: optionalQuantitySchema.transform((quantity) => isPositive(quantity) ? quantity : null),
     openingStock: optionalQuantitySchema,
     locationId: locationIdSchema,
     description: z.string().trim().max(5000, 'Description is too long')
@@ -48,6 +50,7 @@ export async function saveItem(itemId: number | null, prevState: ItemFormState, 
         category: String(formData.get('category') ?? ''),
         price: String(formData.get('price') ?? ''),
         hasStock: formData.get('hasStock') === 'on',
+        minimumStock: String(formData.get('minimumStock') ?? ''),
         openingStock: String(formData.get('openingStock') ?? ''),
         locationId: String(formData.get('locationId') ?? ''),
         // Forms send line breaks as \r\n
@@ -62,7 +65,8 @@ export async function saveItem(itemId: number | null, prevState: ItemFormState, 
         return { errors: z.flattenError(parsedData.error).fieldErrors, inputs }
     }
 
-    const { openingStock, locationId, ...values } = parsedData.data
+    const { openingStock, locationId, ...data } = parsedData.data
+    const values = { ...data, minimumStock: data.hasStock ? data.minimumStock : null }
     // The browser knows which day it is for the user
     const openingDate = pastDateSchema.catch(getServerToday).parse(String(formData.get('today') ?? ''))
     try {

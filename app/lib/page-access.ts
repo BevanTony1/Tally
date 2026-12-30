@@ -21,8 +21,8 @@ export const fullAccess: PageAccess = { records: 'all', canCreate: true, canEdit
 export const viewAccess: PageAccess = { records: 'all', canCreate: false, canEdit: false, canDelete: false }
 
 // Todos are always someone's own, managing pages is all or nothing, and the POS is only for selling.
-// Sales are made in the POS and can't be changed. So opening these is the only thing to choose.
-const openOnlyRoutes = ['/todo', '/page', '/pos', '/sale']
+// Sales are made in the POS and can't be changed, and low stock is only a list of items. So opening these is the only thing to choose.
+const openOnlyRoutes = ['/todo', '/page', '/pos', '/sale', '/low-stock']
 
 // Pages where saved records can't be changed, because they are history
 const createOnlyRoutes = ['/stock', '/receiving', '/transfer']

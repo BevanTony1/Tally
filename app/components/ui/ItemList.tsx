@@ -11,7 +11,7 @@ import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
-import { stockLabel, units } from '@/app/lib/item-options'
+import { lowStockLabel, stockLabel, units } from '@/app/lib/item-options'
 import type { ItemListData } from '@/app/lib/list-data'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
@@ -23,7 +23,7 @@ const searchColumns: SearchColumn<Item>[] = [
     { key: 'category', label: 'Category', getText: (item) => item.category },
     { key: 'unit', label: 'Unit', getText: (item) => units[item.unit].label },
     { key: 'price', label: 'Price', getText: (item) => item.price ?? '' },
-    { key: 'stock', label: 'Stock', getText: (item) => stockLabel(item.hasStock) },
+    { key: 'stock', label: 'Stock', getText: (item) => item.isLow ? lowStockLabel : stockLabel(item.hasStock) },
     { key: 'onHand', label: 'On hand', getText: (item) => item.hasStock ? item.onHand : '' },
     { key: 'createdBy', label: 'Added by', getText: (item) => item.createdBy ?? '' }
 ]
@@ -31,6 +31,7 @@ const searchColumns: SearchColumn<Item>[] = [
 const stockFilters = {
     all: { label: 'All', emptyMessage: 'No items yet.', test: () => true },
     stock: { label: stockLabel(true), emptyMessage: 'No items have stock.', test: (item: Item) => item.hasStock },
+    low: { label: lowStockLabel, emptyMessage: 'No items are below their minimum stock.', test: (item: Item) => item.isLow },
     noStock: { label: stockLabel(false), emptyMessage: 'No items are without stock.', test: (item: Item) => !item.hasStock }
 }
 
@@ -87,7 +88,7 @@ export default function ItemList({ items, canEdit }: ItemListData){
                                 <TableCell className='max-w-48 truncate'>{item.category}</TableCell>
                                 <TableCell>{units[item.unit].label}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{item.price}</TableCell>
-                                <TableCell><Badge variant={item.hasStock ? 'default' : 'outline'}>{stockLabel(item.hasStock)}</Badge></TableCell>
+                                <TableCell><Badge variant={item.isLow ? 'orange' : item.hasStock ? 'default' : 'outline'}>{item.isLow ? lowStockLabel : stockLabel(item.hasStock)}</Badge></TableCell>
                                 <TableCell className='text-right tabular-nums'>{item.hasStock && item.onHand}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{item.createdBy}</TableCell>
                                 <TableCell>

@@ -21,6 +21,8 @@ export type SectionData = {
     // Whether the page has more entries than these
     hasMore: boolean
     emptyMessage: string
+    // Where the screens of the rows are, when that isn't below the page itself. Null when the user can't open them.
+    rowRoute?: string | null
 }
 
 // The dashboard has as many columns as chosen, as long as they fit. The classes go by the space there is, so they need a

@@ -74,6 +74,7 @@ export default function SectionTable({ data, route, title, isCompact }: SectionT
     // The table only searches again when this changes, so it also has the columns to search in
     const globalFilter = useMemo(() => search && !isCompact ? { text: search.toLowerCase(), columnVisibility } : undefined, [search, isCompact, columnVisibility])
 
+    const rowRoute = data.rowRoute === undefined ? route : data.rowRoute
     const columns = useMemo(() => columnHelper.columns(data.columns.map((column, index) => columnHelper.accessor(
         // Rows without a value go last either way
         (row) => row.cells[index] || undefined,
@@ -85,12 +86,12 @@ export default function SectionTable({ data, route, title, isCompact }: SectionT
             sortUndefined: 'last',
             sortFn: (first, second) => compareCells(column, first.original.cells[index], second.original.cells[index]),
             sortDescFirst: false,
-            cell: ({ row: { original: row } }) => index === 0
+            cell: ({ row: { original: row } }) => index === 0 && rowRoute !== null
                 // Without a value there would be nothing to click
-                ? <Link href={`${route}/${row.id}`} className='font-medium hover:underline'>{row.cells[0] || `#${row.id}`}{row.closedAs && <span className='sr-only'> ({row.closedAs})</span>}</Link>
+                ? <Link href={`${rowRoute}/${row.id}`} className='font-medium hover:underline'>{row.cells[0] || `#${row.id}`}{row.closedAs && <span className='sr-only'> ({row.closedAs})</span>}</Link>
                 : row.cells[index]
         }
-    ))), [data.columns, route])
+    ))), [data.columns, rowRoute])
 
     const table = useTable({
         features,

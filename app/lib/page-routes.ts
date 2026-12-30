@@ -3,7 +3,7 @@ import { toPageType } from './page-types'
 // Pages with a screen written in code, so fields don't apply to them
 const listRoutes = ['/todo', '/page', '/user', '/role', '/item', '/stock', '/location', '/transfer', '/supplier', '/purchase', '/receiving', '/customer', '/sale']
 // These can be in the sidebar
-const mainRoutes = ['/dashboard', '/pos', '/accounting', ...listRoutes]
+const mainRoutes = ['/dashboard', '/low-stock', '/pos', '/accounting', ...listRoutes]
 const builtInRoutes = [...mainRoutes, '/dashboard/edit', '/profile', '/signin', '/signup']
 
 // The lists also own the level below them, like /page/new and the settings of a page at /page/2
@@ -27,7 +27,7 @@ type PageRoute = { route: string, type: string }
 export const isListPage = (page: PageRoute) => toPageType(page.type) === 'multiple' && !isBuiltInRoute(page.route)
 
 // Whether a dashboard section can show a page: only lists, so no single forms or screens that manage the app
-export const canShowOnDashboard = (page: PageRoute) => ['/todo', '/item'].includes(page.route) || isListPage(page)
+export const canShowOnDashboard = (page: PageRoute) => ['/todo', '/item', '/low-stock'].includes(page.route) || isListPage(page)
 
 // Splits the route of an entry screen, like /todo/new or /todo/5, into its list and the entry
 export function parseEntryRoute(route: string){

@@ -2,7 +2,7 @@ import 'server-only'
 import { db } from '@/db/index'
 import { selectTax } from './accounting'
 import { hasSeveralLocations } from './location-options'
-import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
+import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
 
@@ -38,6 +38,11 @@ export async function getTodoList(){
 export async function getItemList(){
     const [items, access] = await Promise.all([getItems(), getPageAccess('/item')])
     return { items, canEdit: access?.canEdit ?? false }
+}
+
+export async function getLowStockList(){
+    const [items, itemAccess] = await Promise.all([getLowStock(), getPageAccess('/item')])
+    return { items, canOpenItems: itemAccess !== null }
 }
 
 // Whether the lists need a column for it
@@ -119,6 +124,7 @@ export async function getEntryList(path: string, pageNumber: number){
 export type DashboardListData = Awaited<ReturnType<typeof getDashboardList>>
 export type TodoListData = Awaited<ReturnType<typeof getTodoList>>
 export type ItemListData = Awaited<ReturnType<typeof getItemList>>
+export type LowStockListData = Awaited<ReturnType<typeof getLowStockList>>
 export type StockListData = Awaited<ReturnType<typeof getStockList>>
 export type LocationListData = Awaited<ReturnType<typeof getLocationList>>
 export type TransferListData = Awaited<ReturnType<typeof getTransferList>>

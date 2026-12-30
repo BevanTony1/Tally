@@ -20,7 +20,7 @@ export default function ItemDetails({ item, locations, canDelete }: ItemDetailsP
         { label: 'Category', text: item.category },
         { label: 'Price', text: item.price },
         { label: 'Stock', text: stockLabel(item.hasStock) },
-        ...(item.hasStock ? [{ label: 'On hand', text: item.onHand }] : []),
+        ...(item.hasStock ? [{ label: 'On hand', text: item.onHand }, { label: 'Minimum stock', text: item.minimumStock }] : []),
         { label: 'Added by', text: item.createdBy }
     ]
 

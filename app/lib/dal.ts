@@ -190,9 +190,13 @@ const onHand = sql<string>`(select trim_scale(coalesce(sum(s.quantity), 0))::tex
 // The same for each location that ever had some
 const stockByLocation = sql<StockByLocation>`(select coalesce(json_object_agg(t.location_id, t.quantity), '{}'::json) from (select s.location_id, trim_scale(sum(s.quantity))::text as quantity from ${stockEntryTable} s where s.item_id = "items"."id" group by s.location_id) t)`
 
+// Less than the minimum, in all locations together. An item without a minimum is never low.
+const isLow = sql<boolean>`("items"."has_stock" and coalesce("items"."minimum_stock" > ${onHand}::numeric, false))`
+const minimumStock = sql<string | null>`trim_scale("items"."minimum_stock")::text`
+
 const itemColumns = {
     id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, category: itemTable.category, price: itemTable.price,
-    hasStock: itemTable.hasStock, description: itemTable.description, createdBy: userTable.name, onHand: onHand
+    hasStock: itemTable.hasStock, minimumStock, description: itemTable.description, createdBy: userTable.name, onHand, isLow
 }
 
 // The items the user can see, newest first
@@ -221,6 +225,20 @@ export const getLatestItemId = cache(async() => {
 export const getItemFilter = cache(async() => {
     const { userId } = await verifySession()
     return visibleItem(undefined, userId, await getPageAccess('/item') ?? viewAccess)
+})
+
+// What still has to arrive from orders that were placed
+const onOrder = sql<string>`(select trim_scale(coalesce(sum(l.quantity - (select coalesce(sum(r.quantity), 0) from ${receiptLineTable} r where r.order_line_id = l.id)), 0))::text
+    from ${purchaseOrderLineTable} l join ${purchaseOrderTable} o on o.id = l.order_id where l.item_id = "items"."id" and o.status in ${openOrderStatuses})`
+
+// The items below their minimum that the user can see, the ones with the smallest part of it left first
+export const getLowStock = cache(async(limit?: number) => {
+    await verifyPageAccess('/low-stock')
+    const query = db.select({
+        id: itemTable.id, name: itemTable.name, sku: itemTable.sku, category: itemTable.category, unit: itemTable.unit, onHand,
+        minimumStock: sql<string>`${minimumStock}`, short: sql<string>`trim_scale("items"."minimum_stock" - ${onHand}::numeric)::text`, onOrder
+    }).from(itemTable).where(and(isLow, await getItemFilter())).orderBy(sql`${onHand}::numeric / "items"."minimum_stock"`, asc(itemTable.name), asc(itemTable.id))
+    return limit === undefined ? await query : await query.limit(limit)
 })
 
 // The items that stock can be added to or taken from, by name

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6af482d6-2270-47fb-8e90-05023dec2e3d",
+  "prevIds": [
+    "fe37d8a1-60e6-4e2d-a179-07bd938ea650"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "minimum_stock"
+      ],
+      "writes": [
+        "s|col|public.items.minimum_stock",
+        "n|col|public.items.minimum_stock",
+        "e|col|public.items.minimum_stock"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "minimum_stock",
+        "type": "numeric(14,3)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
