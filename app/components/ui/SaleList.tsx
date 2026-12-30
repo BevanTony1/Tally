@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
+import { groupThousands } from '@/app/lib/amounts'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
@@ -17,7 +18,7 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
     { key: 'location', label: 'Location', getText: (sale) => sale.location },
     { key: 'items', label: 'Items', getText: (sale) => sale.items },
     { key: 'payment', label: 'Payment', getText: (sale) => paymentMethods[sale.paymentMethod].label },
-    { key: 'total', label: 'Total', getText: (sale) => [showAmount(sale.total), sale.total] },
+    { key: 'total', label: 'Total', getText: (sale) => [showAmount(sale.total), groupThousands(sale.total), sale.total] },
     { key: 'createdBy', label: 'Cashier', getText: (sale) => sale.createdBy ?? '' }
 ]
 

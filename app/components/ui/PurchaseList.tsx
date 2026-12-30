@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
+import { groupThousands } from '@/app/lib/amounts'
 import OrderStatusBadge from './OrderStatusBadge'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
@@ -20,7 +21,7 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
     { key: 'orderDate', label: 'Order date', getText: (order) => order.orderDate },
     { key: 'expectedDate', label: 'Expected', getText: (order) => order.expectedDate ?? '' },
     { key: 'status', label: 'Status', getText: (order) => orderStatuses[order.status].label },
-    { key: 'total', label: 'Total', getText: (order) => [showAmount(order.total), order.total] },
+    { key: 'total', label: 'Total', getText: (order) => [showAmount(order.total), groupThousands(order.total), order.total] },
     { key: 'createdBy', label: 'Added by', getText: (order) => order.createdBy ?? '' }
 ]
 

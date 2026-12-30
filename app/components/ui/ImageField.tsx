@@ -24,9 +24,11 @@ type ImageFieldProps = {
     // A new picture, the name of the saved one, or nothing
     value: string
     onChange: (value: string) => void
+    // Tells the form to wait with saving while a new picture is being read
+    onReading: (isReading: boolean) => void
 }
 
-export default function ImageField({ id, name, label, value, onChange }: ImageFieldProps){
+export default function ImageField({ id, name, label, value, onChange, onReading }: ImageFieldProps){
     const inputRef = useRef<HTMLInputElement>(null)
     const [isReading, setIsReading] = useState(false)
     const [message, setMessage] = useState('')
@@ -36,6 +38,7 @@ export default function ImageField({ id, name, label, value, onChange }: ImageFi
         const file = input.files?.[0]
         if(!file) return
         setIsReading(true)
+        onReading(true)
         setMessage('')
         try {
             onChange(await shrinkImage(file))
@@ -45,6 +48,7 @@ export default function ImageField({ id, name, label, value, onChange }: ImageFi
             // So the same file can be chosen again
             input.value = ''
             setIsReading(false)
+            onReading(false)
         }
     }
 

@@ -32,9 +32,10 @@ type FieldInputProps = {
     disabled: boolean
     // isTyping tells typing apart from picking a value
     onChange: (value: InputValue, isTyping: boolean) => void
+    onReading: (isReading: boolean) => void
 }
 
-function FieldInput({ id, field, value, disabled, onChange }: FieldInputProps){
+function FieldInput({ id, field, value, disabled, onChange, onReading }: FieldInputProps){
     const name = fieldInputName(field.id)
     const text = typeof value === 'string' ? value : ''
     const common = { id, name, required: field.required }
@@ -50,7 +51,7 @@ function FieldInput({ id, field, value, disabled, onChange }: FieldInputProps){
         case 'checkbox':
             return <input id={id} name={name} type='checkbox' checked={value === true} onChange={(event) => onChange(event.target.checked, false)} className='size-4 accent-primary dark:scheme-dark'/>
         case 'image':
-            return <ImageField id={id} name={name} label={field.label} value={text} onChange={(next) => onChange(next, false)}/>
+            return <ImageField id={id} name={name} label={field.label} value={text} onChange={(next) => onChange(next, false)} onReading={onReading}/>
         case 'select': {
             const items = field.options.map((option) => ({ value: option, label: option }))
             return(
@@ -87,6 +88,8 @@ type DocumentFormProps = {
 
 export default function DocumentForm({ action: saveAction, page, fields, document, defaults, locked, canDelete }: DocumentFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
+    // How many pictures are being read. Saving before that is done would leave them out.
+    const [readingCount, setReadingCount] = useState(0)
     const formId = useId()
     const isSingle = page.type === 'single'
     const { value, previous, isChanged, change, undo, reset } = useFormHistory({
@@ -121,7 +124,7 @@ export default function DocumentForm({ action: saveAction, page, fields, documen
                         {/* A new entry has no saved version to go back to */}
                         {document && <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>}
                         {/* A saved entry can only be saved again once something changed */}
-                        <Button type='submit' disabled={isPending || (Boolean(document) && !isChanged)}>{isPending ? 'Saving...' : 'Save'}</Button>
+                        <Button type='submit' disabled={isPending || readingCount > 0 || (Boolean(document) && !isChanged)}>{isPending ? 'Saving...' : 'Save'}</Button>
                     </ButtonGroup>
                 </FormHeader>
                 {result?.message && <p role='status' className='text-red-500 text-sm'>{result.message}</p>}
@@ -129,7 +132,7 @@ export default function DocumentForm({ action: saveAction, page, fields, documen
                     {fields.map((field) => (
                         <div key={field.id} className={field.type === 'textarea' ? 'col-span-full grid content-start gap-2' : 'grid content-start gap-2'}>
                             <Label htmlFor={`${formId}-${field.id}`}>{field.label}{field.required && <span className='text-red-500'>*</span>}</Label>
-                            <FieldInput id={`${formId}-${field.id}`} field={field} value={value[field.id]} disabled={locked?.[field.id] !== undefined} onChange={(next, isTyping) => change({ [field.id]: next }, isTyping ? String(field.id) : undefined)}/>
+                            <FieldInput id={`${formId}-${field.id}`} field={field} value={value[field.id]} disabled={locked?.[field.id] !== undefined} onChange={(next, isTyping) => change({ [field.id]: next }, isTyping ? String(field.id) : undefined)} onReading={(isReading) => setReadingCount((count) => count + (isReading ? 1 : -1))}/>
                             {locked?.[field.id] && <p className='text-sm text-muted-foreground'>{locked[field.id]}</p>}
                             {result?.errors?.[field.id] && <p className='text-red-500 text-sm'>{result.errors[field.id]}</p>}
                         </div>

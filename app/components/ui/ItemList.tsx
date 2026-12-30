@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
+import { groupThousands } from '@/app/lib/amounts'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
@@ -23,7 +24,7 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
     { key: 'sku', label: 'SKU', getText: (item) => item.sku },
     { key: 'category', label: 'Category', getText: (item) => item.category },
     { key: 'unit', label: 'Unit', getText: (item) => units[item.unit].label },
-    { key: 'price', label: 'Price', getText: (item) => item.price === null ? '' : [showAmount(item.price), item.price] },
+    { key: 'price', label: 'Price', getText: (item) => item.price === null ? '' : [showAmount(item.price), groupThousands(item.price), item.price] },
     { key: 'stock', label: 'Stock', getText: (item) => item.isLow ? lowStockLabel : stockLabel(item.hasStock) },
     { key: 'onHand', label: 'On hand', getText: (item) => item.hasStock ? item.onHand : '' },
     { key: 'createdBy', label: 'Added by', getText: (item) => item.createdBy ?? '' }

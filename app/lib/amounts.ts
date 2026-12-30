@@ -31,10 +31,15 @@ export function lineCents(quantity: string, price: string){
     return thousandths === null || cents === null ? null : divideRounded(thousandths * cents, BigInt(1000))
 }
 
+// Like 1,234.50
+export function groupThousands(amount: string){
+    const [whole, cents] = amount.split('.')
+    return `${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${cents === undefined ? '' : `.${cents}`}`
+}
+
 // Like ₱1,234.50. Takes text like 1234.50, because numbers can't hold every amount exactly.
 export function formatAmount(amount: string, currency: Currency){
     const { sign } = currencies[currency]
-    const [whole, cents] = amount.split('.')
     // Letters get a space, one that doesn't break the line
-    return `${/[A-Z]$/i.test(sign) ? `${sign}\u00a0` : sign}${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${cents === undefined ? '' : `.${cents}`}`
+    return `${/[A-Z]$/i.test(sign) ? `${sign}\u00a0` : sign}${groupThousands(amount)}`
 }

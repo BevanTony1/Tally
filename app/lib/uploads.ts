@@ -50,7 +50,13 @@ export function parseImage(text: string){
 export async function writeImage(image: Buffer){
     const name = `${randomUUID()}.png`
     await mkdir(/* turbopackIgnore: true */ folder(), { recursive: true })
-    await writeFile(imagePath(name), image, { flag: 'wx' })
+    try {
+        await writeFile(imagePath(name), image, { flag: 'wx' })
+    } catch(error) {
+        // A full disk can leave a part of the file. Nothing else can have this name, because it was made just now.
+        await deleteImages([name])
+        throw error
+    }
     return name
 }
 
