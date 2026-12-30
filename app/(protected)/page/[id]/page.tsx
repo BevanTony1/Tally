@@ -11,7 +11,7 @@ async function PageSettingsContent({ params }: { params: Promise<{ id: string }>
     const page = (await getPages()).find((page) => String(page.id) === id)
     if(!page) notFound()
     // The key starts a fresh form once something was saved
-    return <PageSettingsForm key={page.type} action={updatePageSettings.bind(null, page.id)} page={{ id: page.id, name: page.name, route: page.route, type: page.type }}/>
+    return <PageSettingsForm key={`${page.type}-${page.description}`} action={updatePageSettings.bind(null, page.id)} page={{ id: page.id, name: page.name, route: page.route, type: page.type, description: page.description }}/>
 }
 
 export default function PageSettings({ params }: PageProps<'/page/[id]'>){

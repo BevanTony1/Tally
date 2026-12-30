@@ -3,6 +3,7 @@ import { useActionState, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -12,6 +13,7 @@ import IconSelect from './IconSelect'
 import PageTypeField from './PageTypeField'
 import { createPage } from '@/app/actions/pages'
 import { defaultPageIcon, type PageIconName } from '@/app/lib/page-icons'
+import { isBuiltInRoute } from '@/app/lib/page-routes'
 import { defaultPageType, toPageType, type PageType } from '@/app/lib/page-types'
 import { clearLists } from '@/hooks/use-list'
 
@@ -25,9 +27,10 @@ type PageFormValues = {
     sectionId: string | null
     icon: PageIconName
     type: PageType
+    description: string
 }
 
-const emptyPage: PageFormValues = { name: '', route: '', sectionId: null, icon: defaultPageIcon, type: defaultPageType }
+const emptyPage: PageFormValues = { name: '', route: '', sectionId: null, icon: defaultPageIcon, type: defaultPageType, description: '' }
 
 export default function PageForm({ sections }: PageFormProps){
 
@@ -35,7 +38,7 @@ export default function PageForm({ sections }: PageFormProps){
     const [tab, setTab] = useState('details')
     // Without JavaScript the page reloads, so what was typed comes back from the server
     const [value, setValue] = useState<PageFormValues>(data?.inputs
-        ? { ...emptyPage, name: data.inputs.name, route: data.inputs.route, type: toPageType(data.inputs.type) }
+        ? { ...emptyPage, name: data.inputs.name, route: data.inputs.route, type: toPageType(data.inputs.type), description: data.inputs.description }
         : emptyPage)
     const change = (changes: Partial<PageFormValues>) => setValue((value) => ({ ...value, ...changes }))
 
@@ -124,6 +127,15 @@ export default function PageForm({ sections }: PageFormProps){
                                 <IconSelect id='icon' name='icon' value={value.icon} onValueChange={(icon) => change({ icon })} className='w-full'/>
                                 {data?.errors?.icon && <p className='text-red-500 text-sm'>{data.errors.icon[0]}</p>}
                             </div>
+
+                            {/* The app explains its own pages */}
+                            {!isBuiltInRoute(value.route.trim()) && (
+                                <div className='grid content-start gap-2 lg:col-span-2'>
+                                    <Label htmlFor='description'>What is this page for? (optional)</Label>
+                                    <Textarea id='description' name='description' placeholder='Shown in the Knowledge base to everyone who can open this page' value={value.description} onChange={(event) => change({ description: event.target.value })} maxLength={2000} rows={3}/>
+                                    {data?.errors?.description && <p className='text-red-500 text-sm'>{data.errors.description[0]}</p>}
+                                </div>
+                            )}
                         </div>
                     </TabsContent>
                     <TabsContent value='type' keepMounted>

@@ -12,6 +12,7 @@ An app for running a small business, growing into a small-scale ERP one part at 
 - **Accounting Settings** is where the tax on sales is set: none, included in the prices or added on top. Each sale keeps the tax it was made with.
 - **Customers** can be picked in the Point of Sale, or left out for a walk-in. A cashier whose role can create customers can add one there too.
 - **Reports** adds up sales, purchases, the value of the stock and its history, for a period, item, category or location, and exports that as CSV. Purchases count once they are received. The value uses the cost of the newest delivery, so an item that never came in with a purchase order has none.
+- **Knowledge base** explains every page to the people who use the app, and only shows what their role can open and do. The ? at the top of each page opens its explanation next to it. The texts are in `app/lib/help-texts.ts`. Pages that administrators make have a field for their own explanation.
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

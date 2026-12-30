@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import HeaderCreateButton from "./HeaderCreateButton";
+import HelpButton from "./HelpButton";
 import NavBreadCrumbs from "./NavBreadCrumbs";
 import PageSearch from "./PageSearch";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,6 +35,9 @@ export default function SiteHeader(){
             <div className="flex items-center gap-2">
                 <Suspense fallback={<Skeleton className="h-8 w-9 sm:w-36"/>}>
                     <SearchPages/>
+                </Suspense>
+                <Suspense fallback={<Skeleton className="size-8"/>}>
+                    <HelpButton/>
                 </Suspense>
                 <Suspense fallback={null}>
                     <CreateButton/>

@@ -54,6 +54,8 @@ export const pagetable = pgTable('pages', {
     sectionId: integer('section_id').notNull().references(() => sectionTable.id),
     icon: varchar({ length: 50 }).notNull().default('list'),
     type: varchar({ length: 50 }).notNull().default('multiple'),
+    // What it is for, shown in the knowledge base. Only for pages someone made, the app explains its own in app/lib/help-texts.ts.
+    description: text().notNull().default(''),
     position: integer().notNull().default(0),
     ...timestamps,
 })

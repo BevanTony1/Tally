@@ -19,6 +19,7 @@ export const listKeys = {
     pos: '/api/lists/pos',
     sales: '/api/lists/sales',
     pages: '/api/lists/pages',
+    help: '/api/lists/help',
     entries: (path: string, pageNumber: number) => `/api/lists/entries?${new URLSearchParams({ path, page: String(pageNumber) })}`
 }
 

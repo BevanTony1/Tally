@@ -1,0 +1,384 @@
+import type { PageAction } from './page-access'
+import type { MainRoute } from './page-routes'
+
+// The texts of the knowledge base. They explain what the app does now, so change them together with the screens.
+// Names of buttons and fields are written as they are on screen.
+
+// Leaves something out for people it doesn't apply to
+export type HelpCondition = {
+    // Only for those who can do this on the page itself
+    needs?: PageAction
+    // Only for those who can open all of these, or can do something there, like ['/item', 'canEdit']. Needed for everything that names another page.
+    pages?: (MainRoute | [MainRoute, PageAction])[]
+}
+
+export type HelpTask = HelpCondition & { title: string, steps: string[] }
+
+export type HelpNote = HelpCondition & { text: string }
+
+export type HelpText = {
+    summary: string
+    usedBy: string
+    tasks: HelpTask[]
+    notes: HelpNote[]
+    // The pages it works with
+    related: MainRoute[]
+}
+
+export type HelpFlow = { title: string, steps: { page: MainRoute, text: string }[] }
+
+// For everyone, about the app as a whole
+export const startText: HelpText = {
+    summary: 'Tally keeps track of what a business has, buys and sells. Each part has its own page in the sidebar.',
+    usedBy: 'Everyone',
+    tasks: [
+        { title: 'Open a page', steps: ['Click it in the sidebar. On a phone, open the sidebar with the button at the top left.'] },
+        { title: 'Search for a page', steps: ['Press Search pages at the top, or Ctrl K (⌘K on a Mac), and type a part of its name.'] },
+        { title: 'Get help on a page', steps: ['Press the ? at the top right. The explanation opens next to the page, so what you were doing stays there.'] },
+        { title: 'Add something to a list', steps: ['Open the list.', 'Press the + at the top right.', 'Fill in the form and press Submit.'] },
+        { title: 'Search in a list', steps: ['Type in the search field above the list.', 'Use the button in that field to search in one column only, or to choose how it has to match.'] },
+        { title: 'Change your name or password', steps: ['Click your name at the top of the sidebar.', 'Choose Profile.', 'Change your name and press Save, or fill in Change password and press Submit.'] },
+        { title: 'Switch between light and dark', steps: ['Click your name at the top of the sidebar.', 'Choose Theme, then Light, Dark or System.'] },
+        { title: 'Sign out', steps: ['Click your name at the top of the sidebar.', 'Choose Signout.'] }
+    ],
+    notes: [
+        { text: 'You only see the pages that your role can open. The + is missing when your role can\'t add anything there. An administrator can change your role.' },
+        { text: 'In a form that changes something saved, Save only works once something is different. Undo goes back one step, and Reset goes back to what was saved.' },
+        { text: 'Changing your password signs you out everywhere else.' }
+    ],
+    related: ['/dashboard']
+}
+
+// How pages work together. Steps on pages someone can't open are left out. They tell what happens on a page and not what to do, because people who can only view it read them too.
+export const helpFlows: HelpFlow[] = [
+    {
+        title: 'Buying stock',
+        steps: [
+            { page: '/supplier', text: 'Who you buy from.' },
+            { page: '/purchase', text: 'An order has the items, quantities and costs. Once it is placed, it can arrive.' },
+            { page: '/receiving', text: 'Has what arrived, all at once or in parts.' },
+            { page: '/stock', text: 'What arrived is added here by itself, with the type Received.' }
+        ]
+    },
+    {
+        title: 'Selling',
+        steps: [
+            { page: '/item', text: 'Has the price of each item. Items without one can\'t be sold.' },
+            { page: '/pos', text: 'The cashier adds the items to the cart, takes the payment and completes the sale.' },
+            { page: '/sale', text: 'Every completed sale is listed here.' },
+            { page: '/stock', text: 'What was sold is taken off here by itself, with the type Sold.' }
+        ]
+    },
+    {
+        title: 'Moving stock between locations',
+        steps: [
+            { page: '/location', text: 'The places where stock is kept.' },
+            { page: '/transfer', text: 'Has where it came from, where it went, and what was moved.' },
+            { page: '/stock', text: 'The move is added here by itself, with the types Moved out and Moved in.' }
+        ]
+    },
+    {
+        title: 'Not running out',
+        steps: [
+            { page: '/item', text: 'Items that are always needed have a Minimum stock.' },
+            { page: '/low-stock', text: 'Lists what is below its minimum, and how much is already on order.' },
+            { page: '/purchase', text: 'What is short is ordered here.' }
+        ]
+    },
+    {
+        title: 'Letting someone new in',
+        steps: [
+            { page: '/role', text: 'Make a role with the pages they need, and what they can do there.' },
+            { page: '/user', text: 'Add the user and choose that role.' }
+        ]
+    }
+]
+
+// One for every page of the app. A page without one doesn't pass the type check.
+export const helpTexts: Record<MainRoute, HelpText> = {
+    '/dashboard': {
+        summary: 'The first thing you see after signing in. It shows short versions of the lists that matter most.',
+        usedBy: 'Everyone',
+        tasks: [
+            { title: 'Open a whole list', steps: ['Press Open on its section.'] },
+            { title: 'Choose what is on the dashboard', pages: ['/page'], steps: ['Press Edit dashboard.', 'Use Add section to show another list, or the button on a section to remove it.', 'Drag a section to move it, and drag its edges to make it larger or smaller.', 'Press Save.'] }
+        ],
+        notes: [
+            { text: 'Everyone has the same sections in the same order, but only sees those of pages their role can open.' },
+            { text: 'Only lists can be shown, like Todo, Items, Low Stock and the lists you made yourself.', pages: ['/page', '/todo', '/item', '/low-stock'] }
+        ],
+        related: ['/todo', '/item', '/low-stock']
+    },
+    '/knowledge-base': {
+        summary: 'Explains what every page is for and how to use it.',
+        usedBy: 'Everyone, and most of all people who are new',
+        tasks: [
+            { title: 'Find an explanation', steps: ['Choose a page from the list, or type a word in the search field. It also looks in the steps.'] },
+            { title: 'Send an explanation to someone', steps: ['Open it, and copy the address from your browser.'] },
+            { title: 'Explain a page you made yourself', pages: ['/page'], steps: ['Open Page and press the gear next to it.', 'Fill in What is this page for? and press Save.'] }
+        ],
+        notes: [{ text: 'You only see the pages your role can open, and what your role can do there.' }],
+        related: []
+    },
+    '/todo': {
+        summary: 'Your own list of things to do, with a due date, a priority and a status.',
+        usedBy: 'Everyone who wants to keep track of their work',
+        tasks: [
+            { title: 'Add a todo', steps: ['Press the + at the top right.', 'Fill in the subject. The due date and the rest are optional.', 'Press Submit.'] },
+            { title: 'Change the status', steps: ['Choose another one in the Status column. It is saved right away.'] },
+            { title: 'Change or delete a todo', steps: ['Click its subject.', 'Change it and press Save, or press Delete.'] },
+            { title: 'Change the order', steps: ['Choose what comes first with Show first, which is remembered. Or click the name of a column to sort by it for now.'] }
+        ],
+        notes: [
+            { text: 'Nobody else sees your todos, and you don\'t see theirs.' },
+            { text: 'Todos that are done or cancelled go to the end of the list, and are never overdue.' }
+        ],
+        related: ['/dashboard']
+    },
+    '/page': {
+        summary: 'Manages the pages of the app. You can also make your own, for things the app has no page for.',
+        usedBy: 'Administrators, and others who set up the app',
+        tasks: [
+            { title: 'Make a page', steps: ['Press the + at the top right.', 'Fill in a name, a route like /assets, a section and an icon.', 'Fill in What is this page for?, so others can read it in the Knowledge base.', 'On the tab Type, choose List for many entries, or Single form for one form that is updated.', 'Press Submit.'] },
+            { title: 'Change the type or the explanation of a page', steps: ['Press the gear next to it.', 'Change it and press Save.'] },
+            { title: 'Change an icon', steps: ['Choose another one in the Icon column. It is saved right away.'] },
+            { title: 'Rearrange the sidebar', steps: ['Press Edit sidebar at the bottom of the sidebar.', 'Drag pages and sections, rename sections, or add new ones.', 'Press Save.'] }
+        ],
+        notes: [
+            { text: 'Only administrators see a new page, until it is added to other roles. If you aren\'t one, your own role gets it too.' },
+            { text: 'A list with more than one entry can\'t become a single form.' },
+            { text: 'A section can only be deleted from the sidebar when it has no pages.' }
+        ],
+        related: ['/role', '/dashboard']
+    },
+    '/user': {
+        summary: 'The people who can sign in, and the role each of them has.',
+        usedBy: 'Administrators',
+        tasks: [
+            { title: 'Add someone', steps: ['Press the + at the top right.', 'Fill in their name, email, a password and a role.', 'Press Submit, and tell them the password yourself.'] },
+            { title: 'Change someone\'s role', steps: ['Choose another one in the Role column. It is saved right away.'] },
+            { title: 'Give someone a new password', steps: ['Open the user.', 'Fill in Set new password and press Submit.', 'Tell them the password yourself, because the app doesn\'t send it.'] },
+            { title: 'Delete someone', steps: ['Open the user and press Delete.'] }
+        ],
+        notes: [
+            { text: 'You can\'t change your own role.' },
+            { text: 'Deleting someone also deletes their todos.' },
+            { text: 'A new password signs them out everywhere.' }
+        ],
+        related: ['/role']
+    },
+    '/role': {
+        summary: 'A role decides which pages someone can open, and what they can do there.',
+        usedBy: 'Administrators',
+        tasks: [
+            { title: 'Make a role', steps: ['Press the + at the top right and fill in a name, like Cashier.', 'Press Add page for each page they need.', 'Choose for each page whether they can create, edit and delete.', 'Press Submit.', 'Give people the role on the User page.'] },
+            { title: 'Change what a role can do', steps: ['Open the role.', 'Add or remove pages, or change the checkboxes, and press Save. It works right away for everyone with the role.'] },
+            { title: 'Limit someone to their own items', steps: ['Open the role and add Items.', 'Choose Only their own under Records, and press Save.'] }
+        ],
+        notes: [
+            { text: 'A new page on a role can only be viewed, until you turn on more.' },
+            { text: 'Someone limited to their own items only sees those on most other pages too, like Stock Entries and Reports. That only works while the role has the Items page. Without it, they see every item there.' },
+            { text: 'Receiving and Sales always show every item.' },
+            { text: 'Reports shows what you pay suppliers, so think about who gets it.' },
+            { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
+            { text: 'The administrator role can\'t be changed. A role that someone has can\'t be deleted.' }
+        ],
+        related: ['/user', '/page']
+    },
+    '/accounting': {
+        summary: 'Sets the tax on sales: none, already included in your prices, or added on top.',
+        usedBy: 'Owners and bookkeepers',
+        tasks: [
+            { title: 'Set the tax', needs: 'canEdit', steps: ['Choose No tax, Included in prices or Added on top under Tax.', 'Fill in the rate, like 12, and a name, like VAT.', 'Press Save.'] }
+        ],
+        notes: [
+            { text: 'It counts for new sales. Each sale keeps the tax it was made with.' },
+            { text: 'Until this is filled in, sales have no tax.' }
+        ],
+        related: ['/pos', '/sale']
+    },
+    '/report': {
+        summary: 'Adds up your sales, purchases and stock, for the period, item, category or location you choose.',
+        usedBy: 'Owners, managers and bookkeepers',
+        tasks: [
+            { title: 'See how much was sold or bought', steps: ['Choose the tab Sales or Purchases.', 'Choose a Period, or Custom to pick the days yourself.', 'Choose with Group by whether a row is an item, a category, a day or a month.'] },
+            { title: 'See what the stock is worth', steps: ['Choose the tab Stock value.', 'Pick another day under At the end of to see what it was worth then.'] },
+            { title: 'Find out what happened to an item', steps: ['Choose the tab Stock history and pick the item.', 'Choose Every entry under Group by to see each change.'] },
+            { title: 'Open a report in Excel or Google Sheets', steps: ['Set the filters.', 'Press Export CSV, and open the file.'] }
+        ],
+        notes: [
+            { text: 'Purchases count once they arrived, not when they were ordered.' },
+            { text: 'The value at cost uses the newest delivery of each item. Items that never came in through a purchase order have no cost, and are left out of that total.' },
+            { text: 'The value at price always uses today\'s price.' },
+            { text: 'The screen shows at most 500 rows. The totals and the export have all of them.' },
+            { text: 'The filters are in the address, so you can bookmark a report.' }
+        ],
+        related: ['/sale', '/receiving', '/stock']
+    },
+    '/item': {
+        summary: 'Everything you buy, keep or sell. The other pages choose from this list.',
+        usedBy: 'Whoever manages the products and prices',
+        tasks: [
+            { title: 'Add an item', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in a name, a SKU, which is your own code for it, and a unit.', 'Fill in Price per unit if you sell it.', 'Leave Has stock off for things you don\'t keep, like services.', 'Fill in Opening stock with how many you have now, and press Submit.'] },
+            { title: 'Get a warning before it runs out', needs: 'canEdit', pages: ['/low-stock'], steps: ['Open the item.', 'Fill in Minimum stock and press Save. With less than that, it is on the Low Stock page.'] },
+            { title: 'Change a price', needs: 'canEdit', steps: ['Open the item.', 'Change Price per unit and press Save. Earlier sales keep the price they were made with.'] },
+            { title: 'Delete an item', needs: 'canDelete', steps: ['Open the item and press Delete.'] }
+        ],
+        notes: [
+            { text: 'How many you have can\'t be changed here. Add a stock entry instead.', pages: [['/stock', 'canCreate']] },
+            { text: 'Two items can\'t have the same SKU.' },
+            { text: 'An item that was bought, sold, moved or counted can\'t be deleted, because the history needs it.' },
+            { text: 'Depending on your role, you see every item or only the ones you added.' }
+        ],
+        related: ['/stock', '/low-stock', '/pos', '/purchase']
+    },
+    '/stock': {
+        summary: 'The history of everything that came in or went out. What is on hand is all of it added up.',
+        usedBy: 'Warehouse and store staff',
+        tasks: [
+            { title: 'Add or take off stock by hand', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the item, and Stock in or Stock out.', 'Fill in the quantity, the date and a reason, like Damaged.', 'Press Submit.'] },
+            { title: 'Fix a mistake', needs: 'canCreate', steps: ['Add a new entry that does the opposite. Entries can\'t be changed or deleted.'] },
+            { title: 'Find entries', steps: ['Use the search field, or choose a Type.'] }
+        ],
+        notes: [
+            { text: 'Buying, selling and moving stock add their own entries, so don\'t add those again.' },
+            { text: 'Stock can\'t go below zero, in any location.' },
+            { text: 'With more than one location, you also choose where the stock is.' },
+            { text: 'The list shows the newest 500 entries.' }
+        ],
+        related: ['/item', '/transfer', '/receiving', '/report']
+    },
+    '/location': {
+        summary: 'The places where you keep stock, like a store or a warehouse.',
+        usedBy: 'Owners and managers',
+        tasks: [
+            { title: 'Add a location', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in a name, and an address if you want.', 'Press Submit.'] },
+            { title: 'Change a location', needs: 'canEdit', steps: ['Open it, change it and press Save.'] },
+            { title: 'Delete a location', needs: 'canDelete', steps: ['Open it and press Delete.'] }
+        ],
+        notes: [
+            { text: 'With one location, the other pages don\'t ask for it. From two on, they do.' },
+            { text: 'A location that was used can\'t be deleted, and there is always at least one.' }
+        ],
+        related: ['/transfer', '/stock']
+    },
+    '/transfer': {
+        summary: 'Moves stock from one location to another.',
+        usedBy: 'Warehouse and store staff',
+        tasks: [
+            { title: 'Move stock', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose From and To.', 'Choose the items and how many. Add item adds another line.', 'Press Submit. The stock is moved right away.'] },
+            { title: 'Fix a mistake', needs: 'canCreate', steps: ['Move it back with a new transfer. Transfers can\'t be changed or deleted.'] },
+            { title: 'See what was moved', steps: ['Open the transfer from the list.'] }
+        ],
+        notes: [
+            { text: 'You need at least two locations.' },
+            { text: 'You can\'t move more than there is.' }
+        ],
+        related: ['/location', '/stock']
+    },
+    '/low-stock': {
+        summary: 'The items you have less of than their minimum, with the ones closest to running out first.',
+        usedBy: 'Whoever orders new stock',
+        tasks: [
+            { title: 'See what to order', steps: ['Look at Short, which is how many you need to get back to the minimum.', 'Look at On order, so you don\'t order something twice.'] },
+            { title: 'Put an item on this list', pages: [['/item', 'canEdit']], steps: ['Open the item on the Items page.', 'Fill in Minimum stock and press Save. It is listed once there is less than that.'] }
+        ],
+        notes: [
+            { text: 'The stock of all locations together counts.' },
+            { text: 'An item without a minimum is never listed.' },
+            { text: 'An item leaves the list by itself, once there is enough.' }
+        ],
+        related: ['/item', '/purchase']
+    },
+    '/supplier': {
+        summary: 'The companies and people you buy from.',
+        usedBy: 'Whoever does the buying',
+        tasks: [
+            { title: 'Add a supplier', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in the name. The contact person, phone, email and address are optional.', 'Press Submit.'] },
+            { title: 'Change a supplier', needs: 'canEdit', steps: ['Open it, change it and press Save.'] },
+            { title: 'Delete a supplier', needs: 'canDelete', steps: ['Open it and press Delete.'] }
+        ],
+        notes: [{ text: 'A supplier with purchase orders can\'t be deleted.' }],
+        related: ['/purchase']
+    },
+    '/purchase': {
+        summary: 'What you ordered from suppliers, what it costs, and how much of it arrived.',
+        usedBy: 'Whoever does the buying',
+        tasks: [
+            { title: 'Create an order', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the supplier and the order date.', 'Choose the items, with the quantity and the cost per unit. Add item adds another line.', 'Press Submit. The order is a draft now.'] },
+            { title: 'Place an order', needs: 'canEdit', steps: ['Open the draft and check it.', 'Press Place order. From then on, it can be received.', 'Send the order to the supplier yourself, because the app doesn\'t.'] },
+            { title: 'Change an order that was placed', needs: 'canEdit', steps: ['Open it and press Back to draft. This works until something arrived.', 'Change it, press Save, and place it again.'] },
+            { title: 'Stop waiting for the rest', needs: 'canEdit', steps: ['Open the order and press Cancel order. What arrived already stays in stock.'] },
+            { title: 'Record what arrived', pages: [['/receiving', 'canCreate']], steps: ['Open the order and press Receive.'] }
+        ],
+        notes: [
+            { text: 'An order doesn\'t add stock. Only receiving it does.' },
+            { text: 'Draft can still be changed, Ordered is on its way, Partly received still misses something, and Received is complete.' },
+            { text: 'Only a draft can be deleted.', needs: 'canDelete' }
+        ],
+        related: ['/supplier', '/receiving', '/item']
+    },
+    '/receiving': {
+        summary: 'Records what arrived from a purchase order, and adds it to the stock.',
+        usedBy: 'Whoever unpacks the deliveries',
+        tasks: [
+            { title: 'Receive a delivery', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the purchase order.', 'Fill in under Arrived now what is really there.', 'Fill in the number of the delivery note if you have one, and press Submit.'] },
+            { title: 'Receive the rest later', needs: 'canCreate', steps: ['Do the same again when it arrives. Still open shows what is missing.'] },
+            { title: 'See an earlier delivery', steps: ['Open it from the list.'] }
+        ],
+        notes: [
+            { text: 'Only orders that were placed can be received, not drafts.' },
+            { text: 'You can\'t receive more than was ordered.' },
+            { text: 'A delivery can\'t be changed later.' },
+            { text: 'Fix a mistake with a stock entry.', pages: [['/stock', 'canCreate']] }
+        ],
+        related: ['/purchase', '/stock']
+    },
+    '/pos': {
+        summary: 'The checkout. Sells items at the counter and takes them off the stock.',
+        usedBy: 'Cashiers',
+        tasks: [
+            { title: 'Sell something', steps: ['Tap the items, or scan their barcode when it is the same as the SKU.', 'Change the quantity in the cart if needed.', 'Choose Cash, Card or E-wallet.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
+            { title: 'Add the customer to a sale', steps: ['Search for them under Customer. Leave it empty for a walk-in.'] },
+            { title: 'Add a new customer', pages: [['/customer', 'canCreate']], steps: ['Press the button next to the customer field.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
+            { title: 'Start over', steps: ['Press Clear above the cart.'] }
+        ],
+        notes: [
+            { text: 'A completed sale can\'t be changed or undone, so check the cart first.' },
+            { text: 'Card and e-wallet payments are only written down. Take the payment on your own device.' },
+            { text: 'With more than one location, choose where you are selling. This device remembers it.' },
+            { text: 'Items without a price or without enough stock can\'t be sold.' },
+            { text: 'If the connection is lost, press Try again. The sale is never made twice.' },
+            { text: 'Reloading the page empties the cart. A sale that got no answer stays, so you can still press Try again.' }
+        ],
+        related: ['/sale', '/customer', '/item']
+    },
+    '/sale': {
+        summary: 'Everything that was sold, with the items, the payment and who sold it.',
+        usedBy: 'Cashiers and managers',
+        tasks: [
+            { title: 'Look up a sale', steps: ['Search by number, customer, item or cashier.', 'Open it to see what was sold, the tax, and the change that was given.'] }
+        ],
+        notes: [
+            { text: 'Sales can\'t be changed or deleted.' },
+            { text: 'Each sale keeps the prices and the tax of that moment.' },
+            { text: 'The list shows the newest 500 sales.' },
+            { text: 'Use Reports for older ones, added up.', pages: ['/report'] }
+        ],
+        related: ['/pos', '/customer', '/report']
+    },
+    '/customer': {
+        summary: 'The people you sell to, so you know who bought something.',
+        usedBy: 'Cashiers and whoever keeps in touch with customers',
+        tasks: [
+            { title: 'Add a customer', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in the name. The phone, email and address are optional.', 'Press Submit.'] },
+            { title: 'Change a customer', needs: 'canEdit', steps: ['Open them, change it and press Save.'] },
+            { title: 'Delete a customer', needs: 'canDelete', steps: ['Open them and press Delete.'] }
+        ],
+        notes: [
+            { text: 'A sale doesn\'t need a customer.' },
+            { text: 'A customer with sales can\'t be deleted.' }
+        ],
+        related: ['/pos', '/sale']
+    }
+}

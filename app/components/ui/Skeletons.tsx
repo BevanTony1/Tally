@@ -458,3 +458,21 @@ export function ReportSkeleton(){
     </div>
   )
 }
+
+export function HelpSkeleton(){
+  return (
+    <div role="status" aria-label="Loading the Knowledge base" className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid gap-4">
+        <Skeleton className="h-9 w-full"/>
+        {['w-24', 'w-32', 'w-20', 'w-28', 'w-36', 'w-24'].map((width, index) => <Skeleton key={index} className={`h-5 ${width}`}/>)}
+      </div>
+      <div className="max-lg:hidden">
+        <FormCard>
+          <Skeleton className="h-5 w-40"/>
+          <Skeleton className="h-4 w-full max-w-lg"/>
+          <Skeleton className="h-40 w-full"/>
+        </FormCard>
+      </div>
+    </div>
+  )
+}
