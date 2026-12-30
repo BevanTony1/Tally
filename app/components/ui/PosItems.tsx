@@ -3,7 +3,7 @@ import { useState, type KeyboardEvent, type RefObject } from 'react'
 import { RiSearchLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import { formatPesos } from '@/app/lib/amounts'
+import { useAmounts } from './CurrencyProvider'
 import type { PosListData } from '@/app/lib/list-data'
 
 export type PosItem = PosListData['items'][number]
@@ -26,6 +26,7 @@ type PosItemsProps = {
 }
 
 export default function PosItems({ items, onAdd, searchRef }: PosItemsProps){
+    const showAmount = useAmounts()
     const [query, setQuery] = useState('')
     const [message, setMessage] = useState('')
     const text = query.trim().toLowerCase()
@@ -67,7 +68,7 @@ export default function PosItems({ items, onAdd, searchRef }: PosItemsProps){
                             <span className='text-xs font-normal wrap-anywhere text-muted-foreground'>{item.sku}</span>
                         </span>
                         <span className='grid gap-0.5'>
-                            {item.price !== null && <span className='tabular-nums'>{formatPesos(item.price)}</span>}
+                            {item.price !== null && <span className='tabular-nums'>{showAmount(item.price)}</span>}
                             <span className='text-xs font-normal text-muted-foreground'>{stockText(item)}</span>
                         </span>
                     </Button>

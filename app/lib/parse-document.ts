@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { fieldInputName, type DocumentData, type Field, type FieldValue } from './field-types'
+import { pngPrefix } from './image-options'
 
 type ParsedValue = { value: FieldValue } | { error: string }
 
@@ -20,6 +21,9 @@ function parseValue(field: Field, rawValue: FormDataEntryValue | null): ParsedVa
             return z.iso.date().safeParse(value).success ? { value } : { error: `${field.label} must be a date` }
         case 'select':
             return field.options.includes(value) ? { value } : { error: `Choose a ${field.label} from the list` }
+        case 'image':
+            // A new picture or the name of the saved one. Saving checks which, because this doesn't know what was saved.
+            return { value }
     }
 }
 
@@ -32,7 +36,8 @@ export function parseDocument(fields: Field[], formData: FormData){
     for (const field of fields) {
         const rawValue = formData.get(fieldInputName(field.id))
         const result = parseValue(field, rawValue)
-        inputs[field.id] = field.type === 'checkbox' ? rawValue === 'on' : String(rawValue ?? '')
+        // The browser still has a new picture, so that doesn't go back
+        inputs[field.id] = field.type === 'checkbox' ? rawValue === 'on' : field.type === 'image' && 'value' in result && String(result.value).startsWith(pngPrefix) ? '' : String(rawValue ?? '')
         if('error' in result) errors[field.id] = result.error
         else data[field.id] = result.value
     }

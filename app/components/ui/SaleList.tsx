@@ -1,30 +1,30 @@
 'use client'
 import Link from 'next/link'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useAmounts } from './CurrencyProvider'
+import { groupThousands } from '@/app/lib/amounts'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
-import { formatPesos } from '@/app/lib/amounts'
 import type { SaleListData } from '@/app/lib/list-data'
 import { paymentMethods } from '@/app/lib/sale-options'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
-const searchColumns: SearchColumn<SaleListData['sales'][number]>[] = [
+const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<SaleListData['sales'][number]>[] => [
     { key: 'sale', label: 'Sale', getText: (sale) => `#${sale.id}` },
     { key: 'date', label: 'Date', getText: (sale) => sale.date },
     { key: 'customer', label: 'Customer', getText: (sale) => sale.customer ?? '' },
     { key: 'location', label: 'Location', getText: (sale) => sale.location },
     { key: 'items', label: 'Items', getText: (sale) => sale.items },
     { key: 'payment', label: 'Payment', getText: (sale) => paymentMethods[sale.paymentMethod].label },
-    { key: 'total', label: 'Total', getText: (sale) => [formatPesos(sale.total), sale.total] },
+    { key: 'total', label: 'Total', getText: (sale) => [showAmount(sale.total), groupThousands(sale.total), sale.total] },
     { key: 'createdBy', label: 'Cashier', getText: (sale) => sale.createdBy ?? '' }
 ]
 
-const columnsWithoutLocation = searchColumns.filter((column) => column.key !== 'location')
-
 export default function SaleList({ sales, hasOlder, showLocation }: SaleListData){
-    const { results, search } = useTableSearch(sales, showLocation ? searchColumns : columnsWithoutLocation)
+    const showAmount = useAmounts()
+    const { results, search } = useTableSearch(sales, getSearchColumns(showAmount).filter((column) => showLocation || column.key !== 'location'))
 
     return(
         <div className='flex flex-col gap-3'>
@@ -54,7 +54,7 @@ export default function SaleList({ sales, hasOlder, showLocation }: SaleListData
                                 {showLocation && <TableCell className='max-w-48 truncate'>{sale.location}</TableCell>}
                                 <TableCell className='max-w-64 truncate'>{sale.items}</TableCell>
                                 <TableCell>{paymentMethods[sale.paymentMethod].label}</TableCell>
-                                <TableCell className='text-right tabular-nums'>{formatPesos(sale.total)}</TableCell>
+                                <TableCell className='text-right tabular-nums'>{showAmount(sale.total)}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{sale.createdBy}</TableCell>
                             </TableRow>
                         ))}

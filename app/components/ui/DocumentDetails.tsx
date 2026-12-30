@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import { ImagePreview } from './ImageField'
 import { formatValue, type DocumentData, type Field } from '@/app/lib/field-types'
 
 type DocumentDetailsProps = {
@@ -20,7 +21,7 @@ export default function DocumentDetails({ title, fields, data, children }: Docum
                 {fields.map((field) => (
                     <div key={field.id} className={field.type === 'textarea' ? 'col-span-full grid content-start gap-2' : 'grid content-start gap-2'}>
                         <dt className='text-sm font-medium'>{field.label}</dt>
-                        <dd className='text-sm whitespace-pre-wrap wrap-anywhere text-muted-foreground'>{formatValue(field, data[field.id]) || '-'}</dd>
+                        <dd className='text-sm whitespace-pre-wrap wrap-anywhere text-muted-foreground'>{field.type === 'image' && data[field.id] ? <ImagePreview value={String(data[field.id])} label={field.label}/> : formatValue(field, data[field.id]) || '-'}</dd>
                     </div>
                 ))}
             </dl>

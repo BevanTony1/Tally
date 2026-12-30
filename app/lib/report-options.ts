@@ -130,7 +130,7 @@ export function toReportQuery(filters: ReportFilters, today: string){
 
 export type ReportColumn = {
     label: string
-    // How to show it. Amounts are in pesos.
+    // How to show it. Amounts are in the currency of the company.
     type: 'text' | 'quantity' | 'amount'
 }
 

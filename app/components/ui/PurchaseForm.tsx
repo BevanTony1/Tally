@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
+import { useAmounts } from './CurrencyProvider'
 import DatePicker from './DatePicker'
 import DeleteOrderButton from './DeleteOrderButton'
 import FormCard from './FormCard'
@@ -36,6 +37,7 @@ type PurchaseFormProps = {
 }
 
 export default function PurchaseForm({ action: saveAction, suppliers, items, order, canDelete }: PurchaseFormProps){
+    const showAmount = useAmounts()
     const [data, action, isPending] = useActionState(saveAction, null)
     const { isPending: isPlacing, changeStatus } = useOrderStatus(order?.id)
     const isBusy = isPending || isPlacing
@@ -136,7 +138,7 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                                             <TableCell>{item && units[item.unit].label}</TableCell>
                                             <TableCell><Input aria-label={`Quantity on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0' value={line.quantity} onChange={(event) => changeLine(index, { quantity: event.target.value }, 'quantity')} autoComplete='off' maxLength={14} className='min-w-20'/></TableCell>
                                             <TableCell><Input aria-label={`Cost per unit on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0.00' value={line.cost} onChange={(event) => changeLine(index, { cost: event.target.value }, 'cost')} autoComplete='off' maxLength={13} className='min-w-24'/></TableCell>
-                                            <TableCell className='text-right tabular-nums'>{lineAmount(line)}</TableCell>
+                                            <TableCell className='text-right tabular-nums'>{lineAmount(line) && showAmount(lineAmount(line))}</TableCell>
                                             <TableCell>
                                                 <Button type='button' size='sm' variant='ghost' disabled={value.lines.length === 1} onClick={() => change({ lines: value.lines.filter((_, other) => other !== index) })} aria-label={`Remove line ${index + 1}`}><RiCloseLine/></Button>
                                             </TableCell>
@@ -147,7 +149,7 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                             <TableFooter>
                                 <TableRow>
                                     <TableCell colSpan={5}>Total</TableCell>
-                                    <TableCell className='text-right tabular-nums'>{orderTotal(value.lines)}</TableCell>
+                                    <TableCell className='text-right tabular-nums'>{showAmount(orderTotal(value.lines))}</TableCell>
                                     <TableCell/>
                                 </TableRow>
                             </TableFooter>

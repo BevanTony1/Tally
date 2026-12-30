@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useAmounts } from './CurrencyProvider'
+import { groupThousands } from '@/app/lib/amounts'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
@@ -17,12 +19,12 @@ import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
 type Item = ItemListData['items'][number]
 
-const searchColumns: SearchColumn<Item>[] = [
+const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<Item>[] => [
     { key: 'name', label: 'Name', getText: (item) => item.name },
     { key: 'sku', label: 'SKU', getText: (item) => item.sku },
     { key: 'category', label: 'Category', getText: (item) => item.category },
     { key: 'unit', label: 'Unit', getText: (item) => units[item.unit].label },
-    { key: 'price', label: 'Price', getText: (item) => item.price ?? '' },
+    { key: 'price', label: 'Price', getText: (item) => item.price === null ? '' : [showAmount(item.price), groupThousands(item.price), item.price] },
     { key: 'stock', label: 'Stock', getText: (item) => item.isLow ? lowStockLabel : stockLabel(item.hasStock) },
     { key: 'onHand', label: 'On hand', getText: (item) => item.hasStock ? item.onHand : '' },
     { key: 'createdBy', label: 'Added by', getText: (item) => item.createdBy ?? '' }
@@ -40,10 +42,11 @@ type StockFilter = keyof typeof stockFilters
 const filterItems = (Object.keys(stockFilters) as StockFilter[]).map((name) => ({ value: name, label: stockFilters[name].label }))
 
 export default function ItemList({ items, canEdit }: ItemListData){
+    const showAmount = useAmounts()
     const [stockFilter, setStockFilter] = useState<StockFilter>('all')
     const filter = stockFilters[stockFilter]
     const filteredItems = items.filter(filter.test)
-    const { results, search } = useTableSearch(filteredItems, searchColumns)
+    const { results, search } = useTableSearch(filteredItems, getSearchColumns(showAmount))
 
     return(
         <div className='flex flex-col gap-3'>
@@ -87,7 +90,7 @@ export default function ItemList({ items, canEdit }: ItemListData){
                                 <TableCell className='text-muted-foreground'>{item.sku}</TableCell>
                                 <TableCell className='max-w-48 truncate'>{item.category}</TableCell>
                                 <TableCell>{units[item.unit].label}</TableCell>
-                                <TableCell className='text-right tabular-nums'>{item.price}</TableCell>
+                                <TableCell className='text-right tabular-nums'>{item.price !== null && showAmount(item.price)}</TableCell>
                                 <TableCell><Badge variant={item.isLow ? 'orange' : item.hasStock ? 'default' : 'outline'}>{item.isLow ? lowStockLabel : stockLabel(item.hasStock)}</Badge></TableCell>
                                 <TableCell className='text-right tabular-nums'>{item.hasStock && item.onHand}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{item.createdBy}</TableCell>

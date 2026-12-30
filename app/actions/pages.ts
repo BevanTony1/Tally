@@ -12,7 +12,7 @@ import { setToast } from '@/app/lib/toast'
 import { pageIconNames, type PageIconName } from '@/app/lib/page-icons'
 import { canAddToRole, findRouteConflict, isBuiltInRoute, isReservedRoute } from '@/app/lib/page-routes'
 import { pageTypeNames } from '@/app/lib/page-types'
-import { accountingRoute } from '@/app/lib/tax-options'
+import { isSettingRoute } from '@/app/lib/page-access'
 
 const iconSchema = z.enum(pageIconNames, 'Choose an icon from the list')
 const typeSchema = z.enum(pageTypeNames, 'Choose a type')
@@ -149,7 +149,7 @@ export async function updatePageSettings(pageId: number, prevState: PageSettings
         }
         if(type === 'multiple' && page.type !== type){
             // The app reads its settings as one form
-            if(page.route === accountingRoute) return `${page.name} is used by the app, so it has to stay a single form`
+            if(isSettingRoute(page.route)) return `${page.name} is used by the app, so it has to stay a single form`
             const pages = await tx.select({ name: pagetable.name, route: pagetable.route, type: pagetable.type }).from(pagetable).where(ne(pagetable.id, page.id))
             const conflict = findRouteConflict({ route: page.route, type }, pages)
             if(conflict) return `This page can't become a list, because its entries would use the route of ${conflict.name} (${conflict.route})`

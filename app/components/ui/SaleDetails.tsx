@@ -1,9 +1,11 @@
+'use client'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useAmounts } from './CurrencyProvider'
 import DetailList from './DetailList'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
-import { formatCents, formatPesos, lineCents, toCents } from '@/app/lib/amounts'
+import { formatCents, lineCents, toCents } from '@/app/lib/amounts'
 import { units, type Unit } from '@/app/lib/item-options'
 import { paymentMethods, type PaymentMethod } from '@/app/lib/sale-options'
 import { taxLabel, type TaxMode } from '@/app/lib/tax-options'
@@ -19,6 +21,7 @@ type SaleDetailsProps = {
 }
 
 export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
+    const showAmount = useAmounts()
     const total = toCents(sale.total)!
     const tax = taxLabel({ name: sale.taxName, rate: sale.taxRate })
     const amounts = [
@@ -37,8 +40,8 @@ export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
                 { label: 'Cashier', text: sale.createdBy },
                 { label: 'Payment', text: paymentMethods[sale.paymentMethod].label },
                 ...(sale.paymentMethod === 'cash' ? [
-                    { label: 'Received', text: formatPesos(sale.received) },
-                    { label: 'Change', text: formatPesos(formatCents(toCents(sale.received)! - total)) }
+                    { label: 'Received', text: showAmount(sale.received) },
+                    { label: 'Change', text: showAmount(formatCents(toCents(sale.received)! - total)) }
                 ] : [])
             ]}/>
             <Table>
@@ -59,8 +62,8 @@ export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
                             <TableCell className='min-w-40 font-medium whitespace-normal wrap-anywhere'>{line.name}</TableCell>
                             <TableCell>{units[line.unit].label}</TableCell>
                             <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
-                            <TableCell className='text-right tabular-nums'>{formatPesos(line.price)}</TableCell>
-                            <TableCell className='text-right tabular-nums'>{formatPesos(formatCents(lineCents(line.quantity, line.price)!))}</TableCell>
+                            <TableCell className='text-right tabular-nums'>{showAmount(line.price)}</TableCell>
+                            <TableCell className='text-right tabular-nums'>{showAmount(formatCents(lineCents(line.quantity, line.price)!))}</TableCell>
                         </TableRow>
                     ))}
                 </TableBody>
@@ -68,7 +71,7 @@ export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
                     {amounts.map(({ label, amount }) => (
                         <TableRow key={label}>
                             <TableCell colSpan={5}>{label}</TableCell>
-                            <TableCell className='text-right tabular-nums'>{formatPesos(amount)}</TableCell>
+                            <TableCell className='text-right tabular-nums'>{showAmount(amount)}</TableCell>
                         </TableRow>
                     ))}
                 </TableFooter>

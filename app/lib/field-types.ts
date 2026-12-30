@@ -6,6 +6,8 @@ export const fieldTypes = {
   date: { label: 'Date' },
   select: { label: 'Dropdown' },
   checkbox: { label: 'Checkbox' },
+  // Saved as the name of its file, see uploads.ts. Only for the logo of the company.
+  image: { label: 'Picture' },
 } satisfies Record<string, { label: string }>
 
 export type FieldType = keyof typeof fieldTypes
@@ -18,7 +20,7 @@ export type Field = {
   required: boolean
   // The choices of a dropdown, empty for other types
   options: string[]
-  // Only for the fields the app itself reads, see tax-options.ts
+  // Only for the fields the app itself reads, see tax-options.ts and company-options.ts
   key: string | null
 }
 

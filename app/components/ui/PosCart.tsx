@@ -2,7 +2,8 @@
 import { RiAddLine, RiCloseLine, RiSubtractLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { formatCents, formatPesos, formatThousandths, lineCents, toThousandths } from '@/app/lib/amounts'
+import { useAmounts } from './CurrencyProvider'
+import { formatCents, formatThousandths, lineCents, toThousandths } from '@/app/lib/amounts'
 import type { PosItem } from './PosItems'
 
 export type CartLine = {
@@ -26,6 +27,7 @@ type PosCartProps = {
 }
 
 export default function PosCart({ lines, onQuantityChange, onRemove }: PosCartProps){
+    const showAmount = useAmounts()
     if(lines.length === 0) return <p className='py-6 text-center text-sm text-muted-foreground'>Tap an item to add it.</p>
 
     return(
@@ -37,7 +39,7 @@ export default function PosCart({ lines, onQuantityChange, onRemove }: PosCartPr
                         <div className='flex items-start justify-between gap-2'>
                             <div className='grid min-w-0 gap-0.5'>
                                 <span className='font-medium wrap-anywhere'>{item.name}</span>
-                                {item.price !== null && <span className='text-xs text-muted-foreground tabular-nums'>{formatPesos(item.price)} each</span>}
+                                {item.price !== null && <span className='text-xs text-muted-foreground tabular-nums'>{showAmount(item.price)} each</span>}
                             </div>
                             <Button type='button' size='icon-sm' variant='ghost' onClick={() => onRemove(item.id)} aria-label={`Remove ${item.name}`}><RiCloseLine/></Button>
                         </div>
@@ -47,7 +49,7 @@ export default function PosCart({ lines, onQuantityChange, onRemove }: PosCartPr
                                 <Input type='text' inputMode='decimal' autoComplete='off' maxLength={14} aria-label={`Quantity of ${item.name}`} aria-invalid={problem !== null} value={quantity} onChange={(event) => onQuantityChange(item.id, event.target.value)} className='w-20 text-center tabular-nums'/>
                                 <Button type='button' size='icon' variant='outline' onClick={() => onQuantityChange(item.id, changeQuantity(quantity, 1))} aria-label={`One more of ${item.name}`}><RiAddLine/></Button>
                             </div>
-                            <span className='tabular-nums'>{cents !== null && formatPesos(formatCents(cents))}</span>
+                            <span className='tabular-nums'>{cents !== null && showAmount(formatCents(cents))}</span>
                         </div>
                         {problem && <p className='text-sm text-red-500'>{problem}</p>}
                     </li>
