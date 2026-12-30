@@ -7,6 +7,7 @@ export const listKeys = {
     todos: '/api/lists/todos',
     items: '/api/lists/items',
     stock: '/api/lists/stock',
+    lowStock: '/api/lists/low-stock',
     locations: '/api/lists/locations',
     transfers: '/api/lists/transfers',
     suppliers: '/api/lists/suppliers',

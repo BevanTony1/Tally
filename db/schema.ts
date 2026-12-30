@@ -139,6 +139,8 @@ export const itemTable = pgTable('items', {
     price: numeric({ precision: 12, scale: 2 }),
     // Not for services, for example
     hasStock: boolean('has_stock').notNull().default(true),
+    // Less than this, in all locations together, is low stock. Empty when nobody needs to know.
+    minimumStock: numeric('minimum_stock', { precision: 14, scale: 3 }),
     description: text().notNull().default(''),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),

@@ -1,0 +1,1 @@
+ALTER TABLE "items" ADD COLUMN "minimum_stock" numeric(14,3);

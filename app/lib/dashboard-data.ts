@@ -1,5 +1,5 @@
 import 'server-only'
-import { getDocuments, getFields, getItems, getTodos } from './dal'
+import { getDocuments, getFields, getItems, getLowStock, getPageAccess, getTodos } from './dal'
 import type { SectionData } from './dashboard-grid'
 import { formatValue } from './field-types'
 import { priorities, priorityNames, todoStatuses } from './todo-options'
@@ -9,7 +9,7 @@ const columnLimit = 4
 // The entries scroll inside the section, so this doesn't depend on its height
 const rowLimit = 50
 
-// The newest entries of a page, the newest items the user can see, or the user's own todos
+// The newest entries of a page, the newest or lowest items the user can see, or the user's own todos
 export async function getSectionData(page: { id: number, route: string }): Promise<SectionData> {
     // One more than is shown tells whether there are more
     if(page.route === '/todo'){
@@ -29,6 +29,17 @@ export async function getSectionData(page: { id: number, route: string }): Promi
             rows: items.slice(0, rowLimit).map((item) => ({ id: item.id, cells: [item.name, item.sku, item.category, item.price ?? ''] })),
             hasMore: items.length > rowLimit,
             emptyMessage: 'No items yet.'
+        }
+    }
+
+    if(page.route === '/low-stock'){
+        const [items, itemAccess] = await Promise.all([getLowStock(rowLimit + 1), getPageAccess('/item')])
+        return {
+            columns: [{ key: 'name', label: 'Name' }, { key: 'onHand', label: 'On hand', isNumber: true }, { key: 'minimum', label: 'Minimum', isNumber: true }, { key: 'onOrder', label: 'On order', isNumber: true }],
+            rows: items.slice(0, rowLimit).map((item) => ({ id: item.id, cells: [item.name, item.onHand, item.minimumStock, item.onOrder] })),
+            hasMore: items.length > rowLimit,
+            emptyMessage: 'Nothing is below its minimum stock.',
+            rowRoute: itemAccess ? '/item' : null
         }
     }
 

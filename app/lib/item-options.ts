@@ -24,6 +24,8 @@ export type ItemValues = {
     category: string
     price: string
     hasStock: boolean
+    // Empty for none
+    minimumStock: string
     // Only when creating an item, later changes are stock entries
     openingStock: string
     // Where that is, only when there is more than one location
@@ -32,6 +34,7 @@ export type ItemValues = {
 }
 
 // An item as it was saved
-export type SavedItem = Omit<ItemValues, 'price' | 'openingStock' | 'locationId'> & { id: number, price: string | null, createdBy: string | null, onHand: string }
+export type SavedItem = Omit<ItemValues, 'price' | 'minimumStock' | 'openingStock' | 'locationId'> & { id: number, price: string | null, minimumStock: string | null, createdBy: string | null, onHand: string }
 
+export const lowStockLabel = 'Low stock'
 export const stockLabel = (hasStock: boolean) => hasStock ? 'Has stock' : 'No stock'
