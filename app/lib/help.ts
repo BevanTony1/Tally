@@ -1,7 +1,7 @@
 import 'server-only'
 import { getOpenPages, getPagesBySection } from './dal'
-import { helpFlows, helpTexts, startText, type HelpText } from './help-texts'
-import type { PageAccess, PageAction } from './page-access'
+import { helpFlows, helpTexts, startText, type HelpCondition, type HelpText } from './help-texts'
+import type { PageAccess } from './page-access'
 import { isMainRoute, type MainRoute } from './page-routes'
 
 type Link = { route: string, name: string }
@@ -25,7 +25,11 @@ export async function getHelp(){
         return page ? [{ route, name: page.name }] : []
     })
     const toArticle = (text: HelpText, access?: PageAccess): HelpArticle => {
-        const applies = ({ needs, pages = [] }: { needs?: PageAction, pages?: MainRoute[] }) => (!needs || access?.[needs]) && pages.every((route) => openPages.has(route))
+        const applies = ({ needs, pages = [] }: HelpCondition) => (!needs || access?.[needs]) && pages.every((page) => {
+            const [route, action] = typeof page === 'string' ? [page] : page
+            const pageAccess = openPages.get(route)?.access
+            return pageAccess && (!action || pageAccess[action])
+        })
         return {
             summary: text.summary,
             usedBy: text.usedBy,

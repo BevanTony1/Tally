@@ -79,8 +79,7 @@ export default function KnowledgeBaseScreen(){
                                   key={found.topic}
                                   variant={found.topic === topic ? 'secondary' : 'ghost'}
                                   nativeButton={false}
-                                  // On a phone the first topic has to be in the address too, or the list stays
-                                  render={<Link href={found.topic === startTopic ? `${knowledgeBaseRoute}?topic=${startTopic}` : topicHref(found.topic)}/>}
+                                  render={<Link href={topicHref(found.topic)}/>}
                                   aria-current={found.topic === topic ? 'page' : undefined}
                                   className='h-auto min-h-9 justify-start px-3 py-2 text-left whitespace-normal'
                                 >

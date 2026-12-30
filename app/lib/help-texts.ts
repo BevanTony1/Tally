@@ -5,16 +5,16 @@ import type { MainRoute } from './page-routes'
 // Names of buttons and fields are written as they are on screen.
 
 // Leaves something out for people it doesn't apply to
-type Condition = {
+export type HelpCondition = {
     // Only for those who can do this on the page itself
     needs?: PageAction
-    // Only for those who can open all of these. Needed for everything that names another page.
-    pages?: MainRoute[]
+    // Only for those who can open all of these, or can do something there, like ['/item', 'canEdit']. Needed for everything that names another page.
+    pages?: (MainRoute | [MainRoute, PageAction])[]
 }
 
-export type HelpTask = Condition & { title: string, steps: string[] }
+export type HelpTask = HelpCondition & { title: string, steps: string[] }
 
-export type HelpNote = Condition & { text: string }
+export type HelpNote = HelpCondition & { text: string }
 
 export type HelpText = {
     summary: string
@@ -49,22 +49,22 @@ export const startText: HelpText = {
     related: ['/dashboard']
 }
 
-// How pages work together. Steps on pages someone can't open are left out.
+// How pages work together. Steps on pages someone can't open are left out. They tell what happens on a page and not what to do, because people who can only view it read them too.
 export const helpFlows: HelpFlow[] = [
     {
         title: 'Buying stock',
         steps: [
-            { page: '/supplier', text: 'Add who you buy from.' },
-            { page: '/purchase', text: 'Create an order with the items, quantities and costs, and place it.' },
-            { page: '/receiving', text: 'Record what arrived, all at once or in parts.' },
+            { page: '/supplier', text: 'Who you buy from.' },
+            { page: '/purchase', text: 'An order has the items, quantities and costs. Once it is placed, it can arrive.' },
+            { page: '/receiving', text: 'Has what arrived, all at once or in parts.' },
             { page: '/stock', text: 'What arrived is added here by itself, with the type Received.' }
         ]
     },
     {
         title: 'Selling',
         steps: [
-            { page: '/item', text: 'Give each item a price. Items without one can\'t be sold.' },
-            { page: '/pos', text: 'Add the items to the cart, take the payment and complete the sale.' },
+            { page: '/item', text: 'Has the price of each item. Items without one can\'t be sold.' },
+            { page: '/pos', text: 'The cashier adds the items to the cart, takes the payment and completes the sale.' },
             { page: '/sale', text: 'Every completed sale is listed here.' },
             { page: '/stock', text: 'What was sold is taken off here by itself, with the type Sold.' }
         ]
@@ -72,17 +72,17 @@ export const helpFlows: HelpFlow[] = [
     {
         title: 'Moving stock between locations',
         steps: [
-            { page: '/location', text: 'Add each place where you keep stock.' },
-            { page: '/transfer', text: 'Choose where it comes from, where it goes, and what is moved.' },
+            { page: '/location', text: 'The places where stock is kept.' },
+            { page: '/transfer', text: 'Has where it came from, where it went, and what was moved.' },
             { page: '/stock', text: 'The move is added here by itself, with the types Moved out and Moved in.' }
         ]
     },
     {
         title: 'Not running out',
         steps: [
-            { page: '/item', text: 'Fill in Minimum stock on the items you always need.' },
-            { page: '/low-stock', text: 'See what is below its minimum, and how much is already on order.' },
-            { page: '/purchase', text: 'Order what is short.' }
+            { page: '/item', text: 'Items that are always needed have a Minimum stock.' },
+            { page: '/low-stock', text: 'Lists what is below its minimum, and how much is already on order.' },
+            { page: '/purchase', text: 'What is short is ordered here.' }
         ]
     },
     {
@@ -225,7 +225,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Delete an item', needs: 'canDelete', steps: ['Open the item and press Delete.'] }
         ],
         notes: [
-            { text: 'How many you have can\'t be changed here. Add a stock entry instead.', pages: ['/stock'] },
+            { text: 'How many you have can\'t be changed here. Add a stock entry instead.', pages: [['/stock', 'canCreate']] },
             { text: 'Two items can\'t have the same SKU.' },
             { text: 'An item that was bought, sold, moved or counted can\'t be deleted, because the history needs it.' },
             { text: 'Depending on your role, you see every item or only the ones you added.' }
@@ -281,7 +281,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         usedBy: 'Whoever orders new stock',
         tasks: [
             { title: 'See what to order', steps: ['Look at Short, which is how many you need to get back to the minimum.', 'Look at On order, so you don\'t order something twice.'] },
-            { title: 'Put an item on this list', pages: ['/item'], steps: ['Open the item on the Items page.', 'Fill in Minimum stock and press Save. It is listed once there is less than that.'] }
+            { title: 'Put an item on this list', pages: [['/item', 'canEdit']], steps: ['Open the item on the Items page.', 'Fill in Minimum stock and press Save. It is listed once there is less than that.'] }
         ],
         notes: [
             { text: 'The stock of all locations together counts.' },
@@ -309,7 +309,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Place an order', needs: 'canEdit', steps: ['Open the draft and check it.', 'Press Place order. From then on, it can be received.', 'Send the order to the supplier yourself, because the app doesn\'t.'] },
             { title: 'Change an order that was placed', needs: 'canEdit', steps: ['Open it and press Back to draft. This works until something arrived.', 'Change it, press Save, and place it again.'] },
             { title: 'Stop waiting for the rest', needs: 'canEdit', steps: ['Open the order and press Cancel order. What arrived already stays in stock.'] },
-            { title: 'Record what arrived', pages: ['/receiving'], steps: ['Open the order and press Receive.'] }
+            { title: 'Record what arrived', pages: [['/receiving', 'canCreate']], steps: ['Open the order and press Receive.'] }
         ],
         notes: [
             { text: 'An order doesn\'t add stock. Only receiving it does.' },
@@ -330,7 +330,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Only orders that were placed can be received, not drafts.' },
             { text: 'You can\'t receive more than was ordered.' },
             { text: 'A delivery can\'t be changed later.' },
-            { text: 'Fix a mistake with a stock entry.', pages: ['/stock'] }
+            { text: 'Fix a mistake with a stock entry.', pages: [['/stock', 'canCreate']] }
         ],
         related: ['/purchase', '/stock']
     },
@@ -340,7 +340,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         tasks: [
             { title: 'Sell something', steps: ['Tap the items, or scan their barcode when it is the same as the SKU.', 'Change the quantity in the cart if needed.', 'Choose Cash, Card or E-wallet.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
             { title: 'Add the customer to a sale', steps: ['Search for them under Customer. Leave it empty for a walk-in.'] },
-            { title: 'Add a new customer', pages: ['/customer'], steps: ['Press the button next to the customer field. It is only there when your role can add customers.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
+            { title: 'Add a new customer', pages: [['/customer', 'canCreate']], steps: ['Press the button next to the customer field.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
             { title: 'Start over', steps: ['Press Clear above the cart.'] }
         ],
         notes: [
@@ -349,7 +349,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'With more than one location, choose where you are selling. This device remembers it.' },
             { text: 'Items without a price or without enough stock can\'t be sold.' },
             { text: 'If the connection is lost, press Try again. The sale is never made twice.' },
-            { text: 'Reloading the page empties the cart.' }
+            { text: 'Reloading the page empties the cart. A sale that got no answer stays, so you can still press Try again.' }
         ],
         related: ['/sale', '/customer', '/item']
     },

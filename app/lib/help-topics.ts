@@ -4,7 +4,8 @@ export const knowledgeBaseRoute = '/knowledge-base'
 export const startTopic = 'start'
 export const flowsTopic = 'flows'
 
-export const topicHref = (topic: string) => topic === startTopic ? knowledgeBaseRoute : `${knowledgeBaseRoute}?${new URLSearchParams({ topic })}`
+// Always with the topic, because a phone shows the list without one
+export const topicHref = (topic: string) => `${knowledgeBaseRoute}?${new URLSearchParams({ topic })}`
 
 // The topic about the screen at a path, like /item for /item/new. The closest page wins, because one can be below another.
 export function findTopic(path: string, routes: string[]){
