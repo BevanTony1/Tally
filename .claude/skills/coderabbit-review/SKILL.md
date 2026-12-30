@@ -139,9 +139,9 @@ Do this right after every merge, without asking. It is what makes the merged wor
 
 Work in the checkout that has the default branch, which `git worktree list` shows. That can be another folder than this one, and a worktree usually has no `.env`. If no checkout has it, switch to it in this one.
 
-1. **Look first.** Run `git fetch`, then `git status -sb` in that checkout. Note the commit to update to: `git rev-parse origin/<default>`. Read the SQL of every migration that comes in: `git diff HEAD <commit> -- drizzle/`. Also run `node .claude/skills/database-migrations/scripts/pending.mjs` there, for migrations that were pending already, and read those too.
+1. **Look first.** Run `git fetch`, then `git status -sb` in that checkout. Note the commit to update to: `git rev-parse origin/<default>`. Read the SQL of every migration that comes in: `git diff HEAD <commit> -- drizzle/`. Also run `node .claude/skills/database-migrations/scripts/pending.mjs` there, for migrations that were pending already, and read those too. It exits with 1 when some are pending, which is not a failure. Only 2 means that it couldn't check: then show the error and stop.
 2. **Stop and ask, before updating anything**, when:
-   - the database isn't local. The host in `DATABASE_URL` has to be `localhost` or `127.0.0.1`. Don't print the URL.
+   - the database isn't local. `pending.mjs` has to say `Database: local`. Don't go by the text of `DATABASE_URL`, and don't print it.
    - a migration can lose data that is there: it drops a table or column, deletes rows, overwrites what users entered, or changes a type in a way that cuts values off. Say what would be lost.
    - uncommitted changes, another branch or local commits are in the way of a fast-forward. Never discard, stash or reset them.
 3. **Update both**, in that checkout and right after each other, because the new code can break until the database has the migrations. Use the commit you noted, not `git pull`: that fetches again, and could bring in migrations you didn't read.
@@ -152,7 +152,7 @@ Work in the checkout that has the default branch, which `git worktree list` show
    node .claude/skills/database-migrations/scripts/pending.mjs
    ```
 
-   Skip `migrate` when nothing is pending. Only call it applied when the last command says "Up to date". If a command fails, show the error and stop: don't edit the database by hand.
+   Skip `migrate` when nothing is pending. Only call it applied when the last command says "Up to date". If a command fails, or migrations are still pending after `migrate`, show the output and stop: don't edit the database by hand.
 
 If the merge changed `package-lock.json`, tell the user to run `npm install` there. Don't restart their dev server.
 

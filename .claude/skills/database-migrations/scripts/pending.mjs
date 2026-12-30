@@ -1,4 +1,4 @@
-// Lists the migrations in drizzle/ that the database in .env doesn't have yet. Only reads.
+// Lists the migrations in drizzle/ that the database in .env doesn't have yet, and says whether that database is local. Only reads.
 // Usage: node .claude/skills/database-migrations/scripts/pending.mjs   (run in the project root)
 // Exits with 0 when up to date, 1 when migrations are pending, 2 when it couldn't check.
 import 'dotenv/config'
@@ -8,6 +8,8 @@ import pg from 'pg'
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 })
 try {
     if(!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set')
+    // The host pg connects to. The one in the URL can be another, because ?host= replaces it.
+    console.log(`Database: ${['localhost', '127.0.0.1'].includes(client.host) ? 'local' : 'not local'}`)
     const migrations = readdirSync('drizzle').filter((name) => existsSync(`drizzle/${name}/migration.sql`)).sort()
     await client.connect()
     // A new database has no migrations table until the first migrate
