@@ -14,6 +14,8 @@ export type Checkout = {
     key: string
     // Who made it, because someone else can sign in from another tab before it is sent
     cashierId: number
+    // Null for a walk-in
+    customerId: number | null
     date: string
     lines: { itemId: number, quantity: string, price: string }[]
     total: string

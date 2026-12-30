@@ -199,6 +199,17 @@ export const receiptLineTable = pgTable('receipt_lines', {
     ...timestamps,
 }, (table) => [primaryKey({ columns: [table.receiptId, table.orderLineId] }), index().on(table.orderLineId)])
 
+export const customerTable = pgTable('customers', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: varchar({ length: 255 }).notNull(),
+    phone: varchar({ length: 50 }).notNull().default(''),
+    email: varchar({ length: 255 }).notNull().default(''),
+    address: text().notNull().default(''),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.createdById)])
+
 // What was sold at one time. History, like the stock entries it adds.
 export const saleTable = pgTable('sales', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -206,6 +217,8 @@ export const saleTable = pgTable('sales', {
     checkoutKey: uuid('checkout_key').notNull().unique(),
     // The day in the time zone of the cashier
     date: date({ mode: 'string' }).notNull(),
+    // Empty for a walk-in. A customer with sales can't be deleted.
+    customerId: integer('customer_id').references(() => customerTable.id),
     // What the customer paid, with the tax
     total: numeric({ precision: 30, scale: 2 }).notNull(),
     // The tax settings at that moment, so changing them later doesn't change this sale
@@ -220,7 +233,7 @@ export const saleTable = pgTable('sales', {
     // The cashier. Empty once that user was deleted.
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.createdById)])
+}, (table) => [index().on(table.createdById), index().on(table.customerId)])
 
 export const saleLineTable = pgTable('sale_lines', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),

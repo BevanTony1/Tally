@@ -8,12 +8,12 @@ An app for running a small business, growing into a small-scale ERP one part at 
 - **Suppliers**, **Purchase Orders** and **Receiving** are for buying. An order starts as a draft that can still be changed. Once it is ordered, what arrives is recorded in Receiving, all at once or in parts, and that adds the stock.
 - **Point of Sale** is for selling at a counter, with cash, card or an e-wallet, which it only records. A sale takes the stock out, and is refused when there isn't enough. **Sales** is the history of it, which can't be changed. Amounts are in Philippine pesos.
 - **Accounting Settings** is where the tax on sales is set: none, included in the prices or added on top. Each sale keeps the tax it was made with.
+- **Customers** can be picked in the Point of Sale, or left out for a walk-in. A cashier whose role can create customers can add one there too.
 
 Planned next, in this order:
 
-1. Customers
-2. Locations or warehouses
-3. Reports and low-stock alerts
+1. Locations or warehouses
+2. Reports and low-stock alerts
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

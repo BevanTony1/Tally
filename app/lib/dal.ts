@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, stockEntryTable, supplierTable, todoTable, userTable } from '@/db/schema'
+import { customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, stockEntryTable, supplierTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { defaultDashboardColumns } from './dashboard-grid'
@@ -379,21 +379,51 @@ export const getPosItems = cache(async() => {
         .where(await getItemFilter()).orderBy(asc(itemTable.name), asc(itemTable.id))
 })
 
+const customerColumns = {
+    id: customerTable.id, name: customerTable.name, phone: customerTable.phone,
+    email: customerTable.email, address: customerTable.address, createdBy: userTable.name
+}
+
+// By name
+export const getCustomers = cache(async() => {
+    await verifyPageAccess('/customer')
+    return db.select(customerColumns).from(customerTable).leftJoin(userTable, eq(customerTable.createdById, userTable.id)).orderBy(asc(customerTable.name), asc(customerTable.id))
+})
+
+export const getCustomer = cache(async(customerId: number) => {
+    await verifyPageAccess('/customer')
+    const [customer] = await db.select({ ...customerColumns, updatedAt: customerTable.updatedAt }).from(customerTable)
+        .leftJoin(userTable, eq(customerTable.createdById, userTable.id)).where(eq(customerTable.id, customerId)).limit(1)
+    return customer
+})
+
+export const getLatestCustomerId = cache(async() => {
+    const { userId } = await verifyPageAccess('/customer')
+    const [customer] = await db.select({ id: customerTable.id }).from(customerTable).where(eq(customerTable.createdById, userId)).orderBy(desc(customerTable.id)).limit(1)
+    return customer?.id
+})
+
+// Who the POS can sell to. Only what tells them apart, because it needs no access to the page of the customers.
+export const getPosCustomers = cache(async() => {
+    await verifyPageAccess('/pos')
+    return db.select({ id: customerTable.id, name: customerTable.name, phone: customerTable.phone }).from(customerTable).orderBy(asc(customerTable.name), asc(customerTable.id))
+})
+
 // The newest sales, with the names of the items
 export const getSales = cache(async(limit: number) => {
     await verifyPageAccess('/sale')
     return db.select({
-        id: saleTable.id, date: saleTable.date, total: saleTable.total, paymentMethod: saleTable.paymentMethod, createdBy: userTable.name,
+        id: saleTable.id, date: saleTable.date, total: saleTable.total, paymentMethod: saleTable.paymentMethod, customer: customerTable.name, createdBy: userTable.name,
         items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${saleLineTable} l where l.sale_id = "sales"."id")`
-    }).from(saleTable).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).orderBy(desc(saleTable.id)).limit(limit)
+    }).from(saleTable).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).orderBy(desc(saleTable.id)).limit(limit)
 })
 
 export const getSale = cache(async(saleId: number) => {
     await verifyPageAccess('/sale')
     const [sale] = await db.select({
         id: saleTable.id, date: saleTable.date, total: saleTable.total, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate, taxAmount: saleTable.taxAmount,
-        paymentMethod: saleTable.paymentMethod, received: saleTable.received, createdBy: userTable.name
-    }).from(saleTable).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).where(eq(saleTable.id, saleId)).limit(1)
+        paymentMethod: saleTable.paymentMethod, received: saleTable.received, customer: customerTable.name, createdBy: userTable.name
+    }).from(saleTable).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).where(eq(saleTable.id, saleId)).limit(1)
     if(!sale) return undefined
     const lines = await db.select({ id: saleLineTable.id, name: saleLineTable.name, unit: saleLineTable.unit, price: saleLineTable.price, quantity: sql<string>`trim_scale(${saleLineTable.quantity})::text` })
         .from(saleLineTable).where(eq(saleLineTable.saleId, saleId)).orderBy(asc(saleLineTable.position), asc(saleLineTable.id))

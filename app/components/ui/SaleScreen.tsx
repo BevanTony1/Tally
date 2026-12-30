@@ -8,6 +8,6 @@ import { listKeys, useList } from '@/hooks/use-list'
 export default function SaleScreen(){
     const { data, hasFailed, isLoading, reload } = useList<SaleListData>(listKeys.sales)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
-    if(!data) return <ListSkeleton label='Loading sales' columns={['Sale', 'Date', 'Items', 'Payment', 'Total', 'Cashier']}/>
+    if(!data) return <ListSkeleton label='Loading sales' columns={['Sale', 'Date', 'Customer', 'Items', 'Payment', 'Total', 'Cashier']}/>
     return <SaleList sales={data.sales} hasOlder={data.hasOlder}/>
 }
