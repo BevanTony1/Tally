@@ -1,11 +1,13 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Unit } from '@/app/lib/item-options'
 import type { RecordScope } from '@/app/lib/page-access'
 import type { OrderStatus } from '@/app/lib/purchase-options'
+import type { PaymentMethod } from '@/app/lib/sale-options'
 import type { RoleKey } from '@/app/lib/roles'
 import type { StockEntryType } from '@/app/lib/stock-options'
+import type { TaxMode } from '@/app/lib/tax-options'
 import type { Priority, TodoOrder, TodoStatus } from '@/app/lib/todo-options'
 
 // When a row was created and last modified. Drizzle sets updatedAt on every update.
@@ -75,9 +77,11 @@ export const fieldTable = pgTable('fields', {
     type: varchar({ length: 50 }).$type<FieldType>().notNull(),
     required: boolean().notNull().default(false),
     options: jsonb().$type<string[]>().notNull().default([]),
+    // Only for the fields the app itself reads, see app/lib/tax-options.ts
+    key: varchar({ length: 50 }),
     position: integer().notNull().default(0),
     ...timestamps,
-}, (table) => [unique().on(table.pageId, table.label)])
+}, (table) => [unique().on(table.pageId, table.label), unique().on(table.pageId, table.key)])
 
 // What users saved on a page. Single pages have at most one.
 export const documentTable = pgTable('documents', {
@@ -195,6 +199,43 @@ export const receiptLineTable = pgTable('receipt_lines', {
     ...timestamps,
 }, (table) => [primaryKey({ columns: [table.receiptId, table.orderLineId] }), index().on(table.orderLineId)])
 
+// What was sold at one time. History, like the stock entries it adds.
+export const saleTable = pgTable('sales', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made by the browser for each checkout, so sending the same one twice doesn't sell twice
+    checkoutKey: uuid('checkout_key').notNull().unique(),
+    // The day in the time zone of the cashier
+    date: date({ mode: 'string' }).notNull(),
+    // What the customer paid, with the tax
+    total: numeric({ precision: 30, scale: 2 }).notNull(),
+    // The tax settings at that moment, so changing them later doesn't change this sale
+    taxMode: varchar('tax_mode', { length: 50 }).$type<TaxMode>().notNull(),
+    taxName: varchar('tax_name', { length: 255 }).notNull().default(''),
+    // A percentage
+    taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('0'),
+    taxAmount: numeric('tax_amount', { precision: 30, scale: 2 }).notNull().default('0'),
+    paymentMethod: varchar('payment_method', { length: 50 }).$type<PaymentMethod>().notNull(),
+    // More than the total when there was change
+    received: numeric({ precision: 30, scale: 2 }).notNull(),
+    // The cashier. Empty once that user was deleted.
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.createdById)])
+
+export const saleLineTable = pgTable('sale_lines', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    saleId: integer('sale_id').notNull().references(() => saleTable.id, { onDelete: 'cascade' }),
+    // An item that was sold can't be deleted
+    itemId: integer('item_id').notNull().references(() => itemTable.id),
+    // These as they were at that moment
+    name: varchar({ length: 255 }).notNull(),
+    unit: varchar({ length: 50 }).$type<Unit>().notNull(),
+    price: numeric({ precision: 12, scale: 2 }).notNull(),
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    position: integer().notNull().default(0),
+    ...timestamps,
+}, (table) => [unique().on(table.saleId, table.itemId), index().on(table.itemId)])
+
 // Every change in stock. What is on hand is the sum of these, so they are never edited or deleted.
 export const stockEntryTable = pgTable('stock_entries', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -208,7 +249,9 @@ export const stockEntryTable = pgTable('stock_entries', {
     reason: varchar({ length: 255 }).notNull().default(''),
     // Only when it came in with a receipt
     receiptId: integer('receipt_id').references(() => receiptTable.id),
+    // Only when it went out with a sale
+    saleId: integer('sale_id').references(() => saleTable.id),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId)])
+}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId), index().on(table.saleId)])

@@ -12,6 +12,7 @@ import { setToast } from '@/app/lib/toast'
 import { pageIconNames, type PageIconName } from '@/app/lib/page-icons'
 import { canAddToRole, findRouteConflict, isReservedRoute } from '@/app/lib/page-routes'
 import { pageTypeNames } from '@/app/lib/page-types'
+import { accountingRoute } from '@/app/lib/tax-options'
 
 const iconSchema = z.enum(pageIconNames, 'Choose an icon from the list')
 const typeSchema = z.enum(pageTypeNames, 'Choose a type')
@@ -130,7 +131,7 @@ export async function updatePageSettings(pageId: number, prevState: PageSettings
     const error = await db.transaction(async (tx) => {
         // Locking makes two saves of the same page wait for each other, and holds back its entries
         await tx.execute(lockPages)
-        const [page] = await tx.select({ id: pagetable.id, route: pagetable.route, type: pagetable.type }).from(pagetable).where(eq(pagetable.id, parsedData.data.pageId)).for('update')
+        const [page] = await tx.select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, type: pagetable.type }).from(pagetable).where(eq(pagetable.id, parsedData.data.pageId)).for('update')
         if(!page) return 'Page does not exist'
 
         if(type === 'single' && page.type !== type){
@@ -138,6 +139,8 @@ export async function updatePageSettings(pageId: number, prevState: PageSettings
             if(documents.length > 1) return 'This page has more than one entry, so it can\'t become a single form. Delete the other entries first.'
         }
         if(type === 'multiple' && page.type !== type){
+            // The app reads its settings as one form
+            if(page.route === accountingRoute) return `${page.name} is used by the app, so it has to stay a single form`
             const pages = await tx.select({ name: pagetable.name, route: pagetable.route, type: pagetable.type }).from(pagetable).where(ne(pagetable.id, page.id))
             const conflict = findRouteConflict({ route: page.route, type }, pages)
             if(conflict) return `This page can't become a list, because its entries would use the route of ${conflict.name} (${conflict.route})`

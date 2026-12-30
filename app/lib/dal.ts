@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, rolePageTable, roleTable, sectionTable, stockEntryTable, supplierTable, todoTable, userTable } from '@/db/schema'
+import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, stockEntryTable, supplierTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { defaultDashboardColumns } from './dashboard-grid'
@@ -267,7 +267,7 @@ export const getLatestSupplierId = cache(async() => {
     return supplier?.id
 })
 
-// The same rounding as orderTotal in purchase-options.ts
+// The same rounding as lineCents in amounts.ts
 const orderTotalText = sql<string>`(select coalesce(sum(round(l.quantity * l.cost, 2)), 0.00)::text from ${purchaseOrderLineTable} l where l.order_id = "purchase_orders"."id")`
 
 // The newest orders
@@ -371,6 +371,35 @@ export const getLatestReceiptId = cache(async() => {
     return receipt?.id
 })
 
+// Everything the POS can sell, by name. Also the items without a price, so it is clear why those are missing.
+export const getPosItems = cache(async() => {
+    await verifyPageAccess('/pos')
+    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, price: itemTable.price, hasStock: itemTable.hasStock, onHand })
+        .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+        .where(await getItemFilter()).orderBy(asc(itemTable.name), asc(itemTable.id))
+})
+
+// The newest sales, with the names of the items
+export const getSales = cache(async(limit: number) => {
+    await verifyPageAccess('/sale')
+    return db.select({
+        id: saleTable.id, date: saleTable.date, total: saleTable.total, paymentMethod: saleTable.paymentMethod, createdBy: userTable.name,
+        items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${saleLineTable} l where l.sale_id = "sales"."id")`
+    }).from(saleTable).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).orderBy(desc(saleTable.id)).limit(limit)
+})
+
+export const getSale = cache(async(saleId: number) => {
+    await verifyPageAccess('/sale')
+    const [sale] = await db.select({
+        id: saleTable.id, date: saleTable.date, total: saleTable.total, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate, taxAmount: saleTable.taxAmount,
+        paymentMethod: saleTable.paymentMethod, received: saleTable.received, createdBy: userTable.name
+    }).from(saleTable).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).where(eq(saleTable.id, saleId)).limit(1)
+    if(!sale) return undefined
+    const lines = await db.select({ id: saleLineTable.id, name: saleLineTable.name, unit: saleLineTable.unit, price: saleLineTable.price, quantity: sql<string>`trim_scale(${saleLineTable.quantity})::text` })
+        .from(saleLineTable).where(eq(saleLineTable.saleId, saleId)).orderBy(asc(saleLineTable.position), asc(saleLineTable.id))
+    return { ...sale, lines }
+})
+
 export const getSections = cache(async() => {
     await verifySession()
     return db.select({ id: sectionTable.id, name: sectionTable.name }).from(sectionTable).orderBy(asc(sectionTable.name))
@@ -437,7 +466,7 @@ export const getDashboard = cache(async() => {
 // The query behind getFields, for actions that need it inside a transaction
 export function selectFields(tx: Transaction | typeof db, pageId: number){
     return tx
-        .select({ id: fieldTable.id, label: fieldTable.label, type: fieldTable.type, required: fieldTable.required, options: fieldTable.options })
+        .select({ id: fieldTable.id, label: fieldTable.label, type: fieldTable.type, required: fieldTable.required, options: fieldTable.options, key: fieldTable.key })
         .from(fieldTable)
         .where(eq(fieldTable.pageId, pageId))
         .orderBy(asc(fieldTable.position), asc(fieldTable.id))

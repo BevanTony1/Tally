@@ -1,5 +1,7 @@
 import 'server-only'
-import { getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getSections, getPurchaseOrders, getReceipts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getUserData } from './dal'
+import { db } from '@/db/index'
+import { selectTax } from './accounting'
+import { getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
 
@@ -58,6 +60,19 @@ export async function getReceiptList(){
     return { receipts: receipts.slice(0, historyLimit), hasOlder: receipts.length > historyLimit }
 }
 
+export async function getPosList(){
+    // The access check comes first
+    const { userId } = await verifyPageAccess('/pos')
+    const items = await getPosItems()
+    const [tax, sales] = await Promise.all([selectTax(db), getPageAccess('/sale')])
+    return { items, tax, userId, canOpenSales: sales !== null }
+}
+
+export async function getSaleList(){
+    const sales = await getSales(historyLimit + 1)
+    return { sales: sales.slice(0, historyLimit), hasOlder: sales.length > historyLimit }
+}
+
 export async function getPageList(){
     const [pages, sections] = await Promise.all([getPages(), getSections()])
     return { pages, sections }
@@ -89,5 +104,7 @@ export type StockListData = Awaited<ReturnType<typeof getStockList>>
 export type SupplierListData = Awaited<ReturnType<typeof getSupplierList>>
 export type PurchaseListData = Awaited<ReturnType<typeof getPurchaseList>>
 export type ReceiptListData = Awaited<ReturnType<typeof getReceiptList>>
+export type PosListData = Awaited<ReturnType<typeof getPosList>>
+export type SaleListData = Awaited<ReturnType<typeof getSaleList>>
 export type PageListData = Awaited<ReturnType<typeof getPageList>>
 export type EntryListData = Awaited<ReturnType<typeof getEntryList>>
