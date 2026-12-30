@@ -1,26 +1,16 @@
 'use client'
-import { useTransition } from 'react'
 import { Button } from '@/components/ui/button'
-import { changeOrderStatus } from '@/app/actions/purchases'
 import type { OrderStatusChange } from '@/app/lib/purchase-options'
-import { clearLists } from '@/hooks/use-list'
+import { useOrderStatus } from '@/hooks/use-order-status'
 
 type OrderStatusButtonProps = {
     orderId: number
     status: OrderStatusChange
     label: string
-    disabled?: boolean
 }
 
-export default function OrderStatusButton({ orderId, status, label, disabled }: OrderStatusButtonProps){
-    const [isPending, startChanging] = useTransition()
+export default function OrderStatusButton({ orderId, status, label }: OrderStatusButtonProps){
+    const { isPending, changeStatus } = useOrderStatus(orderId)
 
-    const handleClick = () => {
-        startChanging(async () => {
-            clearLists()
-            await changeOrderStatus(orderId, status)
-        })
-    }
-
-    return <Button type='button' variant='outline' disabled={disabled || isPending} onClick={handleClick}>{label}</Button>
+    return <Button type='button' variant='outline' disabled={isPending} onClick={() => changeStatus(status)}>{label}</Button>
 }

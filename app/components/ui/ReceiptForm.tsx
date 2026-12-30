@@ -12,6 +12,7 @@ import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import type { ReceiptFormState, ReceiptValues } from '@/app/actions/receiving'
 import { units, type Unit } from '@/app/lib/item-options'
+import { quantityPrefix } from '@/app/lib/purchase-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
@@ -50,7 +51,6 @@ export default function ReceiptForm({ action: saveAction, orders, orderId }: Rec
     // The values live in state, so skip the reset React does after a form is submitted
     return(
         <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
-            <input type='hidden' name='quantities' value={JSON.stringify(value.quantities)}/>
             <FormCard>
                 <FormHeader title='Receive a purchase order' description='Adds what arrived to the stock. This can&apos;t be changed later.'>
                     <Button type='submit' disabled={isPending}>{isPending ? 'Submitting...' : 'Submit'}</Button>
@@ -98,7 +98,7 @@ export default function ReceiptForm({ action: saveAction, orders, orderId }: Rec
                                     <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
                                     <TableCell className='text-right tabular-nums'>{line.remaining}</TableCell>
                                     <TableCell>
-                                        <Input aria-label={`Arrived now of ${line.item}`} type='text' inputMode='decimal' placeholder='0' value={value.quantities[line.id] ?? ''} onChange={(event) => change({ quantities: { ...value.quantities, [line.id]: event.target.value } }, `quantity-${line.id}`)} autoComplete='off' maxLength={14} className='min-w-20'/>
+                                        <Input name={`${quantityPrefix}${line.id}`} aria-label={`Arrived now of ${line.item}`} type='text' inputMode='decimal' placeholder='0' value={value.quantities[line.id] ?? ''} onChange={(event) => change({ quantities: { ...value.quantities, [line.id]: event.target.value } }, `quantity-${line.id}`)} autoComplete='off' maxLength={14} className='min-w-20'/>
                                     </TableCell>
                                 </TableRow>
                             ))}

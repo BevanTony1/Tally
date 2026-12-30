@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import CancelOrderButton from './CancelOrderButton'
+import DeleteOrderButton from './DeleteOrderButton'
 import DetailList from './DetailList'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
@@ -18,17 +19,19 @@ type PurchaseDetailsProps = {
         lines: { id: number, item: string, sku: string, unit: Unit, quantity: string, cost: string, received: string }[]
     }
     canEdit: boolean
+    canDelete: boolean
     canReceive: boolean
 }
 
 // An order that was placed, or a draft for users who can't edit it
-export default function PurchaseDetails({ order, canEdit, canReceive }: PurchaseDetailsProps){
+export default function PurchaseDetails({ order, canEdit, canDelete, canReceive }: PurchaseDetailsProps){
     const isOpen = openOrderStatuses.includes(order.status)
 
     return(
         <FormCard>
             <FormHeader title={`Purchase order #${order.id}`} description={<OrderStatusBadge status={order.status}/>}>
                 <ButtonGroup aria-label='Purchase order actions'>
+                    {canDelete && order.status === 'draft' && <DeleteOrderButton orderId={order.id}/>}
                     {canEdit && isOpen && <CancelOrderButton orderId={order.id}/>}
                     {canEdit && order.status === 'ordered' && <OrderStatusButton orderId={order.id} status='draft' label='Back to draft'/>}
                     {canReceive && isOpen && <Button nativeButton={false} render={<Link href={`/receiving/new?order=${order.id}`}/>}>Receive</Button>}

@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { purchaseOrderTable, receiptLineTable, receiptTable } from '@/db/schema'
 import { selectOrderLines, verifyPageAccess } from '@/app/lib/dal'
-import { openOrderStatuses, toThousandths } from '@/app/lib/purchase-options'
+import { openOrderStatuses, quantityPrefix, toThousandths } from '@/app/lib/purchase-options'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { isPositive, optionalQuantitySchema, pastDateSchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
@@ -30,18 +30,16 @@ export type ReceiptFormState = {
     inputs: ReceiptValues
 } | null
 
-function parseQuantities(text: FormDataEntryValue | null){
-    try {
-        return quantityInputsSchema.safeParse(JSON.parse(String(text))).data
-    } catch {
-        return undefined
-    }
+// Each input sends its own value, so what is on the screen is what gets saved, also when the scripts aren't loaded yet
+function parseQuantities(formData: FormData){
+    const inputs = [...formData].filter(([name]) => name.startsWith(quantityPrefix)).map(([name, value]) => [name.slice(quantityPrefix.length), value])
+    return quantityInputsSchema.safeParse(Object.fromEntries(inputs)).data
 }
 
 export async function createReceipt(prevState: ReceiptFormState, formData: FormData): Promise<ReceiptFormState> {
     const { userId } = await verifyPageAccess('/receiving', 'canCreate')
 
-    const quantityInputs = parseQuantities(formData.get('quantities'))
+    const quantityInputs = parseQuantities(formData)
     const inputs = {
         orderId: String(formData.get('orderId') ?? ''),
         date: String(formData.get('date') ?? ''),

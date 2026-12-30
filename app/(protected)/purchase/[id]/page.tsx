@@ -13,7 +13,7 @@ async function PurchaseContent({ params }: { params: Promise<{ id: string }> }){
     if(!saved) notFound()
     const { updatedAt, ...order } = saved
     if(order.status !== 'draft' || !access.canEdit){
-        return <PurchaseDetails order={order} canEdit={access.canEdit} canReceive={(await getPageAccess('/receiving'))?.canCreate ?? false}/>
+        return <PurchaseDetails order={order} canEdit={access.canEdit} canDelete={access.canDelete} canReceive={(await getPageAccess('/receiving'))?.canCreate ?? false}/>
     }
 
     const { suppliers, items } = await getOrderOptions(order.id)

@@ -8,19 +8,19 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import DatePicker from './DatePicker'
-import DeleteDialog from './DeleteDialog'
+import DeleteOrderButton from './DeleteOrderButton'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import ItemPicker from './ItemPicker'
-import OrderStatusButton from './OrderStatusButton'
 import RecordPicker from './RecordPicker'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import UndoResetButtons from './UndoResetButtons'
-import { deleteOrder, type OrderFormState } from '@/app/actions/purchases'
+import type { OrderFormState } from '@/app/actions/purchases'
 import { units, type Unit } from '@/app/lib/item-options'
 import { lineAmount, orderTotal, type OrderLineValues, type OrderValues } from '@/app/lib/purchase-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
+import { useOrderStatus } from '@/hooks/use-order-status'
 import { useToday } from '@/hooks/use-today'
 
 const emptyLine: OrderLineValues = { itemId: '', quantity: '', cost: '' }
@@ -37,6 +37,8 @@ type PurchaseFormProps = {
 
 export default function PurchaseForm({ action: saveAction, suppliers, items, order, canDelete }: PurchaseFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
+    const { isPending: isPlacing, changeStatus } = useOrderStatus(order?.id)
+    const isBusy = isPending || isPlacing
     const today = useToday()
     const { value, previous, isChanged, change, undo, reset } = useFormHistory<OrderValues>({
         saved: {
@@ -76,90 +78,86 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                     <ButtonGroup aria-label='Purchase order actions'>
                         {order && (
                             <>
-                                {canDelete && (
-                                    <DeleteDialog
-                                      title='Delete this purchase order?'
-                                      description={<>Purchase order <span className='font-medium text-foreground'>#{order.id}</span> will be deleted. This can&apos;t be undone.</>}
-                                      disabled={isPending}
-                                      onDelete={() => deleteOrder(order.id)}
-                                    />
-                                )}
-                                <UndoResetButtons canUndo={Boolean(previous) && !isPending} canReset={isChanged && !isPending} onUndo={undo} onReset={handleReset}/>
+                                {canDelete && <DeleteOrderButton orderId={order.id} disabled={isBusy}/>}
+                                <UndoResetButtons canUndo={Boolean(previous) && !isBusy} canReset={isChanged && !isBusy} onUndo={undo} onReset={handleReset}/>
                                 {/* Places what was saved, so changes have to be saved first */}
-                                <OrderStatusButton orderId={order.id} status='ordered' label='Place order' disabled={isPending || isChanged}/>
+                                <Button type='button' variant='outline' disabled={isBusy || isChanged} onClick={() => changeStatus('ordered')}>Place order</Button>
                             </>
                         )}
                         {/* A saved order can only be saved again once something changed */}
-                        <Button type='submit' disabled={isPending || (Boolean(order) && !isChanged)}>{order ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
+                        <Button type='submit' disabled={isBusy || (Boolean(order) && !isChanged)}>{order ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
                     </ButtonGroup>
                 </FormHeader>
                 {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
-                <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
-                    <div className='col-span-full grid content-start gap-2'>
-                        <Label htmlFor='order-supplier'>Supplier</Label>
-                        <RecordPicker id='order-supplier' name='supplierId' records={suppliers} getLabel={(supplier) => supplier.name} value={value.supplierId} onChange={(supplierId) => change({ supplierId })} placeholder='Search suppliers' emptyMessage='No suppliers yet. Add one on the Suppliers page.'/>
-                        {errorText('supplierId')}
+                {/* Placing the order replaces this form, so anything changed meanwhile would be lost */}
+                <div inert={isPlacing} className='contents'>
+                    <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
+                        <div className='col-span-full grid content-start gap-2'>
+                            <Label htmlFor='order-supplier'>Supplier</Label>
+                            <RecordPicker id='order-supplier' name='supplierId' records={suppliers} getLabel={(supplier) => supplier.name} value={value.supplierId} onChange={(supplierId) => change({ supplierId })} placeholder='Search suppliers' emptyMessage='No suppliers yet. Add one on the Suppliers page.'/>
+                            {errorText('supplierId')}
+                        </div>
+                        <div className='grid content-start gap-2'>
+                            <Label id='order-date-label' htmlFor='order-date'>Order date</Label>
+                            <DatePicker id='order-date' name='orderDate' labelId='order-date-label' value={value.orderDate || today || ''} onChange={(orderDate) => change({ orderDate })}/>
+                            {errorText('orderDate')}
+                        </div>
+                        <div className='grid content-start gap-2'>
+                            <Label id='order-expected-date-label' htmlFor='order-expected-date'>Expected date</Label>
+                            <DatePicker id='order-expected-date' name='expectedDate' labelId='order-expected-date-label' value={value.expectedDate} onChange={(expectedDate) => change({ expectedDate })}/>
+                            {errorText('expectedDate')}
+                        </div>
+                    </div>
+                    <div className='grid gap-3'>
+                        <div className='flex flex-wrap items-center justify-between gap-4'>
+                            <h2 className='text-sm font-medium'>Items</h2>
+                            <Button type='button' variant='outline' onClick={() => change({ lines: [...value.lines, emptyLine] })}><RiAddLine/> Add item</Button>
+                        </div>
+                        {errorText('lines')}
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableIndexHead/>
+                                    <TableHead>Item</TableHead>
+                                    <TableHead>Unit</TableHead>
+                                    <TableHead className='w-32'>Quantity</TableHead>
+                                    <TableHead className='w-36'>Cost per unit</TableHead>
+                                    <TableHead className='w-32 text-right'>Amount</TableHead>
+                                    <TableHead className='w-12'><span className='sr-only'>Remove</span></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {value.lines.map((line, index) => {
+                                    const item = items.find((item) => String(item.id) === line.itemId)
+                                    return(
+                                        <TableRow key={index}>
+                                            <TableIndexCell index={index}/>
+                                            <TableCell className='min-w-64'><ItemPicker aria-label={`Item on line ${index + 1}`} items={items} value={line.itemId} onChange={(itemId) => changeLine(index, { itemId })}/></TableCell>
+                                            <TableCell>{item && units[item.unit].label}</TableCell>
+                                            <TableCell><Input aria-label={`Quantity on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0' value={line.quantity} onChange={(event) => changeLine(index, { quantity: event.target.value }, 'quantity')} autoComplete='off' maxLength={14} className='min-w-20'/></TableCell>
+                                            <TableCell><Input aria-label={`Cost per unit on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0.00' value={line.cost} onChange={(event) => changeLine(index, { cost: event.target.value }, 'cost')} autoComplete='off' maxLength={13} className='min-w-24'/></TableCell>
+                                            <TableCell className='text-right tabular-nums'>{lineAmount(line)}</TableCell>
+                                            <TableCell>
+                                                <Button type='button' size='sm' variant='ghost' disabled={value.lines.length === 1} onClick={() => change({ lines: value.lines.filter((_, other) => other !== index) })} aria-label={`Remove line ${index + 1}`}><RiCloseLine/></Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                            <TableFooter>
+                                <TableRow>
+                                    <TableCell colSpan={5}>Total</TableCell>
+                                    <TableCell className='text-right tabular-nums'>{orderTotal(value.lines)}</TableCell>
+                                    <TableCell/>
+                                </TableRow>
+                            </TableFooter>
+                        </Table>
                     </div>
                     <div className='grid content-start gap-2'>
-                        <Label id='order-date-label' htmlFor='order-date'>Order date</Label>
-                        <DatePicker id='order-date' name='orderDate' labelId='order-date-label' value={value.orderDate || today || ''} onChange={(orderDate) => change({ orderDate })}/>
-                        {errorText('orderDate')}
+                        <Label htmlFor='order-notes'>Notes</Label>
+                        <Textarea id='order-notes' name='notes' placeholder='Anything the supplier or your team should know' value={value.notes} onChange={(event) => change({ notes: event.target.value }, 'notes')} maxLength={5000} rows={3}/>
+                        {errorText('notes')}
                     </div>
-                    <div className='grid content-start gap-2'>
-                        <Label id='order-expected-date-label' htmlFor='order-expected-date'>Expected date</Label>
-                        <DatePicker id='order-expected-date' name='expectedDate' labelId='order-expected-date-label' value={value.expectedDate} onChange={(expectedDate) => change({ expectedDate })}/>
-                        {errorText('expectedDate')}
-                    </div>
-                </div>
-                <div className='grid gap-3'>
-                    <div className='flex flex-wrap items-center justify-between gap-4'>
-                        <h2 className='text-sm font-medium'>Items</h2>
-                        <Button type='button' variant='outline' onClick={() => change({ lines: [...value.lines, emptyLine] })}><RiAddLine/> Add item</Button>
-                    </div>
-                    {errorText('lines')}
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableIndexHead/>
-                                <TableHead>Item</TableHead>
-                                <TableHead>Unit</TableHead>
-                                <TableHead className='w-32'>Quantity</TableHead>
-                                <TableHead className='w-36'>Cost per unit</TableHead>
-                                <TableHead className='w-32 text-right'>Amount</TableHead>
-                                <TableHead className='w-12'><span className='sr-only'>Remove</span></TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {value.lines.map((line, index) => {
-                                const item = items.find((item) => String(item.id) === line.itemId)
-                                return(
-                                    <TableRow key={index}>
-                                        <TableIndexCell index={index}/>
-                                        <TableCell className='min-w-64'><ItemPicker aria-label={`Item on line ${index + 1}`} items={items} value={line.itemId} onChange={(itemId) => changeLine(index, { itemId })}/></TableCell>
-                                        <TableCell>{item && units[item.unit].label}</TableCell>
-                                        <TableCell><Input aria-label={`Quantity on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0' value={line.quantity} onChange={(event) => changeLine(index, { quantity: event.target.value }, 'quantity')} autoComplete='off' maxLength={14} className='min-w-20'/></TableCell>
-                                        <TableCell><Input aria-label={`Cost per unit on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0.00' value={line.cost} onChange={(event) => changeLine(index, { cost: event.target.value }, 'cost')} autoComplete='off' maxLength={13} className='min-w-24'/></TableCell>
-                                        <TableCell className='text-right tabular-nums'>{lineAmount(line)}</TableCell>
-                                        <TableCell>
-                                            <Button type='button' size='sm' variant='ghost' disabled={value.lines.length === 1} onClick={() => change({ lines: value.lines.filter((_, other) => other !== index) })} aria-label={`Remove line ${index + 1}`}><RiCloseLine/></Button>
-                                        </TableCell>
-                                    </TableRow>
-                                )
-                            })}
-                        </TableBody>
-                        <TableFooter>
-                            <TableRow>
-                                <TableCell colSpan={5}>Total</TableCell>
-                                <TableCell className='text-right tabular-nums'>{orderTotal(value.lines)}</TableCell>
-                                <TableCell/>
-                            </TableRow>
-                        </TableFooter>
-                    </Table>
-                </div>
-                <div className='grid content-start gap-2'>
-                    <Label htmlFor='order-notes'>Notes</Label>
-                    <Textarea id='order-notes' name='notes' placeholder='Anything the supplier or your team should know' value={value.notes} onChange={(event) => change({ notes: event.target.value }, 'notes')} maxLength={5000} rows={3}/>
-                    {errorText('notes')}
                 </div>
             </FormCard>
         </form>
