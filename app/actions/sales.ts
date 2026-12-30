@@ -8,7 +8,7 @@ import { customerTable, itemTable, saleLineTable, saleTable } from '@/db/schema'
 import { selectTax } from '@/app/lib/accounting'
 import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import { getItemFilter, verifyPageAccess } from '@/app/lib/dal'
-import { paymentMethodNames, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
+import { customerGoneMessage, paymentMethodNames, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { pastDateSchema, quantitySchema } from '@/app/lib/stock-schemas'
 import { addTax } from '@/app/lib/tax-options'
@@ -29,7 +29,7 @@ const checkoutSchema = z.object({
     received: z.string().trim().max(20)
 })
 
-export type SaleResult = { success: true, sale: CompletedSale } | { success: false, message: string, isOtherCashier?: boolean }
+export type SaleResult = { success: true, sale: CompletedSale } | { success: false, message: string, isOtherCashier?: boolean, isCustomerGone?: boolean }
 
 // Thrown to undo everything, with words for the cashier
 class SaleError extends Error {}
@@ -38,6 +38,8 @@ class SaleError extends Error {}
 const otherCashierResult: SaleResult = { success: false, message: 'This sale is from another cashier. Only they can finish it.', isOtherCashier: true }
 
 class OtherCashierError extends Error {}
+
+class CustomerGoneError extends Error {}
 
 const changedMessage = 'A price, the tax or an item was changed meanwhile. Check the new total and try again.'
 
@@ -74,7 +76,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
             if(customerId !== null){
                 // Locked, so they can't be deleted until this is saved
                 const [customer] = await tx.select({ id: customerTable.id }).from(customerTable).where(eq(customerTable.id, customerId)).for('key share')
-                if(!customer) throw new SaleError('This customer no longer exists. Pick another one, or leave it empty.')
+                if(!customer) throw new CustomerGoneError()
             }
 
             // Locked in the same order as addStockEntries does, so prices and stock stay the same until this is saved
@@ -111,6 +113,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
         return { success: true, sale }
     } catch (error) {
         if(error instanceof OtherCashierError) return otherCashierResult
+        if(error instanceof CustomerGoneError) return { success: false, message: customerGoneMessage, isCustomerGone: true }
         if(error instanceof SaleError || error instanceof StockError) return { success: false, message: error.message }
         throw error
     }

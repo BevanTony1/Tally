@@ -57,11 +57,11 @@ function NewCustomer({ onAdded }: { onAdded: (customerId: number) => void }){
             setMessage('')
             try {
                 const result = await addPosCustomer({ name, phone })
-                // The picker can only show customers that are in the list
-                if(result.success) await refreshList(listKeys.pos)
+                // The picker can only show customers that are in the list, so this one is added even when loading it again fails
+                if(result.success) await refreshList<PosListData>(listKeys.pos, (data) => ({ ...data, customers: [...data.customers.filter((customer) => customer.id !== result.customer.id), result.customer] }))
                 startAdding(() => {
                     if(result.success){
-                        onAdded(result.id)
+                        onAdded(result.customer.id)
                         setIsOpen(false)
                     } else {
                         setMessage(result.message)

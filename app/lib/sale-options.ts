@@ -25,4 +25,6 @@ export type Checkout = {
     received: string
 }
 
+export const customerGoneMessage = 'This customer no longer exists. Pick another one, or leave it empty.'
+
 export type CompletedSale = { id: number, total: string, received: string, change: string, paymentMethod: PaymentMethod, isEarlier: boolean }

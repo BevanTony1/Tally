@@ -14,7 +14,7 @@ import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
 import { formatCents, formatPesos, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import type { PosListData } from '@/app/lib/list-data'
-import { paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
+import { customerGoneMessage, paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
 import { addTax, taxLabel } from '@/app/lib/tax-options'
 import { readUnfinishedSale, saveUnfinishedSale } from '@/app/lib/unfinished-sale'
 import { listKeys, refreshList, useList } from '@/hooks/use-list'
@@ -73,6 +73,7 @@ function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer 
     })
     // Someone can delete the customer while the cart is open
     const customer = customers.find((customer) => customer.id === customerId)
+    const isCustomerGone = customerId !== null && !customer && !unanswered
     const subtotal = lines.reduce((sum, { item, quantity }) => sum + (lineCents(quantity, item.price ?? '') ?? BigInt(0)), BigInt(0))
     const { total, taxAmount } = addTax(subtotal, tax)
     const receivedCents = toCents(received)
@@ -98,11 +99,17 @@ function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer 
     }
 
     const handleComplete = () => {
+        // Not sold as a walk-in without the cashier knowing
+        if(isCustomerGone){
+            setCustomerId(null)
+            setMessage(customerGoneMessage)
+            return
+        }
         checkoutKey.current ??= crypto.randomUUID()
         const checkout = unanswered ?? {
             key: checkoutKey.current,
             cashierId: userId,
-            customerId: customer?.id ?? null,
+            customerId,
             date: today ?? '',
             lines: lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, price: item.price ?? '' })),
             total: formatCents(total),
@@ -129,6 +136,7 @@ function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer 
                         setSaleCount((count) => count + 1)
                         setCompleted(result.sale)
                     } else {
+                        if(result.isCustomerGone) setCustomerId(null)
                         setMessage(result.message)
                     }
                 })
@@ -164,7 +172,7 @@ function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer 
                             {tax.mode === 'included' && <div className='flex justify-between text-muted-foreground'><dt>Includes {taxLabel(tax)}</dt><dd>{formatPesos(formatCents(taxAmount))}</dd></div>}
                         </dl>
                         <div inert={isLocked} className='contents'>
-                            <PosCustomer customers={customers} value={customer?.id ?? null} onChange={setCustomerId} isDeleted={customerId !== null && !customer && !unanswered} canAdd={canAddCustomer}/>
+                            <PosCustomer customers={customers} value={customer?.id ?? null} onChange={setCustomerId} isDeleted={isCustomerGone} canAdd={canAddCustomer}/>
                         </div>
                         <div inert={isLocked} className='contents'><PosPayment total={total} method={method} onMethodChange={setMethod} received={received} onReceivedChange={setReceived}/></div>
                         {message && <p role='alert' className='text-sm text-red-500'>{message}</p>}

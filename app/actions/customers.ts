@@ -78,7 +78,7 @@ export async function deleteCustomer(customerId: number): Promise<void> {
     redirect('/customer')
 }
 
-export type AddCustomerResult = { success: true, id: number } | { success: false, message: string }
+export type AddCustomerResult = { success: true, customer: { id: number, name: string, phone: string } } | { success: false, message: string }
 
 // Only what a cashier fills in at the counter. The rest can be added on the Customers page.
 export async function addPosCustomer(values: { name: string, phone: string }): Promise<AddCustomerResult> {
@@ -90,7 +90,7 @@ export async function addPosCustomer(values: { name: string, phone: string }): P
     const parsedData = customerSchema.pick({ name: true, phone: true }).safeParse(values)
     if(!parsedData.success) return { success: false, message: parsedData.error.issues[0].message }
 
-    const [{ id }] = await db.insert(customerTable).values({ ...parsedData.data, createdById: userId }).returning({ id: customerTable.id })
+    const [customer] = await db.insert(customerTable).values({ ...parsedData.data, createdById: userId }).returning({ id: customerTable.id, name: customerTable.name, phone: customerTable.phone })
     revalidatePath('/', 'layout')
-    return { success: true, id }
+    return { success: true, customer }
 }
