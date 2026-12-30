@@ -1,19 +1,23 @@
 import { toPageType } from './page-types'
 
 // Pages with a screen written in code, so fields don't apply to them
-const listRoutes = ['/todo', '/page', '/user', '/role', '/item', '/stock', '/location', '/transfer', '/supplier', '/purchase', '/receiving', '/customer', '/sale']
-// These can be in the sidebar
-const mainRoutes = ['/dashboard', '/low-stock', '/report', '/pos', '/accounting', ...listRoutes]
-const builtInRoutes = [...mainRoutes, '/dashboard/edit', '/profile', '/signin', '/signup']
+const listRoutes = ['/todo', '/page', '/user', '/role', '/item', '/stock', '/location', '/transfer', '/supplier', '/purchase', '/receiving', '/customer', '/sale'] as const
+// These can be in the sidebar. Each one needs an explanation in help-texts.ts.
+const mainRoutes = ['/dashboard', '/knowledge-base', '/low-stock', '/report', '/pos', '/accounting', ...listRoutes] as const
+const builtInRoutes: string[] = [...mainRoutes, '/dashboard/edit', '/profile', '/signin', '/signup']
+
+export type MainRoute = typeof mainRoutes[number]
+
+export const isMainRoute = (route: string): route is MainRoute => mainRoutes.some((mainRoute) => mainRoute === route)
 
 // The lists also own the level below them, like /page/new and the settings of a page at /page/2
-export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || (/^\/[^/]+\/[^/]+$/.test(route) && listRoutes.includes(route.slice(0, route.lastIndexOf('/'))))
+export const isBuiltInRoute = (route: string) => builtInRoutes.includes(route) || (/^\/[^/]+\/[^/]+$/.test(route) && listRoutes.some((listRoute) => listRoute === route.slice(0, route.lastIndexOf('/'))))
 
 // Routes a new page can't have, because another screen would open instead. The main screens are left out, so they can be added to the sidebar.
-export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !mainRoutes.includes(route)
+export const isReservedRoute = (route: string) => isBuiltInRoute(route) && !isMainRoute(route)
 
 // Everyone can open these, whatever their role
-export const isOpenToEveryone = (route: string) => route === '/dashboard'
+export const isOpenToEveryone = (route: string) => ['/dashboard', '/knowledge-base'].includes(route)
 
 // Only for super admins. These can't be added to a role, because whoever opens them could give themselves every page.
 export const isSuperAdminRoute = (route: string) => ['/user', '/role'].includes(route)

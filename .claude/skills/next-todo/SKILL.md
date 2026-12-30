@@ -63,13 +63,14 @@ A description is a wish list, not a finished design. It describes what to build:
 - Leave uncommitted changes that were already there alone.
 - Follow the approved plan and `AGENTS.md`. Use `form-screens` for forms, `shadcn` for components and `database-migrations` when `db/schema.ts` changes.
 - A new page needs its access handled as well, the way the existing pages do it.
+- Add or update the explanation in the Knowledge base (`app/lib/help-texts.ts`), as `AGENTS.md` says.
 - If the plan turns out to be wrong, say so and agree on the change first.
 
 ## 5. Check it and open a PR
 
 - Run `npx tsc --noEmit`, `npm run lint` and `npm run build`, and try the change in the running app. Report what failed or wasn't tested.
 - Update the roadmap in `README.md` if this finishes a step.
-- Commit, push and open a PR. When continuing one, push to it and update its description instead of opening another. The user asking for the todo covers this. Put `Todo: <subject>` on its own line in the description.
+- Commit, push and open a PR, assigned to its author (`--assignee @me`). When continuing one, push to it and update its description instead of opening another. The user asking for the todo covers this. Put `Todo: <subject>` on its own line in the description.
 - Then follow the `coderabbit-review` skill, which also decides about merging, and updates the local default branch and database after it.
 
 ## 6. Tick it off

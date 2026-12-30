@@ -10,12 +10,14 @@ import { isSuperAdmin, verifyAdmin } from '@/app/lib/dal'
 import { fullAccess, toPageAccess } from '@/app/lib/page-access'
 import { setToast } from '@/app/lib/toast'
 import { pageIconNames, type PageIconName } from '@/app/lib/page-icons'
-import { canAddToRole, findRouteConflict, isReservedRoute } from '@/app/lib/page-routes'
+import { canAddToRole, findRouteConflict, isBuiltInRoute, isReservedRoute } from '@/app/lib/page-routes'
 import { pageTypeNames } from '@/app/lib/page-types'
 import { accountingRoute } from '@/app/lib/tax-options'
 
 const iconSchema = z.enum(pageIconNames, 'Choose an icon from the list')
 const typeSchema = z.enum(pageTypeNames, 'Choose a type')
+// Forms send line breaks as \r\n
+const descriptionSchema = z.string().transform((text) => text.replaceAll('\r\n', '\n').trim()).pipe(z.string().max(2000, 'Use at most 2000 characters'))
 
 // Holds back other changes to pages until the transaction ends, so their routes and types can be checked first
 const lockPages = sql`lock table ${pagetable} in share row exclusive mode`
@@ -25,14 +27,15 @@ const createPageSchema = z.object({
     route: z.string().trim().max(255, 'Route is too long').regex(/^(\/[\w-]+)+$/, 'Route must look like /dashboard'),
     sectionId: z.string('Section is required').regex(/^\d{1,9}$/, 'Section is required').transform(Number),
     icon: iconSchema,
-    type: typeSchema
+    type: typeSchema,
+    description: descriptionSchema.default('')
 })
 
 type PageFormState = {
     success: boolean
     message?: string
-    errors?: { name?: string[], route?: string[], sectionId?: string[], icon?: string[], type?: string[] }
-    inputs?: { name: string, route: string, type: string }
+    errors?: { name?: string[], route?: string[], sectionId?: string[], icon?: string[], type?: string[], description?: string[] }
+    inputs?: { name: string, route: string, type: string, description: string }
 } | null
 
 export async function createPage(prevState: PageFormState, formData: FormData): Promise<PageFormState> {
@@ -40,13 +43,15 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
     const canOpenEveryPage = await isSuperAdmin()
 
     const rawData = Object.fromEntries(formData)
-    const inputs = { name: String(rawData.name ?? ''), route: String(rawData.route ?? ''), type: String(rawData.type ?? '') }
+    const inputs = { name: String(rawData.name ?? ''), route: String(rawData.route ?? ''), type: String(rawData.type ?? ''), description: String(rawData.description ?? '') }
     const parsedData = createPageSchema.safeParse(rawData)
     if(!parsedData.success){
         return { success: false, errors: z.flattenError(parsedData.error).fieldErrors, inputs }
     }
 
     const { name, route, sectionId, icon, type } = parsedData.data
+    // The app explains its own pages
+    const description = isBuiltInRoute(route) ? '' : parsedData.data.description
     if(isReservedRoute(route)){
         return { success: false, errors: { route: ['This route is already used by the app'] }, inputs }
     }
@@ -63,7 +68,7 @@ export async function createPage(prevState: PageFormState, formData: FormData): 
         const conflict = findRouteConflict({ route, type }, pages)
         if(conflict) return { conflict }
 
-        const [page] = await tx.insert(pagetable).values({ name, route, sectionId, icon, type, position }).onConflictDoNothing().returning({ id: pagetable.id })
+        const [page] = await tx.insert(pagetable).values({ name, route, sectionId, icon, type, description, position }).onConflictDoNothing().returning({ id: pagetable.id })
         // Something to fill in, so a list has a table and a create form and a single page has a form
         if(page) await tx.insert(fieldTable).values({ pageId: page.id, label: 'Name', type: 'text', required: true })
         // Otherwise whoever made the page couldn't open it. Other roles get it on the Roles screen.
@@ -110,20 +115,24 @@ export async function updatePageIcon(pageId: number, icon: PageIconName): Promis
 
 const updatePageSettingsSchema = z.object({
     pageId: z.int().positive().max(2147483647),
-    type: typeSchema
+    type: typeSchema,
+    // Missing for pages the app explains itself
+    description: descriptionSchema.optional()
 })
 
 export type PageSettingsState = {
     message?: string
     type?: string
+    description?: string
 } | null
 
 export async function updatePageSettings(pageId: number, prevState: PageSettingsState, formData: FormData): Promise<PageSettingsState> {
     await verifyAdmin()
 
-    const parsedData = updatePageSettingsSchema.safeParse({ pageId, type: formData.get('type') })
+    const inputs = { type: String(formData.get('type') ?? ''), description: String(formData.get('description') ?? '') }
+    const parsedData = updatePageSettingsSchema.safeParse({ pageId, type: formData.get('type'), description: formData.get('description') ?? undefined })
     if(!parsedData.success){
-        return { message: 'Could not save the settings' }
+        return { message: z.flattenError(parsedData.error).fieldErrors.description?.[0] ?? 'Could not save the settings', ...inputs }
     }
 
     const { type } = parsedData.data
@@ -131,7 +140,7 @@ export async function updatePageSettings(pageId: number, prevState: PageSettings
     const error = await db.transaction(async (tx) => {
         // Locking makes two saves of the same page wait for each other, and holds back its entries
         await tx.execute(lockPages)
-        const [page] = await tx.select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, type: pagetable.type }).from(pagetable).where(eq(pagetable.id, parsedData.data.pageId)).for('update')
+        const [page] = await tx.select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, type: pagetable.type, description: pagetable.description }).from(pagetable).where(eq(pagetable.id, parsedData.data.pageId)).for('update')
         if(!page) return 'Page does not exist'
 
         if(type === 'single' && page.type !== type){
@@ -147,10 +156,11 @@ export async function updatePageSettings(pageId: number, prevState: PageSettings
         }
 
         // Only touch what changed, so the rest keeps its modified date
-        if(page.type !== type) await tx.update(pagetable).set({ type }).where(eq(pagetable.id, page.id))
+        const description = isBuiltInRoute(page.route) ? page.description : parsedData.data.description ?? page.description
+        if(page.type !== type || page.description !== description) await tx.update(pagetable).set({ type, description }).where(eq(pagetable.id, page.id))
     })
     if(error){
-        return { message: error, type }
+        return { message: error, ...inputs }
     }
 
     revalidatePath('/', 'layout')

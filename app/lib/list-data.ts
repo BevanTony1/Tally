@@ -4,6 +4,7 @@ import { selectTax } from './accounting'
 import { hasSeveralLocations } from './location-options'
 import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
+import type { getHelp } from './help'
 import { isListPage } from './page-routes'
 import { parseReportQuery } from './report-options'
 import { getReport, type getReportOptions } from './reports'
@@ -129,6 +130,7 @@ export async function getEntryList(path: string, pageNumber: number){
 }
 
 export type DashboardListData = Awaited<ReturnType<typeof getDashboardList>>
+export type HelpData = Awaited<ReturnType<typeof getHelp>>
 export type TodoListData = Awaited<ReturnType<typeof getTodoList>>
 export type ItemListData = Awaited<ReturnType<typeof getItemList>>
 export type LowStockListData = Awaited<ReturnType<typeof getLowStockList>>

@@ -54,3 +54,16 @@ Whenever a change touches `db/schema.ts`, or code that depends on new or renamed
    - Also without asking, right after a PR was merged into the default branch: update that branch locally and apply its migrations, if the database is local and no migration can lose data that is there. Step 8 of the `coderabbit-review` skill says how.
    - Ask first in every other case, such as dropping, renaming or changing the type of something, adding a constraint to an existing table, changing existing rows, or a database that isn't local. Say what it changes and that the app can break until then. If you're not sure, ask.
 6. Commit the migration together with the code that needs it.
+
+## Knowledge base
+
+The Knowledge base page explains to users what every page is for. Every change that users notice also updates its explanation in `app/lib/help-texts.ts`, in the same PR.
+
+- A new page needs an entry there. The type check fails without one.
+- A new feature, button or rule on a page belongs in the tasks or notes of that page, and in `helpFlows` when it changes how pages work together.
+- Read the screen while writing: use the names of the buttons and fields as they are shown, and only describe what works now.
+- Add `needs` or `pages` to everything that not everyone can do, or that names another page, so people only read what applies to them.
+
+## Pull requests
+
+Assign every PR to its author when opening it: `gh pr create --assignee @me`.

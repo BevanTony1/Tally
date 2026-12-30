@@ -521,7 +521,7 @@ export const getSections = cache(async() => {
 export const getPages = cache(async() => {
     await verifySession()
     return db
-        .select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type, sectionId: sectionTable.id, section: sectionTable.name })
+        .select({ id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type, description: pagetable.description, sectionId: sectionTable.id, section: sectionTable.name })
         .from(pagetable)
         .innerJoin(sectionTable, eq(pagetable.sectionId, sectionTable.id))
         .orderBy(asc(pagetable.id))
