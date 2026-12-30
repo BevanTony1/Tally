@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import ListError from './ListError'
+import LocationField from './LocationField'
 import PosCart, { changeQuantity, type CartLine } from './PosCart'
 import PosCustomer from './PosCustomer'
 import PosItems, { type PosItem } from './PosItems'
@@ -14,6 +15,8 @@ import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
 import { formatCents, formatPesos, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import type { PosListData } from '@/app/lib/list-data'
+import { hasSeveralLocations } from '@/app/lib/location-options'
+import { readPosLocation, savePosLocation } from '@/app/lib/pos-location'
 import { customerGoneMessage, paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
 import { addTax, taxLabel } from '@/app/lib/tax-options'
 import { readUnfinishedSale, saveUnfinishedSale } from '@/app/lib/unfinished-sale'
@@ -38,7 +41,7 @@ export default function PosScreen(){
     return <Register key={data.userId} {...data}/>
 }
 
-function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer }: PosListData){
+function Register({ items: allItems, customers, locations, tax, userId, canOpenSales, canAddCustomer }: PosListData){
     // Only there when the page was reloaded or left before the outcome was known
     const [unfinished] = useState(() => readUnfinishedSale(userId))
     // The items as they were when they were added. The prices and stock on screen come from the list, so they stay up to date.
@@ -46,6 +49,10 @@ function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer 
         const item = unfinished.items.find((item) => item.id === itemId)
         return item ? [{ item, quantity }] : []
     }) ?? [])
+    // An unfinished sale stays where it was
+    const [chosenLocationId, setChosenLocationId] = useState(() => unfinished?.checkout.locationId ?? readPosLocation())
+    const location = hasSeveralLocations(locations) ? locations.find((location) => location.id === chosenLocationId) : locations[0]
+    const items = allItems.map((item) => ({ ...item, onHand: location ? item.stock[location.id] ?? '0' : '0' }))
     const [customerId, setCustomerId] = useState<number | null>(unfinished?.checkout.customerId ?? null)
     const [method, setMethod] = useState<PaymentMethod>(unfinished?.checkout.paymentMethod ?? 'cash')
     const [received, setReceived] = useState(unfinished?.checkout.received ?? '')
@@ -79,13 +86,19 @@ function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer 
     const receivedCents = toCents(received)
     const isPaid = method !== 'cash' || (receivedCents !== null && receivedCents >= total)
     const isLocked = isPending || unanswered !== null
-    const canComplete = lines.length > 0 && lines.every((line) => line.problem === null) && isPaid && !isPending
+    const canComplete = location !== undefined && lines.length > 0 && lines.every((line) => line.problem === null) && isPaid && !isPending
 
     const addItem = (item: PosItem) => {
         setMessage('')
         setCart((cart) => cart.some((line) => line.item.id === item.id)
             ? cart.map((line) => line.item.id === item.id ? { ...line, quantity: changeQuantity(line.quantity, 1) } : line)
             : [...cart, { item, quantity: '1' }])
+    }
+    const changeLocation = (id: string) => {
+        if(id === '') return
+        setMessage('')
+        setChosenLocationId(Number(id))
+        savePosLocation(Number(id))
     }
     const setQuantity = (itemId: number, quantity: string) => setCart((cart) => cart.map((line) => line.item.id === itemId ? { ...line, quantity } : line))
     const removeItem = (itemId: number) => setCart((cart) => cart.filter((line) => line.item.id !== itemId))
@@ -109,6 +122,7 @@ function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer 
         const checkout = unanswered ?? {
             key: checkoutKey.current,
             cashierId: userId,
+            locationId: location?.id ?? null,
             customerId,
             date: today ?? '',
             lines: lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, price: item.price ?? '' })),
@@ -151,10 +165,17 @@ function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer 
 
     return(
         // Beside each other when there is room, which also depends on the sidebar
-        <div className='@container'>
+        <div className='@container flex flex-col gap-4'>
+            {hasSeveralLocations(locations) && (
+                <div inert={isLocked} className='max-w-md'>
+                    <LocationField id='pos-location' label='Selling at' locations={locations} value={location ? String(location.id) : ''} onChange={changeLocation}>
+                        {!location && <p className='text-sm text-muted-foreground'>Choose where you are selling first. This device remembers it.</p>}
+                    </LocationField>
+                </div>
+            )}
             <div className='grid items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_20rem] @5xl:grid-cols-[minmax(0,1fr)_24rem]'>
                 {/* What is being paid for can't change until the answer is there */}
-                <div inert={isLocked} className='contents'><PosItems key={saleCount} items={items} onAdd={addItem} searchRef={searchRef}/></div>
+                <div inert={isLocked} className='contents'>{location ? <PosItems key={saleCount} items={items} onAdd={addItem} searchRef={searchRef}/> : <div className='hidden @2xl:block'/>}</div>
                 <section aria-label='Cart' inert={isPending} className='@2xl:sticky @2xl:top-4'>
                     <FormCard>
                         <FormHeader title='New sale'>

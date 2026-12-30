@@ -8,6 +8,7 @@ import { customerTable, itemTable, saleLineTable, saleTable } from '@/db/schema'
 import { selectTax } from '@/app/lib/accounting'
 import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import { getItemFilter, verifyPageAccess } from '@/app/lib/dal'
+import { findLocation } from '@/app/lib/locations'
 import { customerGoneMessage, paymentMethodNames, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { pastDateSchema, quantitySchema } from '@/app/lib/stock-schemas'
@@ -18,7 +19,8 @@ const amountSchema = z.string().regex(/^\d{1,27}(\.\d{1,2})?$/)
 const checkoutSchema = z.object({
     key: z.uuid(),
     cashierId: z.int(),
-    // Not sent by a checkout that was kept in the browser from before there were customers
+    // These two aren't sent by a checkout that was kept in the browser from before there were locations and customers
+    locationId: z.int().positive().max(2147483647).nullable().default(null),
     customerId: z.int().positive().max(2147483647).nullable().default(null),
     date: pastDateSchema,
     lines: z.array(z.object({ itemId: z.int().positive().max(2147483647), quantity: quantitySchema, price: amountSchema })).min(1, 'Add at least one item').max(500, 'Too many items for one sale')
@@ -52,7 +54,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
         // Only these can go wrong on the screen
         return { success: false, message: path[0] === 'lines' && (path.length === 1 || path[2] === 'quantity') ? message : 'Could not complete the sale' }
     }
-    const { key, cashierId, customerId, date, lines, paymentMethod, ...shown } = parsedData.data
+    const { key, cashierId, locationId, customerId, date, lines, paymentMethod, ...shown } = parsedData.data
     if(cashierId !== userId) return otherCashierResult
     const itemFilter = await getItemFilter()
 
@@ -60,19 +62,20 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
         const sale = await db.transaction(async (tx): Promise<CompletedSale> => {
             // The same checkout can arrive twice, when the answer to the first one got lost. The second one waits here for the first.
             await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
-            const [earlier] = await tx.select({ id: saleTable.id, total: saleTable.total, received: saleTable.received, paymentMethod: saleTable.paymentMethod, customerId: saleTable.customerId, createdById: saleTable.createdById })
+            const [earlier] = await tx.select({ id: saleTable.id, total: saleTable.total, received: saleTable.received, paymentMethod: saleTable.paymentMethod, customerId: saleTable.customerId, locationId: saleTable.locationId, createdById: saleTable.createdById })
                 .from(saleTable).where(eq(saleTable.checkoutKey, key)).limit(1)
             if(earlier){
                 if(earlier.createdById !== userId) throw new OtherCashierError()
                 const { id, total, received } = earlier
                 // After changing the cart it is another sale, so don't pretend that one went through
                 const earlierLines = await tx.select({ itemId: saleLineTable.itemId, quantity: saleLineTable.quantity }).from(saleLineTable).where(eq(saleLineTable.saleId, id))
-                const isSame = earlier.customerId === customerId && earlier.paymentMethod === paymentMethod && (paymentMethod !== 'cash' || toCents(received) === toCents(shown.received)) && earlierLines.length === lines.length
+                const isSame = (locationId === null || earlier.locationId === locationId) && earlier.customerId === customerId && earlier.paymentMethod === paymentMethod && (paymentMethod !== 'cash' || toCents(received) === toCents(shown.received)) && earlierLines.length === lines.length
                     && lines.every((line) => earlierLines.some(({ itemId, quantity }) => itemId === line.itemId && toThousandths(quantity) === toThousandths(line.quantity)))
                 if(!isSame) throw new SaleError(`Sale #${id} already went through before you changed this. Press Clear, and only sell what is not in it yet.`)
                 return { id, total, received, change: formatCents(toCents(received)! - toCents(total)!), paymentMethod: earlier.paymentMethod, isEarlier: true }
             }
 
+            const location = await findLocation(tx, locationId)
             if(customerId !== null){
                 // Locked, so they can't be deleted until this is saved
                 const [customer] = await tx.select({ id: customerTable.id }).from(customerTable).where(eq(customerTable.id, customerId)).for('key share')
@@ -98,13 +101,13 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
             if(received < total) throw new SaleError('The amount received is less than the total')
 
             const [{ id }] = await tx.insert(saleTable).values({
-                checkoutKey: key, customerId, date, total: formatCents(total), taxMode: tax.mode, taxName: tax.name, taxRate: tax.rate, taxAmount: formatCents(taxAmount),
+                checkoutKey: key, locationId: location.id, customerId, date, total: formatCents(total), taxMode: tax.mode, taxName: tax.name, taxRate: tax.rate, taxAmount: formatCents(taxAmount),
                 paymentMethod, received: formatCents(received), createdById: userId
             }).returning({ id: saleTable.id })
             await tx.insert(saleLineTable).values(sold.map((line, position) => ({ saleId: id, itemId: line.id, name: line.name, unit: line.unit, price: line.price, quantity: line.quantity, position })))
             // Services can be sold too, but have no stock
             await addStockEntries(tx, sold.filter((line) => line.hasStock).map((line) => ({
-                itemId: line.id, type: 'sale' as const, quantity: `-${line.quantity}`, date, reason: `Sale #${id}`, saleId: id, createdById: userId
+                itemId: line.id, locationId: location.id, type: 'sale' as const, quantity: `-${line.quantity}`, date, reason: `Sale #${id}`, saleId: id, createdById: userId
             })))
             return { id, total: formatCents(total), received: formatCents(received), change: formatCents(received - total), paymentMethod, isEarlier: false }
         })

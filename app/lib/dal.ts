@@ -4,9 +4,11 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, stockEntryTable, supplierTable, todoTable, userTable } from '@/db/schema'
+import { customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import type { StockByLocation } from './location-options'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { defaultDashboardColumns } from './dashboard-grid'
 import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction } from './page-access'
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
@@ -185,6 +187,9 @@ export const visibleItem = (itemId: number | undefined, userId: number, access: 
 // How much of an item there is, without zeros at the end, like 12 or 2.5
 const onHand = sql<string>`(select trim_scale(coalesce(sum(s.quantity), 0))::text from ${stockEntryTable} s where s.item_id = "items"."id")`
 
+// The same for each location that ever had some
+const stockByLocation = sql<StockByLocation>`(select coalesce(json_object_agg(t.location_id, t.quantity), '{}'::json) from (select s.location_id, trim_scale(sum(s.quantity))::text as quantity from ${stockEntryTable} s where s.item_id = "items"."id" group by s.location_id) t)`
+
 const itemColumns = {
     id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, category: itemTable.category, price: itemTable.price,
     hasStock: itemTable.hasStock, description: itemTable.description, createdBy: userTable.name, onHand: onHand
@@ -200,7 +205,7 @@ export const getItems = cache(async(limit?: number) => {
 
 export const getItem = cache(async(itemId: number) => {
     const { userId, access } = await verifyPageAccess('/item')
-    const [item] = await db.select({ ...itemColumns, updatedAt: itemTable.updatedAt }).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+    const [item] = await db.select({ ...itemColumns, stock: stockByLocation, updatedAt: itemTable.updatedAt }).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(visibleItem(itemId, userId, access)).limit(1)
     return item
 })
@@ -219,9 +224,9 @@ export const getItemFilter = cache(async() => {
 })
 
 // The items that stock can be added to or taken from, by name
-export const getStockItems = cache(async() => {
-    await verifyPageAccess('/stock', 'canCreate')
-    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, onHand })
+export const getStockItems = cache(async(route: '/stock' | '/transfer') => {
+    await verifyPageAccess(route, 'canCreate')
+    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, onHand, stock: stockByLocation })
         .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(and(eq(itemTable.hasStock, true), await getItemFilter())).orderBy(asc(itemTable.name), asc(itemTable.id))
 })
@@ -231,8 +236,8 @@ export const getStockEntries = cache(async(limit: number) => {
     await verifyPageAccess('/stock')
     return db.select({
         id: stockEntryTable.id, type: stockEntryTable.type, quantity: sql<string>`trim_scale(${stockEntryTable.quantity})::text`, date: stockEntryTable.date,
-        reason: stockEntryTable.reason, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, createdBy: userTable.name
-    }).from(stockEntryTable).innerJoin(itemTable, eq(stockEntryTable.itemId, itemTable.id)).leftJoin(userTable, eq(stockEntryTable.createdById, userTable.id))
+        reason: stockEntryTable.reason, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, location: locationTable.name, createdBy: userTable.name
+    }).from(stockEntryTable).innerJoin(itemTable, eq(stockEntryTable.itemId, itemTable.id)).innerJoin(locationTable, eq(stockEntryTable.locationId, locationTable.id)).leftJoin(userTable, eq(stockEntryTable.createdById, userTable.id))
         .where(await getItemFilter()).orderBy(desc(stockEntryTable.id)).limit(limit)
 })
 
@@ -241,6 +246,69 @@ export const getLatestStockEntryId = cache(async() => {
     const { userId } = await verifyPageAccess('/stock')
     const [entry] = await db.select({ id: stockEntryTable.id }).from(stockEntryTable).where(eq(stockEntryTable.createdById, userId)).orderBy(desc(stockEntryTable.id)).limit(1)
     return entry?.id
+})
+
+// Everyone who works with stock can choose from all of them. Only names, so it needs no access to the page of the locations.
+export const getLocationOptions = cache(async() => {
+    await verifySession()
+    return db.select({ id: locationTable.id, name: locationTable.name }).from(locationTable).orderBy(asc(locationTable.name), asc(locationTable.id))
+})
+
+const locationColumns = { id: locationTable.id, name: locationTable.name, address: locationTable.address, createdBy: userTable.name }
+
+// By name
+export const getLocations = cache(async() => {
+    await verifyPageAccess('/location')
+    return db.select(locationColumns).from(locationTable).leftJoin(userTable, eq(locationTable.createdById, userTable.id)).orderBy(asc(locationTable.name), asc(locationTable.id))
+})
+
+export const getLocation = cache(async(locationId: number) => {
+    await verifyPageAccess('/location')
+    const [location] = await db.select({ ...locationColumns, updatedAt: locationTable.updatedAt }).from(locationTable)
+        .leftJoin(userTable, eq(locationTable.createdById, userTable.id)).where(eq(locationTable.id, locationId)).limit(1)
+    return location
+})
+
+export const getLatestLocationId = cache(async() => {
+    const { userId } = await verifyPageAccess('/location')
+    const [location] = await db.select({ id: locationTable.id }).from(locationTable).where(eq(locationTable.createdById, userId)).orderBy(desc(locationTable.id)).limit(1)
+    return location?.id
+})
+
+const fromLocation = alias(locationTable, 'from_location')
+const toLocation = alias(locationTable, 'to_location')
+const transferColumns = { id: transferTable.id, date: transferTable.date, from: fromLocation.name, to: toLocation.name, note: transferTable.note, createdBy: userTable.name }
+
+// The lines of a transfer with items the user can see, like in the stock entries. A transfer without any of those is hidden.
+const visibleTransferLine = async() => sql`l.transfer_id = "transfers"."id" and ${await getItemFilter() ?? sql`true`}`
+
+// The newest transfers, with the names of the items
+export const getTransfers = cache(async(limit: number) => {
+    await verifyPageAccess('/transfer')
+    const visibleLine = await visibleTransferLine()
+    return db.select({
+        ...transferColumns,
+        items: sql<string>`(select string_agg(${itemTable.name}, ', ' order by l.position, l.id) from ${transferLineTable} l join ${itemTable} on ${itemTable.id} = l.item_id where ${visibleLine})`
+    }).from(transferTable).innerJoin(fromLocation, eq(transferTable.fromId, fromLocation.id)).innerJoin(toLocation, eq(transferTable.toId, toLocation.id))
+        .leftJoin(userTable, eq(transferTable.createdById, userTable.id))
+        .where(sql`exists (select 1 from ${transferLineTable} l join ${itemTable} on ${itemTable.id} = l.item_id where ${visibleLine})`).orderBy(desc(transferTable.id)).limit(limit)
+})
+
+export const getTransfer = cache(async(transferId: number) => {
+    await verifyPageAccess('/transfer')
+    const [transfer] = await db.select(transferColumns).from(transferTable).innerJoin(fromLocation, eq(transferTable.fromId, fromLocation.id)).innerJoin(toLocation, eq(transferTable.toId, toLocation.id))
+        .leftJoin(userTable, eq(transferTable.createdById, userTable.id)).where(eq(transferTable.id, transferId)).limit(1)
+    if(!transfer) return undefined
+    const lines = await db.select({ id: transferLineTable.id, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, quantity: sql<string>`trim_scale(${transferLineTable.quantity})::text` })
+        .from(transferLineTable).innerJoin(itemTable, eq(transferLineTable.itemId, itemTable.id)).where(and(eq(transferLineTable.transferId, transferId), await getItemFilter())).orderBy(asc(transferLineTable.position), asc(transferLineTable.id))
+    // Not found when the user can't see any of the items
+    return lines.length === 0 ? undefined : { ...transfer, lines }
+})
+
+export const getLatestTransferId = cache(async() => {
+    const { userId } = await verifyPageAccess('/transfer')
+    const [transfer] = await db.select({ id: transferTable.id }).from(transferTable).where(eq(transferTable.createdById, userId)).orderBy(desc(transferTable.id)).limit(1)
+    return transfer?.id
 })
 
 const supplierColumns = {
@@ -341,7 +409,7 @@ export const getOpenOrders = cache(async() => {
 })
 
 const receiptColumns = {
-    id: receiptTable.id, orderId: receiptTable.orderId, supplier: supplierTable.name, date: receiptTable.date, note: receiptTable.note, createdBy: userTable.name
+    id: receiptTable.id, orderId: receiptTable.orderId, supplier: supplierTable.name, date: receiptTable.date, location: locationTable.name, note: receiptTable.note, createdBy: userTable.name
 }
 
 // The newest receipts, with the names of the items
@@ -351,13 +419,13 @@ export const getReceipts = cache(async(limit: number) => {
         ...receiptColumns,
         items: sql<string>`(select string_agg(i.name, ', ' order by l.position, l.id) from ${receiptLineTable} r join ${purchaseOrderLineTable} l on l.id = r.order_line_id join ${itemTable} i on i.id = l.item_id where r.receipt_id = "receipts"."id")`
     }).from(receiptTable).innerJoin(purchaseOrderTable, eq(receiptTable.orderId, purchaseOrderTable.id)).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
-        .leftJoin(userTable, eq(receiptTable.createdById, userTable.id)).orderBy(desc(receiptTable.id)).limit(limit)
+        .innerJoin(locationTable, eq(receiptTable.locationId, locationTable.id)).leftJoin(userTable, eq(receiptTable.createdById, userTable.id)).orderBy(desc(receiptTable.id)).limit(limit)
 })
 
 export const getReceipt = cache(async(receiptId: number) => {
     await verifyPageAccess('/receiving')
     const [receipt] = await db.select(receiptColumns).from(receiptTable).innerJoin(purchaseOrderTable, eq(receiptTable.orderId, purchaseOrderTable.id)).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
-        .leftJoin(userTable, eq(receiptTable.createdById, userTable.id)).where(eq(receiptTable.id, receiptId)).limit(1)
+        .innerJoin(locationTable, eq(receiptTable.locationId, locationTable.id)).leftJoin(userTable, eq(receiptTable.createdById, userTable.id)).where(eq(receiptTable.id, receiptId)).limit(1)
     if(!receipt) return undefined
     const lines = await db.select({ id: purchaseOrderLineTable.id, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, quantity: sql<string>`trim_scale(${receiptLineTable.quantity})::text` })
         .from(receiptLineTable).innerJoin(purchaseOrderLineTable, eq(receiptLineTable.orderLineId, purchaseOrderLineTable.id)).innerJoin(itemTable, eq(purchaseOrderLineTable.itemId, itemTable.id))
@@ -374,7 +442,7 @@ export const getLatestReceiptId = cache(async() => {
 // Everything the POS can sell, by name. Also the items without a price, so it is clear why those are missing.
 export const getPosItems = cache(async() => {
     await verifyPageAccess('/pos')
-    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, price: itemTable.price, hasStock: itemTable.hasStock, onHand })
+    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, price: itemTable.price, hasStock: itemTable.hasStock, onHand, stock: stockByLocation })
         .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(await getItemFilter()).orderBy(asc(itemTable.name), asc(itemTable.id))
 })
@@ -413,17 +481,17 @@ export const getPosCustomers = cache(async() => {
 export const getSales = cache(async(limit: number) => {
     await verifyPageAccess('/sale')
     return db.select({
-        id: saleTable.id, date: saleTable.date, total: saleTable.total, paymentMethod: saleTable.paymentMethod, customer: customerTable.name, createdBy: userTable.name,
+        id: saleTable.id, date: saleTable.date, total: saleTable.total, paymentMethod: saleTable.paymentMethod, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name,
         items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${saleLineTable} l where l.sale_id = "sales"."id")`
-    }).from(saleTable).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).orderBy(desc(saleTable.id)).limit(limit)
+    }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).orderBy(desc(saleTable.id)).limit(limit)
 })
 
 export const getSale = cache(async(saleId: number) => {
     await verifyPageAccess('/sale')
     const [sale] = await db.select({
         id: saleTable.id, date: saleTable.date, total: saleTable.total, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate, taxAmount: saleTable.taxAmount,
-        paymentMethod: saleTable.paymentMethod, received: saleTable.received, customer: customerTable.name, createdBy: userTable.name
-    }).from(saleTable).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).where(eq(saleTable.id, saleId)).limit(1)
+        paymentMethod: saleTable.paymentMethod, received: saleTable.received, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name
+    }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).where(eq(saleTable.id, saleId)).limit(1)
     if(!sale) return undefined
     const lines = await db.select({ id: saleLineTable.id, name: saleLineTable.name, unit: saleLineTable.unit, price: saleLineTable.price, quantity: sql<string>`trim_scale(${saleLineTable.quantity})::text` })
         .from(saleLineTable).where(eq(saleLineTable.saleId, saleId)).orderBy(asc(saleLineTable.position), asc(saleLineTable.id))

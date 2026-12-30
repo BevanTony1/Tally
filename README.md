@@ -5,15 +5,15 @@ An app for running a small business, growing into a small-scale ERP one part at 
 - **Roles** decide which pages someone can open, and whether they can create, edit and delete there. Administrators make roles and add pages to them on the Roles page, and give users a role on the User page. Create the first administrator with `npm run create-super-admin`.
 - **Items** is the catalog that the other parts will build on. A role can show every item, or only the ones someone added themselves. A new item can start with opening stock.
 - **Stock Entries** is the history of everything that came in or went out. What is on hand is the sum of it, and can't go below zero. Entries are never edited or deleted, a mistake is fixed with a new one. An item can only be deleted when it has no entries besides its opening stock, which is deleted with it.
+- **Locations** are where the stock is, like a store or a warehouse. There is always at least one, and with only one the other screens don't ask for it. Stock can't go below zero in any of them. **Stock Transfers** move stock from one to another.
 - **Suppliers**, **Purchase Orders** and **Receiving** are for buying. An order starts as a draft that can still be changed. Once it is ordered, what arrives is recorded in Receiving, all at once or in parts, and that adds the stock.
-- **Point of Sale** is for selling at a counter, with cash, card or an e-wallet, which it only records. A sale takes the stock out, and is refused when there isn't enough. **Sales** is the history of it, which can't be changed. Amounts are in Philippine pesos.
+- **Point of Sale** is for selling at a counter, with cash, card or an e-wallet, which it only records. A sale takes the stock out of the location that was chosen there, which the device remembers, and is refused when there isn't enough. **Sales** is the history of it, which can't be changed. Amounts are in Philippine pesos.
 - **Accounting Settings** is where the tax on sales is set: none, included in the prices or added on top. Each sale keeps the tax it was made with.
 - **Customers** can be picked in the Point of Sale, or left out for a walk-in. A cashier whose role can create customers can add one there too.
 
 Planned next, in this order:
 
-1. Locations or warehouses
-2. Reports and low-stock alerts
+1. Reports and low-stock alerts
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

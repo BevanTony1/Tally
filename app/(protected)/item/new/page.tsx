@@ -2,12 +2,13 @@ import { Suspense } from 'react'
 import ItemForm from '@/app/components/ui/ItemForm'
 import { FormSkeleton } from '@/app/components/ui/Skeletons'
 import { saveItem } from '@/app/actions/items'
-import { getLatestItemId, verifyPageAccess } from '@/app/lib/dal'
+import { getLatestItemId, getLocationOptions, verifyPageAccess } from '@/app/lib/dal'
 
 async function NewItemContent(){
     await verifyPageAccess('/item', 'canCreate')
+    const [locations, latestId] = await Promise.all([getLocationOptions(), getLatestItemId()])
     // The key starts a fresh form once an item was created
-    return <ItemForm key={await getLatestItemId()} action={saveItem.bind(null, null)}/>
+    return <ItemForm key={latestId} action={saveItem.bind(null, null)} locations={locations}/>
 }
 
 export default function NewItem(){

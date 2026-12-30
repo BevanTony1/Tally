@@ -8,6 +8,8 @@ import { db } from '@/db/index'
 import { purchaseOrderTable, receiptLineTable, receiptTable } from '@/db/schema'
 import { selectOrderLines, verifyPageAccess } from '@/app/lib/dal'
 import { toThousandths } from '@/app/lib/amounts'
+import { locationIdSchema } from '@/app/lib/location-options'
+import { findLocation } from '@/app/lib/locations'
 import { openOrderStatuses, quantityPrefix } from '@/app/lib/purchase-options'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { isPositive, optionalQuantitySchema, pastDateSchema } from '@/app/lib/stock-schemas'
@@ -18,12 +20,13 @@ const quantityInputsSchema = z.record(z.string().regex(/^[1-9]\d{0,8}$/), z.stri
 
 const receiptSchema = z.object({
     orderId: z.string().regex(/^[1-9]\d{0,8}$/, 'Choose a purchase order').transform(Number),
+    locationId: locationIdSchema,
     date: pastDateSchema,
     note: z.string().trim().max(255, 'Delivery note is too long'),
     quantities: z.record(z.string(), optionalQuantitySchema).refine((quantities) => Object.values(quantities).some(isPositive), 'Fill in what arrived')
 })
 
-export type ReceiptValues = { orderId: string, date: string, note: string, quantities: Record<string, string> }
+export type ReceiptValues = { orderId: string, locationId: string, date: string, note: string, quantities: Record<string, string> }
 
 export type ReceiptFormState = {
     message?: string
@@ -43,6 +46,7 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
     const quantityInputs = parseQuantities(formData)
     const inputs = {
         orderId: String(formData.get('orderId') ?? ''),
+        locationId: String(formData.get('locationId') ?? ''),
         date: String(formData.get('date') ?? ''),
         note: String(formData.get('note') ?? ''),
         quantities: quantityInputs ?? {}
@@ -57,7 +61,7 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
         return { errors, inputs }
     }
 
-    const { orderId, date, note, quantities } = parsedData.data
+    const { orderId, locationId, date, note, quantities } = parsedData.data
     let problem: string | undefined
     try {
         problem = await db.transaction(async (tx) => {
@@ -74,11 +78,12 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
             const tooMuch = checked.find(isTooMuch)
             if(tooMuch) return `Only ${tooMuch.line.remaining} of ${tooMuch.line.item} is still open on this order`
 
-            const [receipt] = await tx.insert(receiptTable).values({ orderId, date, note, createdById: userId }).returning({ id: receiptTable.id })
+            const location = await findLocation(tx, locationId)
+            const [receipt] = await tx.insert(receiptTable).values({ orderId, locationId: location.id, date, note, createdById: userId }).returning({ id: receiptTable.id })
             await tx.insert(receiptLineTable).values(checked.map(({ line, quantity }) => ({ receiptId: receipt.id, orderLineId: line.id, quantity })))
             // Services can be ordered too, but have no stock
             await addStockEntries(tx, checked.filter(({ line }) => line.hasStock).map(({ line, quantity }) => ({
-                itemId: line.itemId, type: 'receipt' as const, quantity, date, reason: `Purchase order #${orderId}`, receiptId: receipt.id, createdById: userId
+                itemId: line.itemId, locationId: location.id, type: 'receipt' as const, quantity, date, reason: `Purchase order #${orderId}`, receiptId: receipt.id, createdById: userId
             })))
 
             const isComplete = (await selectOrderLines(tx, [orderId])).every((line) => !isPositive(line.remaining))
@@ -88,7 +93,11 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
         if(!(error instanceof StockError)) throw error
         problem = error.message
     }
-    if(problem) return { message: problem, inputs }
+    if(problem){
+        // What is on the screen can be out of date, like the locations
+        revalidatePath('/', 'layout')
+        return { message: problem, inputs }
+    }
 
     revalidatePath('/', 'layout')
     await setToast('Received, and added to the stock')

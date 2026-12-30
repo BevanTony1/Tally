@@ -9,5 +9,5 @@ export default function SaleScreen(){
     const { data, hasFailed, isLoading, reload } = useList<SaleListData>(listKeys.sales)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <ListSkeleton label='Loading sales' columns={['Sale', 'Date', 'Customer', 'Items', 'Payment', 'Total', 'Cashier']}/>
-    return <SaleList sales={data.sales} hasOlder={data.hasOlder}/>
+    return <SaleList sales={data.sales} hasOlder={data.hasOlder} showLocation={data.showLocation}/>
 }

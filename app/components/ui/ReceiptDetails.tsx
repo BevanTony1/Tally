@@ -6,13 +6,15 @@ import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { units, type Unit } from '@/app/lib/item-options'
 
 type ReceiptDetailsProps = {
+    // Left out when there is only one
+    showLocation: boolean
     receipt: {
-        id: number, orderId: number, supplier: string, date: string, note: string, createdBy: string | null
+        id: number, orderId: number, supplier: string, date: string, location: string, note: string, createdBy: string | null
         lines: { id: number, item: string, sku: string, unit: Unit, quantity: string }[]
     }
 }
 
-export default function ReceiptDetails({ receipt }: ReceiptDetailsProps){
+export default function ReceiptDetails({ receipt, showLocation }: ReceiptDetailsProps){
     return(
         <FormCard>
             <FormHeader title={`Receipt #${receipt.id}`} description='Added to the stock. Fix a mistake with a stock entry.'>{null}</FormHeader>
@@ -20,6 +22,7 @@ export default function ReceiptDetails({ receipt }: ReceiptDetailsProps){
                 { label: 'Purchase order', text: `#${receipt.orderId}` },
                 { label: 'Supplier', text: receipt.supplier },
                 { label: 'Date', text: receipt.date },
+                ...(showLocation ? [{ label: 'Location', text: receipt.location }] : []),
                 { label: 'Received by', text: receipt.createdBy },
                 { label: 'Delivery note', text: receipt.note }
             ]}/>

@@ -1,15 +1,18 @@
 import DeleteItemButton from './DeleteItemButton'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import ItemStock from './ItemStock'
 import { stockLabel, units, type SavedItem } from '@/app/lib/item-options'
+import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
 
 type ItemDetailsProps = {
-    item: SavedItem
+    item: SavedItem & { stock: StockByLocation }
+    locations: LocationOption[]
     canDelete: boolean
 }
 
 // A saved item for users who can't edit it
-export default function ItemDetails({ item, canDelete }: ItemDetailsProps){
+export default function ItemDetails({ item, locations, canDelete }: ItemDetailsProps){
     const details = [
         { label: 'Name', text: item.name },
         { label: 'SKU', text: item.sku },
@@ -36,6 +39,7 @@ export default function ItemDetails({ item, canDelete }: ItemDetailsProps){
                     <dd className='text-sm whitespace-pre-wrap wrap-anywhere text-muted-foreground'>{item.description || '-'}</dd>
                 </div>
             </dl>
+            {item.hasStock && hasSeveralLocations(locations) && <ItemStock locations={locations} stock={item.stock} onHand={item.onHand}/>}
         </FormCard>
     )
 }

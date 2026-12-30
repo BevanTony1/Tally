@@ -9,6 +9,9 @@ import { itemTable, stockEntryTable } from '@/db/schema'
 import { visibleItem, verifyPageAccess } from '@/app/lib/dal'
 import { isForeignKeyViolation, isUniqueViolation } from '@/app/lib/db-errors'
 import { defaultUnit, unitNames, type ItemValues } from '@/app/lib/item-options'
+import { locationIdSchema } from '@/app/lib/location-options'
+import { findLocation } from '@/app/lib/locations'
+import { StockError } from '@/app/lib/stock'
 import { getServerToday, isPositive, optionalQuantitySchema, pastDateSchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
 
@@ -24,6 +27,7 @@ const itemSchema = z.object({
     // A checkbox is only sent when it is checked
     hasStock: z.literal('on').optional().transform((hasStock) => hasStock === 'on'),
     openingStock: optionalQuantitySchema,
+    locationId: locationIdSchema,
     description: z.string().trim().max(5000, 'Description is too long')
 })
 
@@ -45,6 +49,7 @@ export async function saveItem(itemId: number | null, prevState: ItemFormState, 
         price: String(formData.get('price') ?? ''),
         hasStock: formData.get('hasStock') === 'on',
         openingStock: String(formData.get('openingStock') ?? ''),
+        locationId: String(formData.get('locationId') ?? ''),
         // Forms send line breaks as \r\n
         description: String(formData.get('description') ?? '').replaceAll('\r\n', '\n')
     }
@@ -57,7 +62,7 @@ export async function saveItem(itemId: number | null, prevState: ItemFormState, 
         return { errors: z.flattenError(parsedData.error).fieldErrors, inputs }
     }
 
-    const { openingStock, ...values } = parsedData.data
+    const { openingStock, locationId, ...values } = parsedData.data
     // The browser knows which day it is for the user
     const openingDate = pastDateSchema.catch(getServerToday).parse(String(formData.get('today') ?? ''))
     try {
@@ -65,7 +70,8 @@ export async function saveItem(itemId: number | null, prevState: ItemFormState, 
             await db.transaction(async (tx) => {
                 const [item] = await tx.insert(itemTable).values({ ...values, createdById: userId }).returning({ id: itemTable.id })
                 if(values.hasStock && isPositive(openingStock)){
-                    await tx.insert(stockEntryTable).values({ itemId: item.id, type: 'opening', quantity: openingStock, date: openingDate, reason: 'Opening stock', createdById: userId })
+                    const location = await findLocation(tx, locationId)
+                    await tx.insert(stockEntryTable).values({ itemId: item.id, locationId: location.id, type: 'opening', quantity: openingStock, date: openingDate, reason: 'Opening stock', createdById: userId })
                 }
             })
         } else {
@@ -85,6 +91,11 @@ export async function saveItem(itemId: number | null, prevState: ItemFormState, 
     } catch (error) {
         // The SKU is the only value that has to be unique
         if(isUniqueViolation(error)) return { errors: { sku: ['Another item already has this SKU'] }, inputs }
+        if(error instanceof StockError){
+            // The locations on the screen can be out of date
+            revalidatePath('/', 'layout')
+            return { errors: { locationId: [error.message] }, inputs }
+        }
         throw error
     }
 

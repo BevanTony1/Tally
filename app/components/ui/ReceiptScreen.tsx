@@ -9,5 +9,5 @@ export default function ReceiptScreen(){
     const { data, hasFailed, isLoading, reload } = useList<ReceiptListData>(listKeys.receipts)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <ListSkeleton label='Loading receipts' columns={['Receipt', 'Date', 'Purchase order', 'Supplier', 'Items', 'Delivery note', 'Received by']}/>
-    return <ReceiptList receipts={data.receipts} hasOlder={data.hasOlder}/>
+    return <ReceiptList receipts={data.receipts} hasOlder={data.hasOlder} showLocation={data.showLocation}/>
 }

@@ -25,7 +25,7 @@ export const viewAccess: PageAccess = { records: 'all', canCreate: false, canEdi
 const openOnlyRoutes = ['/todo', '/page', '/pos', '/sale']
 
 // Pages where saved records can't be changed, because they are history
-const createOnlyRoutes = ['/stock', '/receiving']
+const createOnlyRoutes = ['/stock', '/receiving', '/transfer']
 
 // Pages with settings the app reads. Without them it would act as if nothing was set, like selling without tax.
 const keepRoutes = [accountingRoute]
