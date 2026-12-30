@@ -13,7 +13,7 @@ import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
 import { formatCents, formatPesos, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import type { PosListData } from '@/app/lib/list-data'
-import { paymentMethods, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
+import { paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
 import { addTax, taxLabel } from '@/app/lib/tax-options'
 import { listKeys, refreshList, useList } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
@@ -39,6 +39,8 @@ function Register({ items, tax, canOpenSales }: PosListData){
     const [method, setMethod] = useState<PaymentMethod>('cash')
     const [received, setReceived] = useState('')
     const [message, setMessage] = useState('')
+    // Sent, but the answer never came. It may have been sold, so only this same checkout can be sent until that is known.
+    const [unanswered, setUnanswered] = useState<Checkout | null>(null)
     const [completed, setCompleted] = useState<CompletedSale | null>(null)
     const [isPending, startCompleting] = useTransition()
     // Stays the same until the sale went through or was cleared, so trying again after losing the connection can't sell twice
@@ -50,12 +52,14 @@ function Register({ items, tax, canOpenSales }: PosListData){
     const lines: CartLine[] = cart.map(({ item: added, quantity }) => {
         const current = items.find((item) => item.id === added.id)
         const item = current ?? added
-        return { item, quantity, problem: findProblem(item, quantity, !current) }
+        // The stock can already be without what this sale took
+        return { item, quantity, problem: unanswered ? null : findProblem(item, quantity, !current) }
     })
     const subtotal = lines.reduce((sum, { item, quantity }) => sum + (lineCents(quantity, item.price ?? '') ?? BigInt(0)), BigInt(0))
     const { total, taxAmount } = addTax(subtotal, tax)
     const receivedCents = toCents(received)
     const isPaid = method !== 'cash' || (receivedCents !== null && receivedCents >= total)
+    const isLocked = isPending || unanswered !== null
     const canComplete = lines.length > 0 && lines.every((line) => line.problem === null) && isPaid && !isPending
 
     const addItem = (item: PosItem) => {
@@ -76,22 +80,23 @@ function Register({ items, tax, canOpenSales }: PosListData){
 
     const handleComplete = () => {
         checkoutKey.current ??= crypto.randomUUID()
-        const key = checkoutKey.current
+        const checkout = unanswered ?? {
+            key: checkoutKey.current,
+            date: today ?? '',
+            lines: lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, price: item.price ?? '' })),
+            total: formatCents(total),
+            taxAmount: formatCents(taxAmount),
+            paymentMethod: method,
+            received
+        }
         startCompleting(async () => {
             setMessage('')
             try {
-                const result = await completeSale({
-                    key,
-                    date: today ?? '',
-                    lines: lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, price: item.price ?? '' })),
-                    total: formatCents(total),
-                    taxAmount: formatCents(taxAmount),
-                    paymentMethod: method,
-                    received
-                })
+                const result = await completeSale(checkout)
                 // Also after a refusal, because then something changed
                 await refreshList(listKeys.pos)
                 startCompleting(() => {
+                    setUnanswered(null)
                     if(result.success){
                         clearCart()
                         // Starts the search over too
@@ -102,7 +107,10 @@ function Register({ items, tax, canOpenSales }: PosListData){
                     }
                 })
             } catch {
-                startCompleting(() => setMessage('No answer from the server. Try again, it won\'t be sold twice.'))
+                startCompleting(() => {
+                    setUnanswered(checkout)
+                    setMessage('No answer from the server, so this may already be sold. Try again to find out, it won\'t be sold twice.')
+                })
             }
         })
     }
@@ -112,13 +120,13 @@ function Register({ items, tax, canOpenSales }: PosListData){
         <div className='@container'>
             <div className='grid items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_20rem] @5xl:grid-cols-[minmax(0,1fr)_24rem]'>
                 {/* What is being paid for can't change until the answer is there */}
-                <div inert={isPending} className='contents'><PosItems key={saleCount} items={items} onAdd={addItem} searchRef={searchRef}/></div>
+                <div inert={isLocked} className='contents'><PosItems key={saleCount} items={items} onAdd={addItem} searchRef={searchRef}/></div>
                 <section aria-label='Cart' inert={isPending} className='@2xl:sticky @2xl:top-4'>
                     <FormCard>
                         <FormHeader title='New sale'>
-                            <Button type='button' size='sm' variant='ghost' disabled={cart.length === 0 || isPending} onClick={clearCart}>Clear</Button>
+                            <Button type='button' size='sm' variant='ghost' disabled={cart.length === 0 || isLocked} onClick={clearCart}>Clear</Button>
                         </FormHeader>
-                        <PosCart lines={lines} onQuantityChange={setQuantity} onRemove={removeItem}/>
+                        <div inert={isLocked} className='contents'><PosCart lines={lines} onQuantityChange={setQuantity} onRemove={removeItem}/></div>
                         <dl className='grid gap-1 border-t pt-4 tabular-nums'>
                             {tax.mode === 'added' && (
                                 <>
@@ -129,9 +137,9 @@ function Register({ items, tax, canOpenSales }: PosListData){
                             <div className='flex justify-between text-lg font-medium'><dt>Total</dt><dd>{formatPesos(formatCents(total))}</dd></div>
                             {tax.mode === 'included' && <div className='flex justify-between text-muted-foreground'><dt>Includes {taxLabel(tax)}</dt><dd>{formatPesos(formatCents(taxAmount))}</dd></div>}
                         </dl>
-                        <PosPayment total={total} method={method} onMethodChange={setMethod} received={received} onReceivedChange={setReceived}/>
+                        <div inert={isLocked} className='contents'><PosPayment total={total} method={method} onMethodChange={setMethod} received={received} onReceivedChange={setReceived}/></div>
                         {message && <p role='alert' className='text-sm text-red-500'>{message}</p>}
-                        <Button type='button' size='lg' disabled={!canComplete} onClick={handleComplete}>{isPending ? 'Completing...' : 'Complete sale'}</Button>
+                        <Button type='button' size='lg' disabled={unanswered ? isPending : !canComplete} onClick={handleComplete}>{isPending ? 'Completing...' : unanswered ? 'Try again' : 'Complete sale'}</Button>
                     </FormCard>
                 </section>
             </div>
