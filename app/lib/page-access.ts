@@ -1,3 +1,4 @@
+import { companyRoute } from './company-options'
 import { accountingRoute } from './tax-options'
 
 // The keys are what gets saved in role_pages.records, so don't rename keys that are in use
@@ -28,13 +29,15 @@ const openOnlyRoutes = ['/todo', '/page', '/pos', '/sale', '/low-stock', '/repor
 const createOnlyRoutes = ['/stock', '/receiving', '/transfer']
 
 // Pages with settings the app reads. Without them it would act as if nothing was set, like selling without tax.
-const keepRoutes = [accountingRoute]
+const settingRoutes = [accountingRoute, companyRoute]
+
+export const isSettingRoute = (route: string) => settingRoutes.includes(route)
 
 // Pages that know who created a record
 const ownedRoutes = ['/item']
 
 export const hasActionSettings = (route: string) => !openOnlyRoutes.includes(route)
-export const hasActionSetting = (route: string, action: PageAction) => hasActionSettings(route) && (action === 'canCreate' || !createOnlyRoutes.includes(route)) && (action !== 'canDelete' || !keepRoutes.includes(route))
+export const hasActionSetting = (route: string, action: PageAction) => hasActionSettings(route) && (action === 'canCreate' || !createOnlyRoutes.includes(route)) && (action !== 'canDelete' || !isSettingRoute(route))
 export const hasRecordSetting = (route: string) => ownedRoutes.includes(route)
 
 // Leaves out the settings a page doesn't have

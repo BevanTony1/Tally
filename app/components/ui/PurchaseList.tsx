@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useAmounts } from './CurrencyProvider'
 import OrderStatusBadge from './OrderStatusBadge'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
@@ -13,22 +14,23 @@ import type { PurchaseListData } from '@/app/lib/list-data'
 import { orderStatuses, orderStatusNames, type OrderStatus } from '@/app/lib/purchase-options'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
-const searchColumns: SearchColumn<PurchaseListData['orders'][number]>[] = [
+const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<PurchaseListData['orders'][number]>[] => [
     { key: 'order', label: 'Order', getText: (order) => `#${order.id}` },
     { key: 'supplier', label: 'Supplier', getText: (order) => order.supplier },
     { key: 'orderDate', label: 'Order date', getText: (order) => order.orderDate },
     { key: 'expectedDate', label: 'Expected', getText: (order) => order.expectedDate ?? '' },
     { key: 'status', label: 'Status', getText: (order) => orderStatuses[order.status].label },
-    { key: 'total', label: 'Total', getText: (order) => order.total },
+    { key: 'total', label: 'Total', getText: (order) => [showAmount(order.total), order.total] },
     { key: 'createdBy', label: 'Added by', getText: (order) => order.createdBy ?? '' }
 ]
 
 const filterItems: { value: OrderStatus | 'all', label: string }[] = [{ value: 'all', label: 'All' }, ...orderStatusNames.map((name) => ({ value: name, label: orderStatuses[name].label }))]
 
 export default function PurchaseList({ orders, hasOlder }: PurchaseListData){
+    const showAmount = useAmounts()
     const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all')
     const filteredOrders = statusFilter === 'all' ? orders : orders.filter((order) => order.status === statusFilter)
-    const { results, search } = useTableSearch(filteredOrders, searchColumns)
+    const { results, search } = useTableSearch(filteredOrders, getSearchColumns(showAmount))
     // The search and the filter only see the loaded orders, so an older one can still match
     const scope = hasOlder ? `None of the newest ${orders.length} purchase orders` : 'No purchase orders'
 
@@ -73,7 +75,7 @@ export default function PurchaseList({ orders, hasOlder }: PurchaseListData){
                                 <TableCell className='tabular-nums'>{order.orderDate}</TableCell>
                                 <TableCell className='tabular-nums'>{order.expectedDate}</TableCell>
                                 <TableCell><OrderStatusBadge status={order.status}/></TableCell>
-                                <TableCell className='text-right tabular-nums'>{order.total}</TableCell>
+                                <TableCell className='text-right tabular-nums'>{showAmount(order.total)}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{order.createdBy}</TableCell>
                             </TableRow>
                         ))}

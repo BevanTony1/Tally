@@ -25,7 +25,7 @@ export async function getSectionData(page: { id: number, route: string }): Promi
     if(page.route === '/item'){
         const items = await getItems(rowLimit + 1)
         return {
-            columns: [{ key: 'name', label: 'Name' }, { key: 'sku', label: 'SKU' }, { key: 'category', label: 'Category' }, { key: 'price', label: 'Price', isNumber: true }],
+            columns: [{ key: 'name', label: 'Name' }, { key: 'sku', label: 'SKU' }, { key: 'category', label: 'Category' }, { key: 'price', label: 'Price', isNumber: true, isAmount: true }],
             rows: items.slice(0, rowLimit).map((item) => ({ id: item.id, cells: [item.name, item.sku, item.category, item.price ?? ''] })),
             hasMore: items.length > rowLimit,
             emptyMessage: 'No items yet.'

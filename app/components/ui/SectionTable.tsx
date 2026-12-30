@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { RiArrowDownLine, RiArrowLeftSLine, RiArrowRightSLine, RiArrowUpLine, RiLayoutColumnLine, RiSearchLine } from '@remixicon/react'
 import {
     columnFilteringFeature,
@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { toSearchText } from '@/hooks/use-table-search'
+import { useAmounts } from './CurrencyProvider'
 import TableEmptyRow from './TableEmptyRow'
 import type { SectionColumn, SectionData } from '@/app/lib/dashboard-grid'
 import { cn } from '@/lib/utils'
@@ -64,6 +66,7 @@ type SectionTableProps = {
 }
 
 export default function SectionTable({ data, route, title, isCompact }: SectionTableProps){
+    const showAmount = useAmounts()
     const [sorting, setSorting] = useState<SortingState>([])
     const [search, setSearch] = useState('')
     const [chosenVisibility, setChosenVisibility] = useState<ColumnVisibilityState>(noHiddenColumns)
@@ -72,8 +75,9 @@ export default function SectionTable({ data, route, title, isCompact }: SectionT
     // A section can become compact while it is open. Then nothing stays hidden, because the controls to undo that are gone.
     const columnVisibility = isCompact ? noHiddenColumns : chosenVisibility
     // The table only searches again when this changes, so it also has the columns to search in
-    const globalFilter = useMemo(() => search && !isCompact ? { text: search.toLowerCase(), columnVisibility } : undefined, [search, isCompact, columnVisibility])
+    const globalFilter = useMemo(() => search && !isCompact ? { text: toSearchText(search), columnVisibility } : undefined, [search, isCompact, columnVisibility])
 
+    const showCell = useCallback((column: SectionColumn, cell: string) => column.isAmount && cell ? showAmount(cell) : cell, [showAmount])
     const rowRoute = data.rowRoute === undefined ? route : data.rowRoute
     const columns = useMemo(() => columnHelper.columns(data.columns.map((column, index) => columnHelper.accessor(
         // Rows without a value go last either way
@@ -89,16 +93,20 @@ export default function SectionTable({ data, route, title, isCompact }: SectionT
             cell: ({ row: { original: row } }) => index === 0 && rowRoute !== null
                 // Without a value there would be nothing to click
                 ? <Link href={`${rowRoute}/${row.id}`} className='font-medium hover:underline'>{row.cells[0] || `#${row.id}`}{row.closedAs && <span className='sr-only'> ({row.closedAs})</span>}</Link>
-                : row.cells[index]
+                : showCell(column, row.cells[index])
         }
-    ))), [data.columns, rowRoute])
+    ))), [data.columns, rowRoute, showCell])
 
     const table = useTable({
         features,
         data: data.rows,
         columns,
         getRowId: (row) => String(row.id),
-        globalFilterFn: (row, columnId, filter: { text: string }) => String(row.getValue(columnId) ?? '').toLowerCase().includes(filter.text),
+        globalFilterFn: (row, columnId, filter: { text: string }) => {
+            const cell = String(row.getValue(columnId) ?? '')
+            const column = data.columns.find((column) => column.key === columnId)
+            return [cell, ...(column ? [showCell(column, cell)] : [])].some((text) => toSearchText(text).includes(filter.text))
+        },
         // By default this goes by the first row, which may have no value
         getColumnCanGlobalFilter: (column) => columnVisibility[column.id] !== false,
         onSortingChange: setSorting,

@@ -195,7 +195,22 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'It counts for new sales. Each sale keeps the tax it was made with.' },
             { text: 'Until this is filled in, sales have no tax.' }
         ],
-        related: ['/pos', '/sale']
+        related: ['/company', '/pos', '/sale']
+    },
+    '/company': {
+        summary: 'Has the details of your business: the name, logo, address, phone, email and tax number, and the currency.',
+        usedBy: 'Owners',
+        tasks: [
+            { title: 'Fill in your business', needs: 'canCreate', steps: ['Fill in Business name, and check Currency.', 'Fill in the rest if you want.', 'Press Save. The name is then at the top of the sidebar.'] },
+            { title: 'Add or replace the logo', needs: 'canEdit', steps: ['Press Choose picture, or Replace, under Logo.', 'Choose a PNG, JPG or WebP picture. A large one is made smaller by itself.', 'Press Save.'] },
+            { title: 'Take the logo away', needs: 'canEdit', steps: ['Press Remove under Logo, and press Save. The sidebar shows the first letter of the name instead.'] }
+        ],
+        notes: [
+            { text: 'Everyone who is signed in sees the name, the logo and the currency. The other details are only on this page.' },
+            { text: 'Currency can only be changed as long as there are no items with a price, purchase orders or sales. Amounts are never converted.' },
+            { text: 'Until this is filled in, amounts are in Philippine pesos.' }
+        ],
+        related: ['/accounting']
     },
     '/report': {
         summary: 'Adds up your sales, purchases and stock, for the period, item, category or location you choose.',

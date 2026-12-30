@@ -79,7 +79,7 @@ export const fieldTable = pgTable('fields', {
     type: varchar({ length: 50 }).$type<FieldType>().notNull(),
     required: boolean().notNull().default(false),
     options: jsonb().$type<string[]>().notNull().default([]),
-    // Only for the fields the app itself reads, see app/lib/tax-options.ts
+    // Only for the fields the app itself reads, see app/lib/tax-options.ts and app/lib/company-options.ts
     key: varchar({ length: 50 }),
     position: integer().notNull().default(0),
     ...timestamps,

@@ -1,3 +1,5 @@
+import { currencies, type Currency } from './company-options'
+
 // Amounts are counted in whole numbers, because adding up numbers like 0.1 isn't exact
 function toWhole(text: string, decimals: number){
     const match = /^(\d+)(?:\.(\d+))?$/.exec(text.trim())
@@ -29,8 +31,10 @@ export function lineCents(quantity: string, price: string){
     return thousandths === null || cents === null ? null : divideRounded(thousandths * cents, BigInt(1000))
 }
 
-// The currency of the app is the Philippine peso. Takes text like 1234.50, because numbers can't hold every amount exactly.
-export function formatPesos(amount: string){
+// Like ₱1,234.50. Takes text like 1234.50, because numbers can't hold every amount exactly.
+export function formatAmount(amount: string, currency: Currency){
+    const { sign } = currencies[currency]
     const [whole, cents] = amount.split('.')
-    return `₱${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${cents === undefined ? '' : `.${cents}`}`
+    // Letters get a space, one that doesn't break the line
+    return `${/[A-Z]$/i.test(sign) ? `${sign}\u00a0` : sign}${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${cents === undefined ? '' : `.${cents}`}`
 }

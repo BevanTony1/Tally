@@ -1,8 +1,10 @@
+'use client'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import CancelOrderButton from './CancelOrderButton'
+import { useAmounts } from './CurrencyProvider'
 import DeleteOrderButton from './DeleteOrderButton'
 import DetailList from './DetailList'
 import FormCard from './FormCard'
@@ -25,6 +27,7 @@ type PurchaseDetailsProps = {
 
 // An order that was placed, or a draft for users who can't edit it
 export default function PurchaseDetails({ order, canEdit, canDelete, canReceive }: PurchaseDetailsProps){
+    const showAmount = useAmounts()
     const isOpen = openOrderStatuses.includes(order.status)
 
     return(
@@ -66,15 +69,15 @@ export default function PurchaseDetails({ order, canEdit, canDelete, canReceive 
                             <TableCell>{units[line.unit].label}</TableCell>
                             <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
                             <TableCell className='text-right tabular-nums'>{line.received}</TableCell>
-                            <TableCell className='text-right tabular-nums'>{line.cost}</TableCell>
-                            <TableCell className='text-right tabular-nums'>{lineAmount(line)}</TableCell>
+                            <TableCell className='text-right tabular-nums'>{showAmount(line.cost)}</TableCell>
+                            <TableCell className='text-right tabular-nums'>{showAmount(lineAmount(line))}</TableCell>
                         </TableRow>
                     ))}
                 </TableBody>
                 <TableFooter>
                     <TableRow>
                         <TableCell colSpan={7}>Total</TableCell>
-                        <TableCell className='text-right tabular-nums'>{orderTotal(order.lines)}</TableCell>
+                        <TableCell className='text-right tabular-nums'>{showAmount(orderTotal(order.lines))}</TableCell>
                     </TableRow>
                 </TableFooter>
             </Table>

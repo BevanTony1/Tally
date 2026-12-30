@@ -8,6 +8,8 @@ export type SectionColumn = {
     label: string
     // How to sort it, by default as text
     isNumber?: boolean
+    // A number that is shown with the currency
+    isAmount?: boolean
     // The values from first to last, for example Low, Medium and High
     order?: string[]
 }

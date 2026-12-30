@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import SectionTable from './SectionTable'
+import { DashboardSectionSkeleton } from './Skeletons'
 import type { SectionData } from '@/app/lib/dashboard-grid'
 import { cn } from '@/lib/utils'
 
@@ -32,5 +33,5 @@ export function DashboardCard({ title, route, className, children }: DashboardCa
 
 export function DashboardCardContent({ data, route, title, height }: { data: SectionData, route: string, title: string, height: number }){
     if(data.columns.length === 0) return <CardContent className='text-muted-foreground'>This page has nothing to show yet.</CardContent>
-    return <SectionTable data={data} route={route} title={title} isCompact={height === 1}/>
+    return <Suspense fallback={<DashboardSectionSkeleton/>}><SectionTable data={data} route={route} title={title} isCompact={height === 1}/></Suspense>
 }

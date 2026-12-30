@@ -19,6 +19,9 @@ export type SearchColumn<T> = {
     getText: (row: T) => string | string[]
 }
 
+// An amount like RM 12.00 has a space that doesn't break the line, but people type a normal one
+export const toSearchText = (text: string) => text.replaceAll('\u00a0', ' ').toLowerCase()
+
 // Searches the rows of a table by the text in its columns. Pass search to <TableSearch/> and show the results.
 export function useTableSearch<T>(rows: T[], columns: SearchColumn<T>[]){
     const [query, setQuery] = useState('')
@@ -28,9 +31,9 @@ export function useTableSearch<T>(rows: T[], columns: SearchColumn<T>[]){
     // The chosen column can disappear, for example when a field is removed from a page
     const column = columns.some(({ key }) => key === chosenColumn) ? chosenColumn : allColumns
     const searchedColumns = column === allColumns ? columns : columns.filter(({ key }) => key === column)
-    const text = query.trim().toLowerCase()
+    const text = toSearchText(query.trim())
     const results = text === '' ? rows : rows.filter((row) => searchedColumns.some(({ getText }) => (
-        [getText(row)].flat().some((value) => searchMatches[match].test(value.trim().toLowerCase(), text))
+        [getText(row)].flat().some((value) => searchMatches[match].test(toSearchText(value.trim()), text))
     )))
 
     return {

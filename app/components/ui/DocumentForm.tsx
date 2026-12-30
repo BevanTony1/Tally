@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import DeleteDialog from './DeleteDialog'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import ImageField from './ImageField'
 import UndoResetButtons from './UndoResetButtons'
 import { deleteDocument, type DocumentFormState } from '@/app/actions/documents'
 import { fieldInputName, type DocumentData, type Field } from '@/app/lib/field-types'
@@ -28,11 +29,12 @@ type FieldInputProps = {
     id: string
     field: Field
     value: InputValue | undefined
+    disabled: boolean
     // isTyping tells typing apart from picking a value
     onChange: (value: InputValue, isTyping: boolean) => void
 }
 
-function FieldInput({ id, field, value, onChange }: FieldInputProps){
+function FieldInput({ id, field, value, disabled, onChange }: FieldInputProps){
     const name = fieldInputName(field.id)
     const text = typeof value === 'string' ? value : ''
     const common = { id, name, required: field.required }
@@ -47,11 +49,14 @@ function FieldInput({ id, field, value, onChange }: FieldInputProps){
             return <Input {...typed} type='date' className='dark:scheme-dark'/>
         case 'checkbox':
             return <input id={id} name={name} type='checkbox' checked={value === true} onChange={(event) => onChange(event.target.checked, false)} className='size-4 accent-primary dark:scheme-dark'/>
+        case 'image':
+            return <ImageField id={id} name={name} label={field.label} value={text} onChange={(next) => onChange(next, false)}/>
         case 'select': {
             const items = field.options.map((option) => ({ value: option, label: option }))
             return(
-                <Select name={name} required={field.required} value={text || null} onValueChange={(option) => onChange(option ?? '', false)} items={items}>
-                    <SelectTrigger id={id} className='w-full'>
+                // Read only keeps sending the value, which a disabled one doesn't
+                <Select name={name} required={field.required} readOnly={disabled} value={text || null} onValueChange={(option) => onChange(option ?? '', false)} items={items}>
+                    <SelectTrigger id={id} className='w-full' disabled={disabled}>
                         <SelectValue placeholder='Select...'/>
                     </SelectTrigger>
                     <SelectContent>
@@ -73,15 +78,19 @@ type DocumentFormProps = {
     fields: Field[]
     // The saved document, or nothing when creating one
     document?: { id: number, data: DocumentData, updatedAt: Date }
+    // What a new document starts with
+    defaults?: DocumentData
+    // Dropdowns that can't be changed, by field id, with the reason
+    locked?: Record<string, string>
     canDelete?: boolean
 }
 
-export default function DocumentForm({ action: saveAction, page, fields, document, canDelete }: DocumentFormProps){
+export default function DocumentForm({ action: saveAction, page, fields, document, defaults, locked, canDelete }: DocumentFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
     const formId = useId()
     const isSingle = page.type === 'single'
     const { value, previous, isChanged, change, undo, reset } = useFormHistory({
-        saved: toInputValues(fields, document?.data),
+        saved: toInputValues(fields, document?.data ?? defaults),
         // Without JavaScript the page reloads, so what was typed comes back from the server
         initial: data?.inputs && toInputValues(fields, data.inputs),
         version: document?.updatedAt.getTime()
@@ -120,7 +129,8 @@ export default function DocumentForm({ action: saveAction, page, fields, documen
                     {fields.map((field) => (
                         <div key={field.id} className={field.type === 'textarea' ? 'col-span-full grid content-start gap-2' : 'grid content-start gap-2'}>
                             <Label htmlFor={`${formId}-${field.id}`}>{field.label}{field.required && <span className='text-red-500'>*</span>}</Label>
-                            <FieldInput id={`${formId}-${field.id}`} field={field} value={value[field.id]} onChange={(next, isTyping) => change({ [field.id]: next }, isTyping ? String(field.id) : undefined)}/>
+                            <FieldInput id={`${formId}-${field.id}`} field={field} value={value[field.id]} disabled={locked?.[field.id] !== undefined} onChange={(next, isTyping) => change({ [field.id]: next }, isTyping ? String(field.id) : undefined)}/>
+                            {locked?.[field.id] && <p className='text-sm text-muted-foreground'>{locked[field.id]}</p>}
                             {result?.errors?.[field.id] && <p className='text-red-500 text-sm'>{result.errors[field.id]}</p>}
                         </div>
                     ))}

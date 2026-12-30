@@ -4,6 +4,8 @@ import DocumentDetails from './DocumentDetails'
 import DocumentForm from './DocumentForm'
 import { EntryListPlaceholder } from './EntryScreen'
 import { deleteDocument, saveDocument } from '@/app/actions/documents'
+import { companyDefaults, getLockedFields } from '@/app/lib/company'
+import { companyRoute } from '@/app/lib/company-options'
 import { getDocument, getDocuments, getFields, getPageAccess, getPages, getSingleDocument } from '@/app/lib/dal'
 import { isListPage, parseEntryRoute } from '@/app/lib/page-routes'
 
@@ -51,7 +53,8 @@ export default async function PageView({ path }: { path: string }){
         const saved = await getSingleDocument(page.id)
         if(saved && !access.canEdit) return <DocumentDetails title={page.name} fields={fields} data={saved.data}/>
         if(!saved && !access.canCreate) return <p>{page.name} was not filled in yet.</p>
-        return <DocumentForm action={saveDocument.bind(null, page.id, saved?.id ?? null)} page={page} fields={fields} document={saved}/>
+        const isCompany = page.route === companyRoute
+        return <DocumentForm action={saveDocument.bind(null, page.id, saved?.id ?? null)} page={page} fields={fields} document={saved} defaults={isCompany ? companyDefaults(fields) : undefined} locked={isCompany ? await getLockedFields(fields) : undefined}/>
     }
 
     return <EntryListPlaceholder/>

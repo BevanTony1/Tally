@@ -1,19 +1,19 @@
 'use client'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useAmounts } from './CurrencyProvider'
 import ListError from './ListError'
 import { ReportTableSkeleton } from './Skeletons'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
-import { formatPesos } from '@/app/lib/amounts'
 import type { ReportListData } from '@/app/lib/list-data'
 import { isNumberColumn, reports, type ReportColumn, type ReportName } from '@/app/lib/report-options'
 import { listKeys, useList } from '@/hooks/use-list'
 import { cn } from '@/lib/utils'
 
-const showCell = (cell: string | null, { type }: Pick<ReportColumn, 'type'>) => cell === null ? '-' : type === 'amount' ? formatPesos(cell) : cell
-
 export default function ReportTable({ report, query }: { report: ReportName, query: string }){
+    const showAmount = useAmounts()
+    const showCell = (cell: string | null, { type }: Pick<ReportColumn, 'type'>) => cell === null ? '-' : type === 'amount' ? showAmount(cell) : cell
     const { data, hasError, isLoading, reload } = useList<ReportListData>(listKeys.report(query), { keepPreviousData: true })
     // Another report has other columns, so that one doesn't stay
     const isOld = data !== undefined && data.query !== query

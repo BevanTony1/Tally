@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { formatCents, formatPesos, toCents } from '@/app/lib/amounts'
+import { useAmounts } from './CurrencyProvider'
+import { formatCents, toCents } from '@/app/lib/amounts'
 import { paymentMethodNames, paymentMethods, type PaymentMethod } from '@/app/lib/sale-options'
 
 type PosPaymentProps = {
@@ -16,6 +17,7 @@ type PosPaymentProps = {
 }
 
 export default function PosPayment({ total, method, onMethodChange, received, onReceivedChange }: PosPaymentProps){
+    const showAmount = useAmounts()
     const cents = toCents(received)
 
     return(
@@ -36,8 +38,8 @@ export default function PosPayment({ total, method, onMethodChange, received, on
                     </div>
                     {received.trim() !== '' && (
                         cents === null ? <p className='text-sm text-red-500'>Must be a number like 500 or 500.50</p>
-                        : cents < total ? <p className='text-sm text-red-500'>{formatPesos(formatCents(total - cents))} short</p>
-                        : <p className='flex justify-between text-sm'><span>Change</span><span className='font-medium tabular-nums'>{formatPesos(formatCents(cents - total))}</span></p>
+                        : cents < total ? <p className='text-sm text-red-500'>{showAmount(formatCents(total - cents))} short</p>
+                        : <p className='flex justify-between text-sm'><span>Change</span><span className='font-medium tabular-nums'>{showAmount(formatCents(cents - total))}</span></p>
                     )}
                 </div>
             )}

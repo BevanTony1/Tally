@@ -1,8 +1,9 @@
 'use client'
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { Suspense, useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useAmounts } from './CurrencyProvider'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import ListError from './ListError'
@@ -13,7 +14,7 @@ import PosItems, { type PosItem } from './PosItems'
 import PosPayment from './PosPayment'
 import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
-import { formatCents, formatPesos, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
+import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import type { PosListData } from '@/app/lib/list-data'
 import { hasSeveralLocations } from '@/app/lib/location-options'
 import { readPosLocation, savePosLocation } from '@/app/lib/pos-location'
@@ -38,10 +39,11 @@ export default function PosScreen(){
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <PosSkeleton/>
     // Another cashier in the same browser starts with an empty cart
-    return <Register key={data.userId} {...data}/>
+    return <Suspense fallback={<PosSkeleton/>}><Register key={data.userId} {...data}/></Suspense>
 }
 
 function Register({ items: allItems, customers, locations, tax, userId, canOpenSales, canAddCustomer }: PosListData){
+    const showAmount = useAmounts()
     // Only there when the page was reloaded or left before the outcome was known
     const [unfinished] = useState(() => readUnfinishedSale(userId))
     // The items as they were when they were added. The prices and stock on screen come from the list, so they stay up to date.
@@ -185,12 +187,12 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
                         <dl className='grid gap-1 border-t pt-4 tabular-nums'>
                             {tax.mode === 'added' && (
                                 <>
-                                    <div className='flex justify-between'><dt>Subtotal</dt><dd>{formatPesos(formatCents(subtotal))}</dd></div>
-                                    <div className='flex justify-between'><dt>{taxLabel(tax)}</dt><dd>{formatPesos(formatCents(taxAmount))}</dd></div>
+                                    <div className='flex justify-between'><dt>Subtotal</dt><dd>{showAmount(formatCents(subtotal))}</dd></div>
+                                    <div className='flex justify-between'><dt>{taxLabel(tax)}</dt><dd>{showAmount(formatCents(taxAmount))}</dd></div>
                                 </>
                             )}
-                            <div className='flex justify-between text-lg font-medium'><dt>Total</dt><dd>{formatPesos(formatCents(total))}</dd></div>
-                            {tax.mode === 'included' && <div className='flex justify-between text-muted-foreground'><dt>Includes {taxLabel(tax)}</dt><dd>{formatPesos(formatCents(taxAmount))}</dd></div>}
+                            <div className='flex justify-between text-lg font-medium'><dt>Total</dt><dd>{showAmount(formatCents(total))}</dd></div>
+                            {tax.mode === 'included' && <div className='flex justify-between text-muted-foreground'><dt>Includes {taxLabel(tax)}</dt><dd>{showAmount(formatCents(taxAmount))}</dd></div>}
                         </dl>
                         <div inert={isLocked} className='contents'>
                             <PosCustomer customers={customers} value={customer?.id ?? null} onChange={setCustomerId} isDeleted={isCustomerGone} canAdd={canAddCustomer}/>
@@ -210,11 +212,11 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
                             <DialogDescription>{completed.isEarlier ? 'It already went through the first time, so nothing was sold twice.' : 'The stock is up to date.'}</DialogDescription>
                         </DialogHeader>
                         <dl className='grid gap-2 tabular-nums'>
-                            <div className='flex justify-between'><dt>Total</dt><dd>{formatPesos(completed.total)}</dd></div>
+                            <div className='flex justify-between'><dt>Total</dt><dd>{showAmount(completed.total)}</dd></div>
                             {completed.paymentMethod === 'cash' ? (
                                 <>
-                                    <div className='flex justify-between'><dt>Received</dt><dd>{formatPesos(completed.received)}</dd></div>
-                                    <div className='flex justify-between text-2xl font-medium'><dt>Change</dt><dd>{formatPesos(completed.change)}</dd></div>
+                                    <div className='flex justify-between'><dt>Received</dt><dd>{showAmount(completed.received)}</dd></div>
+                                    <div className='flex justify-between text-2xl font-medium'><dt>Change</dt><dd>{showAmount(completed.change)}</dd></div>
                                 </>
                             ) : <div className='flex justify-between'><dt>Paid with</dt><dd>{paymentMethods[completed.paymentMethod].label}</dd></div>}
                         </dl>
