@@ -2,14 +2,15 @@
 export const stockEntryTypes = {
     opening: { label: 'Opening', isIn: true },
     in: { label: 'Stock in', isIn: true },
-    out: { label: 'Stock out', isIn: false }
+    out: { label: 'Stock out', isIn: false },
+    receipt: { label: 'Received', isIn: true }
 }
 
 export type StockEntryType = keyof typeof stockEntryTypes
 
 export const stockEntryTypeNames = Object.keys(stockEntryTypes) as StockEntryType[]
 
-// What can be chosen for a new entry. Opening stock is only added together with its item.
+// What can be chosen for a new entry. The others are added by creating an item or receiving a purchase order.
 export const newStockEntryTypeNames = ['in', 'out'] as const satisfies StockEntryType[]
 
 export type NewStockEntryType = typeof newStockEntryTypeNames[number]

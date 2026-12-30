@@ -20,12 +20,16 @@ type DeleteDialogProps = {
     title: string
     description: ReactNode
     disabled?: boolean
+    // For something else than deleting that can't be undone either
+    label?: string
+    pendingLabel?: string
+    cancelLabel?: string
     // Deletes it, and usually redirects to another screen
     onDelete: () => Promise<void>
 }
 
 // A delete button that asks for confirmation first
-export default function DeleteDialog({ title, description, disabled, onDelete }: DeleteDialogProps){
+export default function DeleteDialog({ title, description, disabled, label = 'Delete', pendingLabel = 'Deleting...', cancelLabel = 'Cancel', onDelete }: DeleteDialogProps){
     const [open, setOpen] = useState(false)
     const [isDeleting, startDeleting] = useTransition()
 
@@ -40,7 +44,7 @@ export default function DeleteDialog({ title, description, disabled, onDelete }:
     return(
         // Stays open while deleting, so nothing else can be changed or saved meanwhile
         <AlertDialog open={open} onOpenChange={(nextOpen) => { if(!isDeleting) setOpen(nextOpen) }}>
-            <AlertDialogTrigger render={<Button variant='destructive' disabled={disabled}/>}>Delete</AlertDialogTrigger>
+            <AlertDialogTrigger render={<Button variant='destructive' disabled={disabled}/>}>{label}</AlertDialogTrigger>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogMedia className='bg-destructive/10 text-destructive dark:bg-destructive/20'>
@@ -50,8 +54,8 @@ export default function DeleteDialog({ title, description, disabled, onDelete }:
                     <AlertDialogDescription className='wrap-anywhere'>{description}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction variant='destructive' onClick={handleDelete} disabled={isDeleting}>{isDeleting ? 'Deleting...' : 'Delete'}</AlertDialogAction>
+                    <AlertDialogCancel disabled={isDeleting}>{cancelLabel}</AlertDialogCancel>
+                    <AlertDialogAction variant='destructive' onClick={handleDelete} disabled={isDeleting}>{isDeleting ? pendingLabel : label}</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

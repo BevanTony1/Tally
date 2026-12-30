@@ -4,13 +4,14 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, rolePageTable, roleTable, sectionTable, stockEntryTable, todoTable, userTable } from '@/db/schema'
+import { dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, rolePageTable, roleTable, sectionTable, stockEntryTable, supplierTable, todoTable, userTable } from '@/db/schema'
 import { db } from '@/db/index'
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { defaultDashboardColumns } from './dashboard-grid'
 import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction } from './page-access'
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
 import { roleKeys } from './roles'
+import { openOrderStatuses } from './purchase-options'
 import { priorities, priorityNames, todoStatuses, todoStatusNames, type TodoOrder } from './todo-options'
 
 // The signed cookie, and the user it belongs to. The user is null once they were deleted or their password changed.
@@ -240,6 +241,134 @@ export const getLatestStockEntryId = cache(async() => {
     const { userId } = await verifyPageAccess('/stock')
     const [entry] = await db.select({ id: stockEntryTable.id }).from(stockEntryTable).where(eq(stockEntryTable.createdById, userId)).orderBy(desc(stockEntryTable.id)).limit(1)
     return entry?.id
+})
+
+const supplierColumns = {
+    id: supplierTable.id, name: supplierTable.name, contactPerson: supplierTable.contactPerson, phone: supplierTable.phone,
+    email: supplierTable.email, address: supplierTable.address, createdBy: userTable.name
+}
+
+// By name
+export const getSuppliers = cache(async() => {
+    await verifyPageAccess('/supplier')
+    return db.select(supplierColumns).from(supplierTable).leftJoin(userTable, eq(supplierTable.createdById, userTable.id)).orderBy(asc(supplierTable.name), asc(supplierTable.id))
+})
+
+export const getSupplier = cache(async(supplierId: number) => {
+    await verifyPageAccess('/supplier')
+    const [supplier] = await db.select({ ...supplierColumns, updatedAt: supplierTable.updatedAt }).from(supplierTable)
+        .leftJoin(userTable, eq(supplierTable.createdById, userTable.id)).where(eq(supplierTable.id, supplierId)).limit(1)
+    return supplier
+})
+
+export const getLatestSupplierId = cache(async() => {
+    const { userId } = await verifyPageAccess('/supplier')
+    const [supplier] = await db.select({ id: supplierTable.id }).from(supplierTable).where(eq(supplierTable.createdById, userId)).orderBy(desc(supplierTable.id)).limit(1)
+    return supplier?.id
+})
+
+// The same rounding as orderTotal in purchase-options.ts
+const orderTotalText = sql<string>`(select coalesce(sum(round(l.quantity * l.cost, 2)), 0.00)::text from ${purchaseOrderLineTable} l where l.order_id = "purchase_orders"."id")`
+
+// The newest orders
+export const getPurchaseOrders = cache(async(limit: number) => {
+    await verifyPageAccess('/purchase')
+    return db.select({
+        id: purchaseOrderTable.id, supplier: supplierTable.name, orderDate: purchaseOrderTable.orderDate, expectedDate: purchaseOrderTable.expectedDate,
+        status: purchaseOrderTable.status, total: orderTotalText, createdBy: userTable.name
+    }).from(purchaseOrderTable).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(purchaseOrderTable.createdById, userTable.id))
+        .orderBy(desc(purchaseOrderTable.id)).limit(limit)
+})
+
+// The lines of orders, with how much of each arrived. Also for actions that need it inside a transaction.
+export function selectOrderLines(tx: Transaction | typeof db, orderIds: number[]){
+    return tx.select({
+        id: purchaseOrderLineTable.id, orderId: purchaseOrderLineTable.orderId, itemId: purchaseOrderLineTable.itemId,
+        item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, hasStock: itemTable.hasStock,
+        quantity: sql<string>`trim_scale(${purchaseOrderLineTable.quantity})::text`,
+        cost: purchaseOrderLineTable.cost,
+        received: sql<string>`(select trim_scale(coalesce(sum(r.quantity), 0))::text from ${receiptLineTable} r where r.order_line_id = "purchase_order_lines"."id")`,
+        remaining: sql<string>`trim_scale(${purchaseOrderLineTable.quantity} - (select coalesce(sum(r.quantity), 0) from ${receiptLineTable} r where r.order_line_id = "purchase_order_lines"."id"))::text`
+    }).from(purchaseOrderLineTable).innerJoin(itemTable, eq(purchaseOrderLineTable.itemId, itemTable.id))
+        .where(inArray(purchaseOrderLineTable.orderId, orderIds)).orderBy(asc(purchaseOrderLineTable.position), asc(purchaseOrderLineTable.id))
+}
+
+export const getPurchaseOrder = cache(async(orderId: number) => {
+    await verifyPageAccess('/purchase')
+    const [order] = await db.select({
+        id: purchaseOrderTable.id, supplierId: purchaseOrderTable.supplierId, supplier: supplierTable.name, orderDate: purchaseOrderTable.orderDate, expectedDate: purchaseOrderTable.expectedDate,
+        status: purchaseOrderTable.status, notes: purchaseOrderTable.notes, createdBy: userTable.name, updatedAt: purchaseOrderTable.updatedAt
+    }).from(purchaseOrderTable).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(purchaseOrderTable.createdById, userTable.id))
+        .where(eq(purchaseOrderTable.id, orderId)).limit(1)
+    return order && { ...order, lines: await selectOrderLines(db, [orderId]) }
+})
+
+export const getLatestPurchaseOrderId = cache(async() => {
+    const { userId } = await verifyPageAccess('/purchase')
+    const [order] = await db.select({ id: purchaseOrderTable.id }).from(purchaseOrderTable).where(eq(purchaseOrderTable.createdById, userId)).orderBy(desc(purchaseOrderTable.id)).limit(1)
+    return order?.id
+})
+
+// The items that can be ordered: the ones the user can see, and the ones that are in the order already
+export const getOrderableItemFilter = cache(async(orderId: number | null) => {
+    const filter = await getItemFilter()
+    if(!filter || orderId === null) return filter
+    return or(filter, inArray(itemTable.id, db.select({ id: purchaseOrderLineTable.itemId }).from(purchaseOrderLineTable).where(eq(purchaseOrderLineTable.orderId, orderId))))
+})
+
+// What an order can be made of. Only names, so it needs no access to the pages of the suppliers and items.
+export const getOrderOptions = cache(async(orderId: number | null) => {
+    await verifyPageAccess('/purchase')
+    const [suppliers, items] = await Promise.all([
+        db.select({ id: supplierTable.id, name: supplierTable.name }).from(supplierTable).orderBy(asc(supplierTable.name), asc(supplierTable.id)),
+        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit }).from(itemTable).where(await getOrderableItemFilter(orderId)).orderBy(asc(itemTable.name), asc(itemTable.id))
+    ])
+    return { suppliers, items }
+})
+
+// The orders something can still arrive from, with what is left of each line
+export const getOpenOrders = cache(async() => {
+    await verifyPageAccess('/receiving', 'canCreate')
+    const orders = await db.select({ id: purchaseOrderTable.id, supplier: supplierTable.name, orderDate: purchaseOrderTable.orderDate })
+        .from(purchaseOrderTable).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
+        .where(inArray(purchaseOrderTable.status, openOrderStatuses)).orderBy(desc(purchaseOrderTable.id))
+    const lines = orders.length === 0 ? [] : await selectOrderLines(db, orders.map((order) => order.id))
+    return orders.map((order) => ({
+        ...order,
+        // Without the costs, because receiving something doesn't need them
+        lines: lines.filter((line) => line.orderId === order.id && Number(line.remaining) > 0).map(({ id, item, sku, unit, quantity, remaining }) => ({ id, item, sku, unit, quantity, remaining }))
+    }))
+})
+
+const receiptColumns = {
+    id: receiptTable.id, orderId: receiptTable.orderId, supplier: supplierTable.name, date: receiptTable.date, note: receiptTable.note, createdBy: userTable.name
+}
+
+// The newest receipts, with the names of the items
+export const getReceipts = cache(async(limit: number) => {
+    await verifyPageAccess('/receiving')
+    return db.select({
+        ...receiptColumns,
+        items: sql<string>`(select string_agg(i.name, ', ' order by l.position, l.id) from ${receiptLineTable} r join ${purchaseOrderLineTable} l on l.id = r.order_line_id join ${itemTable} i on i.id = l.item_id where r.receipt_id = "receipts"."id")`
+    }).from(receiptTable).innerJoin(purchaseOrderTable, eq(receiptTable.orderId, purchaseOrderTable.id)).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
+        .leftJoin(userTable, eq(receiptTable.createdById, userTable.id)).orderBy(desc(receiptTable.id)).limit(limit)
+})
+
+export const getReceipt = cache(async(receiptId: number) => {
+    await verifyPageAccess('/receiving')
+    const [receipt] = await db.select(receiptColumns).from(receiptTable).innerJoin(purchaseOrderTable, eq(receiptTable.orderId, purchaseOrderTable.id)).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
+        .leftJoin(userTable, eq(receiptTable.createdById, userTable.id)).where(eq(receiptTable.id, receiptId)).limit(1)
+    if(!receipt) return undefined
+    const lines = await db.select({ id: purchaseOrderLineTable.id, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, quantity: sql<string>`trim_scale(${receiptLineTable.quantity})::text` })
+        .from(receiptLineTable).innerJoin(purchaseOrderLineTable, eq(receiptLineTable.orderLineId, purchaseOrderLineTable.id)).innerJoin(itemTable, eq(purchaseOrderLineTable.itemId, itemTable.id))
+        .where(eq(receiptLineTable.receiptId, receiptId)).orderBy(asc(purchaseOrderLineTable.position), asc(purchaseOrderLineTable.id))
+    return { ...receipt, lines }
+})
+
+export const getLatestReceiptId = cache(async() => {
+    const { userId } = await verifyPageAccess('/receiving')
+    const [receipt] = await db.select({ id: receiptTable.id }).from(receiptTable).where(eq(receiptTable.createdById, userId)).orderBy(desc(receiptTable.id)).limit(1)
+    return receipt?.id
 })
 
 export const getSections = cache(async() => {

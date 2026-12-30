@@ -14,10 +14,11 @@ export const optionalQuantitySchema = z.string().trim().transform((quantity) => 
 // The day in UTC. Only for when the browser didn't send one, because it knows the time zone of the user.
 export const getServerToday = () => new Date().toISOString().slice(0, 10)
 
-// The day something happened. Nobody's time zone is more than a day ahead of UTC.
-export const pastDateSchema = z.string().transform((date) => date || getServerToday()).pipe(
-    z.iso.date('Date must be a date')
-        // Postgres has no year 0
-        .refine((date) => !date.startsWith('0000'), 'Date must be a date')
-        .refine((date) => date <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), 'Date can\'t be in the future')
+// Empty is today
+export const dateSchema = z.string().transform((date) => date || getServerToday()).pipe(
+    // Postgres has no year 0
+    z.iso.date('Date must be a date').refine((date) => !date.startsWith('0000'), 'Date must be a date')
 )
+
+// The day something happened. Nobody's time zone is more than a day ahead of UTC.
+export const pastDateSchema = dateSchema.refine((date) => date <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), 'Date can\'t be in the future')

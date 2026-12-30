@@ -5,13 +5,13 @@ An app for running a small business, growing into a small-scale ERP one part at 
 - **Roles** decide which pages someone can open, and whether they can create, edit and delete there. Administrators make roles and add pages to them on the Roles page, and give users a role on the User page. Create the first administrator with `npm run create-super-admin`.
 - **Items** is the catalog that the other parts will build on. A role can show every item, or only the ones someone added themselves. A new item can start with opening stock.
 - **Stock Entries** is the history of everything that came in or went out. What is on hand is the sum of it, and can't go below zero. Entries are never edited or deleted, a mistake is fixed with a new one. An item can only be deleted when it has no entries besides its opening stock, which is deleted with it.
+- **Suppliers**, **Purchase Orders** and **Receiving** are for buying. An order starts as a draft that can still be changed. Once it is ordered, what arrives is recorded in Receiving, all at once or in parts, and that adds the stock.
 
 Planned next, in this order:
 
-1. Suppliers, purchase orders and receiving
-2. Customers, sales and a point of sale screen
-3. Locations or warehouses
-4. Reports and low-stock alerts
+1. Customers, sales and a point of sale screen
+2. Locations or warehouses
+3. Reports and low-stock alerts
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
