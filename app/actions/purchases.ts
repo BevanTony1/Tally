@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { itemTable, purchaseOrderLineTable, purchaseOrderTable, supplierTable } from '@/db/schema'
-import { getOrderableItemFilter, verifyPageAccess } from '@/app/lib/dal'
+import { orderableItem, verifyPageAccess } from '@/app/lib/dal'
 import { orderStatusChanges, type OrderStatus, type OrderStatusChange, type OrderValues } from '@/app/lib/purchase-options'
 import { dateSchema, quantitySchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
@@ -45,7 +45,7 @@ function parseLines(text: FormDataEntryValue | null){
 
 // Creates a draft when orderId is null
 export async function saveOrder(orderId: number | null, prevState: OrderFormState, formData: FormData): Promise<OrderFormState> {
-    const { userId } = await verifyPageAccess('/purchase', orderId === null ? 'canCreate' : 'canEdit')
+    const { userId, itemFilter } = await verifyPageAccess('/purchase', orderId === null ? 'canCreate' : 'canEdit')
 
     const lineInputs = parseLines(formData.get('lines'))
     const inputs = {
@@ -71,7 +71,7 @@ export async function saveOrder(orderId: number | null, prevState: OrderFormStat
     }
 
     const { lines, ...values } = parsedData.data
-    const itemFilter = await getOrderableItemFilter(parsedId.data)
+    const orderableItems = orderableItem(itemFilter, parsedId.data)
     const result = await db.transaction(async (tx) => {
         // Locked, so none of them is deleted before this is saved
         const [supplier] = await tx.select({ id: supplierTable.id }).from(supplierTable).where(eq(supplierTable.id, values.supplierId)).for('key share')
@@ -83,7 +83,7 @@ export async function saveOrder(orderId: number | null, prevState: OrderFormStat
             if(!order) return { message: 'This order no longer exists' }
             if(order.status !== 'draft') return { message: 'This order is not a draft anymore, so it can\'t be changed' }
         }
-        const items = await tx.select({ id: itemTable.id }).from(itemTable).where(and(inArray(itemTable.id, lines.map((line) => line.itemId)), itemFilter)).for('key share')
+        const items = await tx.select({ id: itemTable.id }).from(itemTable).where(and(inArray(itemTable.id, lines.map((line) => line.itemId)), orderableItems)).for('key share')
         const missing = lines.findIndex((line) => !items.some((item) => item.id === line.itemId))
         if(missing !== -1) return { errors: { lines: `Line ${missing + 1}: This item no longer exists` } }
 

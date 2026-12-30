@@ -2,7 +2,7 @@ import 'server-only'
 import { and, asc, eq, ne, sql, type SQL } from 'drizzle-orm'
 import { db } from '@/db/index'
 import { itemTable, locationTable, purchaseOrderLineTable, receiptLineTable, receiptTable, saleLineTable, saleTable, stockEntryTable } from '@/db/schema'
-import { getItemFilter, getLocationOptions, verifyPageAccess, type Transaction } from './dal'
+import { getLocationOptions, verifyPageAccess, type Transaction } from './dal'
 import { units, type Unit } from './item-options'
 import { reportRoute, type LineGroup, type ReportColumn, type ReportName, type ReportQuery } from './report-options'
 import { stockEntryTypes, type StockEntryType } from './stock-options'
@@ -196,28 +196,26 @@ const loadHistory: LoadReport = async (tx, options) => {
 const loaders: Record<ReportName, LoadReport> = { sales: loadSales, purchases: loadPurchases, value: loadValue, history: loadHistory }
 
 export async function getReport(query: ReportQuery, limit: number | null){
-    await verifyPageAccess(reportRoute)
-    const visibleItems = await getItemFilter()
+    const { itemFilter } = await verifyPageAccess(reportRoute)
     const { itemId, category, from, to } = query
     const items = all(
-        visibleItems,
+        itemFilter,
         itemId === null ? undefined : eq(itemTable.id, itemId),
         category === null ? undefined : eq(itemTable.category, category),
         // Nothing happened in a period that ends before it starts
         from !== null && to !== null && from > to ? sql`false` : undefined
     )
-    const hasEveryItem = visibleItems === undefined && itemId === null && category === null
+    const hasEveryItem = itemFilter === undefined && itemId === null && category === null
     // From one moment, so the totals always match the rows
     return db.transaction((tx) => loaders[query.report](tx, { query, items, hasEveryItem, limit }), { isolationLevel: 'repeatable read', accessMode: 'read only' })
 }
 
 // What the filters can choose from
 export async function getReportOptions(){
-    await verifyPageAccess(reportRoute)
-    const visibleItems = await getItemFilter()
+    const { itemFilter } = await verifyPageAccess(reportRoute)
     const [items, categories, locations] = await Promise.all([
-        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku }).from(itemTable).where(visibleItems).orderBy(asc(itemTable.name), asc(itemTable.id)),
-        db.selectDistinct({ name: itemTable.category }).from(itemTable).where(and(visibleItems, ne(itemTable.category, ''))).orderBy(asc(itemTable.category)),
+        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku }).from(itemTable).where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id)),
+        db.selectDistinct({ name: itemTable.category }).from(itemTable).where(and(itemFilter, ne(itemTable.category, ''))).orderBy(asc(itemTable.category)),
         getLocationOptions()
     ])
     return { items, categories: categories.map((category) => category.name), locations }

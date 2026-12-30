@@ -81,11 +81,14 @@ const getAccessCheck = cache(async(): Promise<(route: string) => PageAccess | nu
 export const getPageAccess = cache(async(route: string) => (await getAccessCheck())(route))
 
 // For screens and actions of a page. Pass action when opening the page isn't enough.
+// itemFilter limits the page to the items the user can see. A role without the Items page works with all of them.
+// It comes with the access, because a role that is changed between two reads could give a limit that never belonged to it.
 export const verifyPageAccess = cache(async(route: string, action?: PageAction) => {
     const { userId } = await verifySession()
-    const access = await getPageAccess(route)
+    const getAccess = await getAccessCheck()
+    const access = getAccess(route)
     if(!access || (action && !access[action])) redirect('/dashboard')
-    return { userId, access }
+    return { userId, access, itemFilter: visibleItem(undefined, userId, getAccess('/item') ?? viewAccess) }
 })
 
 // For screens and actions that manage pages, sections, the sidebar and the dashboard
@@ -221,42 +224,36 @@ export const getLatestItemId = cache(async() => {
     return item?.id
 })
 
-// Limits other pages to the items someone can see. A role without the Items page works with all of them.
-export const getItemFilter = cache(async() => {
-    const { userId } = await verifySession()
-    return visibleItem(undefined, userId, await getPageAccess('/item') ?? viewAccess)
-})
-
 // What still has to arrive from orders that were placed
 const onOrder = sql<string>`(select trim_scale(coalesce(sum(l.quantity - (select coalesce(sum(r.quantity), 0) from ${receiptLineTable} r where r.order_line_id = l.id)), 0))::text
     from ${purchaseOrderLineTable} l join ${purchaseOrderTable} o on o.id = l.order_id where l.item_id = "items"."id" and o.status in ${openOrderStatuses})`
 
 // The items below their minimum that the user can see, the ones with the smallest part of it left first
 export const getLowStock = cache(async(limit?: number) => {
-    await verifyPageAccess('/low-stock')
+    const { itemFilter } = await verifyPageAccess('/low-stock')
     const query = db.select({
         id: itemTable.id, name: itemTable.name, sku: itemTable.sku, category: itemTable.category, unit: itemTable.unit, onHand,
         minimumStock: sql<string>`${minimumStock}`, short: sql<string>`trim_scale("items"."minimum_stock" - ${onHand}::numeric)::text`, onOrder
-    }).from(itemTable).where(and(isLow, await getItemFilter())).orderBy(sql`${onHand}::numeric / "items"."minimum_stock"`, asc(itemTable.name), asc(itemTable.id))
+    }).from(itemTable).where(and(isLow, itemFilter)).orderBy(sql`${onHand}::numeric / "items"."minimum_stock"`, asc(itemTable.name), asc(itemTable.id))
     return limit === undefined ? await query : await query.limit(limit)
 })
 
 // The items that stock can be added to or taken from, by name
 export const getStockItems = cache(async(route: '/stock' | '/transfer') => {
-    await verifyPageAccess(route, 'canCreate')
+    const { itemFilter } = await verifyPageAccess(route, 'canCreate')
     return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, onHand, stock: stockByLocation })
         .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
-        .where(and(eq(itemTable.hasStock, true), await getItemFilter())).orderBy(asc(itemTable.name), asc(itemTable.id))
+        .where(and(eq(itemTable.hasStock, true), itemFilter)).orderBy(asc(itemTable.name), asc(itemTable.id))
 })
 
 // The newest changes in stock, of the items the user can see
 export const getStockEntries = cache(async(limit: number) => {
-    await verifyPageAccess('/stock')
+    const { itemFilter } = await verifyPageAccess('/stock')
     return db.select({
         id: stockEntryTable.id, type: stockEntryTable.type, quantity: sql<string>`trim_scale(${stockEntryTable.quantity})::text`, date: stockEntryTable.date,
         reason: stockEntryTable.reason, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, location: locationTable.name, createdBy: userTable.name
     }).from(stockEntryTable).innerJoin(itemTable, eq(stockEntryTable.itemId, itemTable.id)).innerJoin(locationTable, eq(stockEntryTable.locationId, locationTable.id)).leftJoin(userTable, eq(stockEntryTable.createdById, userTable.id))
-        .where(await getItemFilter()).orderBy(desc(stockEntryTable.id)).limit(limit)
+        .where(itemFilter).orderBy(desc(stockEntryTable.id)).limit(limit)
 })
 
 // The last entry the user added, to start a fresh form after it
@@ -298,12 +295,12 @@ const toLocation = alias(locationTable, 'to_location')
 const transferColumns = { id: transferTable.id, date: transferTable.date, from: fromLocation.name, to: toLocation.name, note: transferTable.note, createdBy: userTable.name }
 
 // The lines of a transfer with items the user can see, like in the stock entries. A transfer without any of those is hidden.
-const visibleTransferLine = async() => sql`l.transfer_id = "transfers"."id" and ${await getItemFilter() ?? sql`true`}`
+const visibleTransferLine = (itemFilter: SQL | undefined) => sql`l.transfer_id = "transfers"."id" and ${itemFilter ?? sql`true`}`
 
 // The newest transfers, with the names of the items
 export const getTransfers = cache(async(limit: number) => {
-    await verifyPageAccess('/transfer')
-    const visibleLine = await visibleTransferLine()
+    const { itemFilter } = await verifyPageAccess('/transfer')
+    const visibleLine = visibleTransferLine(itemFilter)
     return db.select({
         ...transferColumns,
         items: sql<string>`(select string_agg(${itemTable.name}, ', ' order by l.position, l.id) from ${transferLineTable} l join ${itemTable} on ${itemTable.id} = l.item_id where ${visibleLine})`
@@ -313,12 +310,12 @@ export const getTransfers = cache(async(limit: number) => {
 })
 
 export const getTransfer = cache(async(transferId: number) => {
-    await verifyPageAccess('/transfer')
+    const { itemFilter } = await verifyPageAccess('/transfer')
     const [transfer] = await db.select(transferColumns).from(transferTable).innerJoin(fromLocation, eq(transferTable.fromId, fromLocation.id)).innerJoin(toLocation, eq(transferTable.toId, toLocation.id))
         .leftJoin(userTable, eq(transferTable.createdById, userTable.id)).where(eq(transferTable.id, transferId)).limit(1)
     if(!transfer) return undefined
     const lines = await db.select({ id: transferLineTable.id, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, quantity: sql<string>`trim_scale(${transferLineTable.quantity})::text` })
-        .from(transferLineTable).innerJoin(itemTable, eq(transferLineTable.itemId, itemTable.id)).where(and(eq(transferLineTable.transferId, transferId), await getItemFilter())).orderBy(asc(transferLineTable.position), asc(transferLineTable.id))
+        .from(transferLineTable).innerJoin(itemTable, eq(transferLineTable.itemId, itemTable.id)).where(and(eq(transferLineTable.transferId, transferId), itemFilter)).orderBy(asc(transferLineTable.position), asc(transferLineTable.id))
     // Not found when the user can't see any of the items
     return lines.length === 0 ? undefined : { ...transfer, lines }
 })
@@ -396,18 +393,17 @@ export const getLatestPurchaseOrderId = cache(async() => {
 })
 
 // The items that can be ordered: the ones the user can see, and the ones that are in the order already
-export const getOrderableItemFilter = cache(async(orderId: number | null) => {
-    const filter = await getItemFilter()
-    if(!filter || orderId === null) return filter
-    return or(filter, inArray(itemTable.id, db.select({ id: purchaseOrderLineTable.itemId }).from(purchaseOrderLineTable).where(eq(purchaseOrderLineTable.orderId, orderId))))
-})
+export function orderableItem(itemFilter: SQL | undefined, orderId: number | null){
+    if(!itemFilter || orderId === null) return itemFilter
+    return or(itemFilter, inArray(itemTable.id, db.select({ id: purchaseOrderLineTable.itemId }).from(purchaseOrderLineTable).where(eq(purchaseOrderLineTable.orderId, orderId))))
+}
 
 // What an order can be made of. Only names, so it needs no access to the pages of the suppliers and items.
 export const getOrderOptions = cache(async(orderId: number | null) => {
-    await verifyPageAccess('/purchase')
+    const { itemFilter } = await verifyPageAccess('/purchase')
     const [suppliers, items] = await Promise.all([
         db.select({ id: supplierTable.id, name: supplierTable.name }).from(supplierTable).orderBy(asc(supplierTable.name), asc(supplierTable.id)),
-        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit }).from(itemTable).where(await getOrderableItemFilter(orderId)).orderBy(asc(itemTable.name), asc(itemTable.id))
+        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit }).from(itemTable).where(orderableItem(itemFilter, orderId)).orderBy(asc(itemTable.name), asc(itemTable.id))
     ])
     return { suppliers, items }
 })
@@ -459,10 +455,10 @@ export const getLatestReceiptId = cache(async() => {
 
 // Everything the POS can sell, by name. Also the items without a price, so it is clear why those are missing.
 export const getPosItems = cache(async() => {
-    await verifyPageAccess('/pos')
+    const { itemFilter } = await verifyPageAccess('/pos')
     return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, price: itemTable.price, hasStock: itemTable.hasStock, onHand, stock: stockByLocation })
         .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
-        .where(await getItemFilter()).orderBy(asc(itemTable.name), asc(itemTable.id))
+        .where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id))
 })
 
 const customerColumns = {

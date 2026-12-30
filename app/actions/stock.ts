@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
-import { getItemFilter, verifyPageAccess } from '@/app/lib/dal'
+import { verifyPageAccess } from '@/app/lib/dal'
 import { locationIdSchema } from '@/app/lib/location-options'
 import { findLocation } from '@/app/lib/locations'
 import { addStockEntries, StockError } from '@/app/lib/stock'
@@ -30,7 +30,7 @@ export type StockFormState = {
 } | null
 
 export async function createStockEntry(prevState: StockFormState, formData: FormData): Promise<StockFormState> {
-    const { userId } = await verifyPageAccess('/stock', 'canCreate')
+    const { userId, itemFilter } = await verifyPageAccess('/stock', 'canCreate')
 
     const inputs = {
         type: newStockEntryTypeNames.find((name) => name === formData.get('type')) ?? 'in',
@@ -46,11 +46,10 @@ export async function createStockEntry(prevState: StockFormState, formData: Form
     }
 
     const { type, quantity, locationId, ...values } = parsedData.data
-    const filter = await getItemFilter()
     try {
         await db.transaction(async (tx) => {
             const location = await findLocation(tx, locationId)
-            await addStockEntries(tx, [{ ...values, locationId: location.id, type, quantity: stockEntryTypes[type].isIn ? quantity : `-${quantity}`, createdById: userId }], filter)
+            await addStockEntries(tx, [{ ...values, locationId: location.id, type, quantity: stockEntryTypes[type].isIn ? quantity : `-${quantity}`, createdById: userId }], itemFilter)
         })
     } catch (error) {
         if(!(error instanceof StockError)) throw error
