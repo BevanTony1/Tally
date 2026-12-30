@@ -26,10 +26,13 @@ const checkoutSchema = z.object({
     received: z.string().trim().max(20)
 })
 
-export type SaleResult = { success: true, sale: CompletedSale } | { success: false, message: string }
+export type SaleResult = { success: true, sale: CompletedSale } | { success: false, message: string, isOtherCashier?: boolean }
 
 // Thrown to undo everything, with words for the cashier
 class SaleError extends Error {}
+
+// It was sold, but by someone else who used this browser before
+class OtherCashierError extends Error {}
 
 const changedMessage = 'A price, the tax or an item was changed meanwhile. Check the new total and try again.'
 
@@ -52,7 +55,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
             const [earlier] = await tx.select({ id: saleTable.id, total: saleTable.total, received: saleTable.received, paymentMethod: saleTable.paymentMethod, createdById: saleTable.createdById })
                 .from(saleTable).where(eq(saleTable.checkoutKey, key)).limit(1)
             if(earlier){
-                if(earlier.createdById !== userId) throw new SaleError('Could not complete the sale')
+                if(earlier.createdById !== userId) throw new OtherCashierError()
                 const { id, total, received } = earlier
                 // After changing the cart it is another sale, so don't pretend that one went through
                 const earlierLines = await tx.select({ itemId: saleLineTable.itemId, quantity: saleLineTable.quantity }).from(saleLineTable).where(eq(saleLineTable.saleId, id))
@@ -95,6 +98,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
         revalidatePath('/', 'layout')
         return { success: true, sale }
     } catch (error) {
+        if(error instanceof OtherCashierError) return { success: false, message: 'This sale is from another cashier. Only they can finish it.', isOtherCashier: true }
         if(error instanceof SaleError || error instanceof StockError) return { success: false, message: error.message }
         throw error
     }

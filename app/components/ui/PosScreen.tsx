@@ -33,7 +33,8 @@ export default function PosScreen(){
     const { data, hasFailed, isLoading, reload } = useList<PosListData>(listKeys.pos)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <PosSkeleton/>
-    return <Register {...data}/>
+    // Another cashier in the same browser starts with an empty cart
+    return <Register key={data.userId} {...data}/>
 }
 
 function Register({ items, tax, userId, canOpenSales }: PosListData){
@@ -107,12 +108,13 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
             setMessage('')
             try {
                 const result = await completeSale(checkout)
-                // Nothing was sold
-                if(!result.success) saveUnfinishedSale(userId, null)
+                const isOtherCashier = !result.success && result.isOtherCashier
+                // Nothing was sold. A sale of another cashier stays, for when they are back.
+                if(!result.success && !isOtherCashier) saveUnfinishedSale(userId, null)
                 // Also after a refusal, because then something changed
                 await refreshList(listKeys.pos)
                 startCompleting(() => {
-                    setUnanswered(null)
+                    if(!isOtherCashier) setUnanswered(null)
                     if(result.success){
                         clearCart()
                         // Starts the search over too
