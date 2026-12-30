@@ -17,6 +17,7 @@ const amountSchema = z.string().regex(/^\d{1,27}(\.\d{1,2})?$/)
 
 const checkoutSchema = z.object({
     key: z.uuid(),
+    cashierId: z.int(),
     date: pastDateSchema,
     lines: z.array(z.object({ itemId: z.int().positive().max(2147483647), quantity: quantitySchema, price: amountSchema })).min(1, 'Add at least one item').max(500, 'Too many items for one sale')
         .refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length),
@@ -31,7 +32,9 @@ export type SaleResult = { success: true, sale: CompletedSale } | { success: fal
 // Thrown to undo everything, with words for the cashier
 class SaleError extends Error {}
 
-// It was sold, but by someone else who used this browser before
+// For a checkout of someone else who used this browser before. It may be sold already, so this doesn't say.
+const otherCashierResult: SaleResult = { success: false, message: 'This sale is from another cashier. Only they can finish it.', isOtherCashier: true }
+
 class OtherCashierError extends Error {}
 
 const changedMessage = 'A price, the tax or an item was changed meanwhile. Check the new total and try again.'
@@ -45,7 +48,8 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
         // Only these can go wrong on the screen
         return { success: false, message: path[0] === 'lines' && (path.length === 1 || path[2] === 'quantity') ? message : 'Could not complete the sale' }
     }
-    const { key, date, lines, paymentMethod, ...shown } = parsedData.data
+    const { key, cashierId, date, lines, paymentMethod, ...shown } = parsedData.data
+    if(cashierId !== userId) return otherCashierResult
     const itemFilter = await getItemFilter()
 
     try {
@@ -98,7 +102,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
         revalidatePath('/', 'layout')
         return { success: true, sale }
     } catch (error) {
-        if(error instanceof OtherCashierError) return { success: false, message: 'This sale is from another cashier. Only they can finish it.', isOtherCashier: true }
+        if(error instanceof OtherCashierError) return otherCashierResult
         if(error instanceof SaleError || error instanceof StockError) return { success: false, message: error.message }
         throw error
     }

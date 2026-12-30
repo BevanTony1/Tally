@@ -12,6 +12,8 @@ export const paymentMethodNames = Object.keys(paymentMethods) as PaymentMethod[]
 // What the POS sends. The prices, tax and total are what the cashier saw, to check that they still apply.
 export type Checkout = {
     key: string
+    // Who made it, because someone else can sign in from another tab before it is sent
+    cashierId: number
     date: string
     lines: { itemId: number, quantity: string, price: string }[]
     total: string

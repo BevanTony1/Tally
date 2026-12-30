@@ -96,6 +96,7 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
         checkoutKey.current ??= crypto.randomUUID()
         const checkout = unanswered ?? {
             key: checkoutKey.current,
+            cashierId: userId,
             date: today ?? '',
             lines: lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, price: item.price ?? '' })),
             total: formatCents(total),
@@ -110,7 +111,8 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
                 const result = await completeSale(checkout)
                 const isOtherCashier = !result.success && result.isOtherCashier
                 // Nothing was sold. A sale of another cashier stays, for when they are back.
-                if(!result.success && !isOtherCashier) saveUnfinishedSale(userId, null)
+                // So does a newer sale, because this answer can come after leaving the page and selling again.
+                if(!result.success && !isOtherCashier && readUnfinishedSale(userId)?.checkout.key === checkout.key) saveUnfinishedSale(userId, null)
                 // Also after a refusal, because then something changed
                 await refreshList(listKeys.pos)
                 startCompleting(() => {
