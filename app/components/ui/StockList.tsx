@@ -35,6 +35,9 @@ export default function StockList({ entries, hasOlder }: StockListData){
     const [typeFilter, setTypeFilter] = useState<StockEntryType | 'all'>('all')
     const filteredEntries = typeFilter === 'all' ? entries : entries.filter((entry) => entry.type === typeFilter)
     const { results, search } = useTableSearch(filteredEntries, searchColumns)
+    // The search and the filter only see the loaded entries, so an older one can still match
+    const scope = hasOlder ? `None of the newest ${entries.length} stock entries` : 'No stock entries'
+    const emptyText = entries.length === 0 ? 'No stock entries yet.' : filteredEntries.length === 0 ? `${scope} ${hasOlder ? 'are ' : ''}of this type.` : `${scope} match your search.`
 
     return(
         <div className='flex flex-col gap-3'>
@@ -83,7 +86,7 @@ export default function StockList({ entries, hasOlder }: StockListData){
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{entry.createdBy}</TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={9}>{entries.length === 0 ? 'No stock entries yet.' : filteredEntries.length === 0 ? 'No stock entries of this type.' : 'No stock entries match your search.'}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={9}>{emptyText}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

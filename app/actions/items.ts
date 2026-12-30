@@ -101,7 +101,7 @@ export async function deleteItem(itemId: number): Promise<void> {
         const isDeleted = await db.transaction(async (tx) => {
             const [item] = await tx.select({ id: itemTable.id }).from(itemTable).where(visibleItem(id, userId, access)).for('update')
             if(!item) return false
-            // An item that never had more than its opening stock has no history worth keeping. Any other entry stops the delete.
+            // An item without entries besides its opening stock has no history worth keeping. Any other entry stops the delete.
             const [{ others }] = await tx.select({ others: count() }).from(stockEntryTable).where(and(eq(stockEntryTable.itemId, id), ne(stockEntryTable.type, 'opening')))
             if(others === 0) await tx.delete(stockEntryTable).where(eq(stockEntryTable.itemId, id))
             await tx.delete(itemTable).where(eq(itemTable.id, id))
