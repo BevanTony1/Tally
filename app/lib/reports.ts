@@ -103,9 +103,10 @@ const loadSales: LoadReport = async (tx, options) => {
     )`
     const report = await loadLines(tx, options, source, 'Sales')
 
-    const { returned, sold } = await loadTotals<{ returned: string, sold: string }>(tx, sql`${source} select
+    const { returns, returned, sold } = await loadTotals<{ returns: string, returned: string, sold: string }>(tx, sql`${source} select (count(*) filter (where l.document_id is null))::text as returns,
         ${toAmount(sql`coalesce(-sum(l.amount) filter (where l.document_id is null), 0)`)} as returned, ${toAmount(sql`coalesce(sum(l.amount) filter (where l.document_id is not null), 0)`)} as sold from lines l`)
-    if(Number(returned) !== 0) report.totals.splice(1, 0, { label: 'Sold', value: sold, type: 'amount' }, { label: 'Returned', value: returned, type: 'amount' })
+    // Goes by the lines, because something that costs almost nothing can be returned for 0.00
+    if(returns !== '0') report.totals.splice(1, 0, { label: 'Sold', value: sold, type: 'amount' }, { label: 'Returned', value: returned, type: 'amount' })
 
     // Tax that is included is in the prices already. Tax on top is for a whole sale, so it can't be split over some of the items.
     if(hasEveryItem){

@@ -48,7 +48,9 @@ export default function ReturnForm({ action: saveAction, sale, locations, return
         initial: result?.inputs
     })
 
-    const { total, taxAmount, lineAmounts } = calculateRefund({ mode: sale.taxMode, rate: sale.taxRate }, sale.lines, value.quantities)
+    // A line loses its field when someone else returned the rest of it meanwhile. What was typed there isn't sent, so it doesn't count.
+    const sentQuantities = Object.fromEntries(sale.lines.map((line) => [line.id, line.remaining === '0' ? '' : value.quantities[line.id] ?? '']))
+    const { total, taxAmount, lineAmounts } = calculateRefund({ mode: sale.taxMode, rate: sale.taxRate }, sale.lines, sentQuantities)
     const tax = taxLabel({ name: sale.taxName, rate: sale.taxRate })
     const amounts = [
         ...(sale.taxMode === 'added' ? [{ label: tax, amount: taxAmount, isTotal: false }] : []),

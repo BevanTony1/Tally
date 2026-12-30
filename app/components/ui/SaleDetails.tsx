@@ -63,6 +63,7 @@ export default function SaleDetails({ sale, showLocation, canOpenReturns, canRet
                         <TableHead>Unit</TableHead>
                         <TableHead className='text-right'>Quantity</TableHead>
                         {hasReturns && <TableHead className='text-right'>Came back</TableHead>}
+                        {hasReturns && <TableHead className='text-right'>Left</TableHead>}
                         <TableHead className='text-right'>Price</TableHead>
                         <TableHead className='text-right'>Amount</TableHead>
                     </TableRow>
@@ -75,6 +76,7 @@ export default function SaleDetails({ sale, showLocation, canOpenReturns, canRet
                             <TableCell>{units[line.unit].label}</TableCell>
                             <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
                             {hasReturns && <TableCell className='text-right tabular-nums'>{line.returned}</TableCell>}
+                            {hasReturns && <TableCell className='text-right tabular-nums'>{line.remaining}</TableCell>}
                             <TableCell className='text-right tabular-nums'>{showAmount(line.price)}</TableCell>
                             <TableCell className='text-right tabular-nums'>{showAmount(formatCents(lineCents(line.quantity, line.price)!))}</TableCell>
                         </TableRow>
@@ -83,7 +85,7 @@ export default function SaleDetails({ sale, showLocation, canOpenReturns, canRet
                 <TableFooter>
                     {amounts.map(({ label, amount }) => (
                         <TableRow key={label}>
-                            <TableCell colSpan={hasReturns ? 6 : 5}>{label}</TableCell>
+                            <TableCell colSpan={hasReturns ? 7 : 5}>{label}</TableCell>
                             <TableCell className='text-right tabular-nums'>{showAmount(amount)}</TableCell>
                         </TableRow>
                     ))}

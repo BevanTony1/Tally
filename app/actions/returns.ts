@@ -65,7 +65,7 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
 
     const { returnKey, saleId, locationId, refundMethod, note, quantities } = parsedData.data
     const { currency } = await getCompany()
-    let result: { id: number, total: string } | { problem: string }
+    let result: { id: number, total: string, refundMethod: PaymentMethod } | { problem: string }
     try {
         result = await db.transaction(async (tx): Promise<typeof result> => {
             // Locked, so two people can't return the same things
@@ -73,7 +73,7 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
             if(!sale) return { problem: 'This sale no longer exists' }
 
             // The same form can arrive twice, when the answer to the first one got lost
-            const [earlier] = await tx.select({ id: returnTable.id, total: returnTable.total, saleId: returnTable.saleId, createdById: returnTable.createdById }).from(returnTable).where(eq(returnTable.returnKey, returnKey)).limit(1)
+            const [earlier] = await tx.select({ id: returnTable.id, total: returnTable.total, refundMethod: returnTable.refundMethod, saleId: returnTable.saleId, createdById: returnTable.createdById }).from(returnTable).where(eq(returnTable.returnKey, returnKey)).limit(1)
             if(earlier) return earlier.saleId === saleId && earlier.createdById === userId ? earlier : { problem: 'Could not save. Open the sale again.' }
 
             // Without a date it is today, which can still be yesterday on the server
@@ -97,7 +97,7 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
             await addStockEntries(tx, checked.filter(({ isRestocked }) => isRestocked).map(({ line, quantity }) => ({
                 itemId: line.itemId, locationId: location.id, type: 'return' as const, quantity, date, reason: `Return #${id} of sale #${saleId}`, returnId: id, createdById: userId
             })))
-            return { id, total }
+            return { id, total, refundMethod }
         })
     } catch (error) {
         if(!(error instanceof StockError)) throw error
@@ -107,6 +107,7 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
     // Also after a problem, because what is on the screen can be out of date
     revalidatePath('/', 'layout')
     if('problem' in result) return { message: result.problem, inputs }
-    await setToast(`Give back ${formatAmount(result.total, currency)} ${refundWords[refundMethod]}`)
+    // What was saved, which isn't what was sent now when the form arrived twice
+    await setToast(`Give back ${formatAmount(result.total, currency)} ${refundWords[result.refundMethod]}`)
     redirect(`${returnRoute}/${result.id}`)
 }

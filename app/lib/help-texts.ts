@@ -401,7 +401,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         notes: [
             { text: 'Sales can\'t be changed or deleted.' },
-            { text: 'Partly returned and Returned tell that something came back. The sale itself keeps its total, and shows what is left below it.' },
+            { text: 'Partly returned and Returned tell that something came back. The sale itself keeps its total, and shows for each item what came back and what is left.' },
             { text: 'Each sale keeps the prices and the tax of that moment.' },
             { text: 'The list shows the newest 500 sales.' },
             { text: 'Use Reports for older ones, added up.', pages: ['/report'] }
