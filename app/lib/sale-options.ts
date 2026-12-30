@@ -14,6 +14,8 @@ export type Checkout = {
     key: string
     // Who made it, because someone else can sign in from another tab before it is sent
     cashierId: number
+    // Null for a walk-in
+    customerId: number | null
     date: string
     lines: { itemId: number, quantity: string, price: string }[]
     total: string
@@ -22,5 +24,7 @@ export type Checkout = {
     // Only for cash
     received: string
 }
+
+export const customerGoneMessage = 'This customer no longer exists. Pick another one, or leave it empty.'
 
 export type CompletedSale = { id: number, total: string, received: string, change: string, paymentMethod: PaymentMethod, isEarlier: boolean }

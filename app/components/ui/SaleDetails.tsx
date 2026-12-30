@@ -11,7 +11,7 @@ import { taxLabel, type TaxMode } from '@/app/lib/tax-options'
 type SaleDetailsProps = {
     sale: {
         id: number, date: string, total: string, taxMode: TaxMode, taxName: string, taxRate: string, taxAmount: string
-        paymentMethod: PaymentMethod, received: string, createdBy: string | null
+        paymentMethod: PaymentMethod, received: string, customer: string | null, createdBy: string | null
         lines: { id: number, name: string, unit: Unit, price: string, quantity: string }[]
     }
 }
@@ -30,6 +30,7 @@ export default function SaleDetails({ sale }: SaleDetailsProps){
             <FormHeader title={`Sale #${sale.id}`} description='What was sold can&apos;t be changed.'>{null}</FormHeader>
             <DetailList details={[
                 { label: 'Date', text: sale.date },
+                { label: 'Customer', text: sale.customer },
                 { label: 'Cashier', text: sale.createdBy },
                 { label: 'Payment', text: paymentMethods[sale.paymentMethod].label },
                 ...(sale.paymentMethod === 'cash' ? [

@@ -10,6 +10,7 @@ export const listKeys = {
     suppliers: '/api/lists/suppliers',
     purchases: '/api/lists/purchases',
     receipts: '/api/lists/receipts',
+    customers: '/api/lists/customers',
     pos: '/api/lists/pos',
     sales: '/api/lists/sales',
     pages: '/api/lists/pages',

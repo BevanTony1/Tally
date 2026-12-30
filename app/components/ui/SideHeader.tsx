@@ -12,7 +12,7 @@ async function CreateButton(){
     // Without fields there is nothing to fill in
     const listRoutes = pages.filter((page) => isListPage(page) && page.access.canCreate && idsWithFields.includes(page.id)).map((page) => page.route)
     // Some pages have no setting for creating, whoever can open them can do it
-    const builtInRoutes = ['/page', '/todo', '/item', '/stock', '/supplier', '/purchase', '/receiving'].filter((route) => pages.some((page) => page.route === route && (page.access.canCreate || !hasActionSettings(route))))
+    const builtInRoutes = ['/page', '/todo', '/item', '/stock', '/supplier', '/purchase', '/receiving', '/customer'].filter((route) => pages.some((page) => page.route === route && (page.access.canCreate || !hasActionSettings(route))))
     return <HeaderCreateButton listRoutes={[...builtInRoutes, ...(isAdmin ? ['/user', '/role'] : []), ...listRoutes]}/>
 }
 

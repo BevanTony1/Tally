@@ -7,13 +7,14 @@ import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import ListError from './ListError'
 import PosCart, { changeQuantity, type CartLine } from './PosCart'
+import PosCustomer from './PosCustomer'
 import PosItems, { type PosItem } from './PosItems'
 import PosPayment from './PosPayment'
 import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
 import { formatCents, formatPesos, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import type { PosListData } from '@/app/lib/list-data'
-import { paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
+import { customerGoneMessage, paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
 import { addTax, taxLabel } from '@/app/lib/tax-options'
 import { readUnfinishedSale, saveUnfinishedSale } from '@/app/lib/unfinished-sale'
 import { listKeys, refreshList, useList } from '@/hooks/use-list'
@@ -37,7 +38,7 @@ export default function PosScreen(){
     return <Register key={data.userId} {...data}/>
 }
 
-function Register({ items, tax, userId, canOpenSales }: PosListData){
+function Register({ items, customers, tax, userId, canOpenSales, canAddCustomer }: PosListData){
     // Only there when the page was reloaded or left before the outcome was known
     const [unfinished] = useState(() => readUnfinishedSale(userId))
     // The items as they were when they were added. The prices and stock on screen come from the list, so they stay up to date.
@@ -45,6 +46,7 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
         const item = unfinished.items.find((item) => item.id === itemId)
         return item ? [{ item, quantity }] : []
     }) ?? [])
+    const [customerId, setCustomerId] = useState<number | null>(unfinished?.checkout.customerId ?? null)
     const [method, setMethod] = useState<PaymentMethod>(unfinished?.checkout.paymentMethod ?? 'cash')
     const [received, setReceived] = useState(unfinished?.checkout.received ?? '')
     const [message, setMessage] = useState(unfinished ? unansweredMessage : '')
@@ -69,6 +71,9 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
         // The stock can already be without what this sale took
         return { item, quantity, problem: unanswered ? null : findProblem(item, quantity, !current) }
     })
+    // Someone can delete the customer while the cart is open
+    const customer = customers.find((customer) => customer.id === customerId)
+    const isCustomerGone = customerId !== null && !customer && !unanswered
     const subtotal = lines.reduce((sum, { item, quantity }) => sum + (lineCents(quantity, item.price ?? '') ?? BigInt(0)), BigInt(0))
     const { total, taxAmount } = addTax(subtotal, tax)
     const receivedCents = toCents(received)
@@ -87,16 +92,24 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
     const clearCart = () => {
         checkoutKey.current = null
         setCart([])
+        setCustomerId(null)
         setReceived('')
         setMethod('cash')
         setMessage('')
     }
 
     const handleComplete = () => {
+        // Not sold as a walk-in without the cashier knowing
+        if(isCustomerGone){
+            setCustomerId(null)
+            setMessage(customerGoneMessage)
+            return
+        }
         checkoutKey.current ??= crypto.randomUUID()
         const checkout = unanswered ?? {
             key: checkoutKey.current,
             cashierId: userId,
+            customerId,
             date: today ?? '',
             lines: lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, price: item.price ?? '' })),
             total: formatCents(total),
@@ -123,6 +136,7 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
                         setSaleCount((count) => count + 1)
                         setCompleted(result.sale)
                     } else {
+                        if(result.isCustomerGone) setCustomerId(null)
                         setMessage(result.message)
                     }
                 })
@@ -144,7 +158,7 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
                 <section aria-label='Cart' inert={isPending} className='@2xl:sticky @2xl:top-4'>
                     <FormCard>
                         <FormHeader title='New sale'>
-                            <Button type='button' size='sm' variant='ghost' disabled={cart.length === 0 || isLocked} onClick={clearCart}>Clear</Button>
+                            <Button type='button' size='sm' variant='ghost' disabled={(cart.length === 0 && customerId === null) || isLocked} onClick={clearCart}>Clear</Button>
                         </FormHeader>
                         <div inert={isLocked} className='contents'><PosCart lines={lines} onQuantityChange={setQuantity} onRemove={removeItem}/></div>
                         <dl className='grid gap-1 border-t pt-4 tabular-nums'>
@@ -157,6 +171,9 @@ function Register({ items, tax, userId, canOpenSales }: PosListData){
                             <div className='flex justify-between text-lg font-medium'><dt>Total</dt><dd>{formatPesos(formatCents(total))}</dd></div>
                             {tax.mode === 'included' && <div className='flex justify-between text-muted-foreground'><dt>Includes {taxLabel(tax)}</dt><dd>{formatPesos(formatCents(taxAmount))}</dd></div>}
                         </dl>
+                        <div inert={isLocked} className='contents'>
+                            <PosCustomer customers={customers} value={customer?.id ?? null} onChange={setCustomerId} isDeleted={isCustomerGone} canAdd={canAddCustomer}/>
+                        </div>
                         <div inert={isLocked} className='contents'><PosPayment total={total} method={method} onMethodChange={setMethod} received={received} onReceivedChange={setReceived}/></div>
                         {message && <p role='alert' className='text-sm text-red-500'>{message}</p>}
                         <Button type='button' size='lg' disabled={unanswered ? isPending : !canComplete} onClick={handleComplete}>{isPending ? 'Completing...' : unanswered ? 'Try again' : 'Complete sale'}</Button>

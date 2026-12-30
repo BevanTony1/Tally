@@ -13,6 +13,7 @@ import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 const searchColumns: SearchColumn<SaleListData['sales'][number]>[] = [
     { key: 'sale', label: 'Sale', getText: (sale) => `#${sale.id}` },
     { key: 'date', label: 'Date', getText: (sale) => sale.date },
+    { key: 'customer', label: 'Customer', getText: (sale) => sale.customer ?? '' },
     { key: 'items', label: 'Items', getText: (sale) => sale.items },
     { key: 'payment', label: 'Payment', getText: (sale) => paymentMethods[sale.paymentMethod].label },
     { key: 'total', label: 'Total', getText: (sale) => [formatPesos(sale.total), sale.total] },
@@ -32,6 +33,7 @@ export default function SaleList({ sales, hasOlder }: SaleListData){
                             <TableIndexHead/>
                             <TableHead>Sale</TableHead>
                             <TableHead>Date</TableHead>
+                            <TableHead>Customer</TableHead>
                             <TableHead>Items</TableHead>
                             <TableHead>Payment</TableHead>
                             <TableHead className='text-right'>Total</TableHead>
@@ -44,13 +46,14 @@ export default function SaleList({ sales, hasOlder }: SaleListData){
                                 <TableIndexCell index={index}/>
                                 <TableCell className='font-medium'><Link href={`/sale/${sale.id}`} className='hover:underline'>#{sale.id}</Link></TableCell>
                                 <TableCell className='tabular-nums'>{sale.date}</TableCell>
+                                <TableCell className='max-w-48 truncate'>{sale.customer}</TableCell>
                                 <TableCell className='max-w-64 truncate'>{sale.items}</TableCell>
                                 <TableCell>{paymentMethods[sale.paymentMethod].label}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{formatPesos(sale.total)}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{sale.createdBy}</TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={7}>{sales.length === 0 ? 'Nothing sold yet.' : hasOlder ? `None of the newest ${sales.length} sales match your search.` : 'No sales match your search.'}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={8}>{sales.length === 0 ? 'Nothing sold yet.' : hasOlder ? `None of the newest ${sales.length} sales match your search.` : 'No sales match your search.'}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>

@@ -1,7 +1,7 @@
 import 'server-only'
 import { db } from '@/db/index'
 import { selectTax } from './accounting'
-import { getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getUserData } from './dal'
+import { getCustomers, getDashboard, getDocuments, getFields, getItems, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
 
@@ -60,12 +60,17 @@ export async function getReceiptList(){
     return { receipts: receipts.slice(0, historyLimit), hasOlder: receipts.length > historyLimit }
 }
 
+export async function getCustomerList(){
+    const [customers, access] = await Promise.all([getCustomers(), getPageAccess('/customer')])
+    return { customers, canEdit: access?.canEdit ?? false }
+}
+
 export async function getPosList(){
     // The access check comes first
     const { userId } = await verifyPageAccess('/pos')
     const items = await getPosItems()
-    const [tax, sales] = await Promise.all([selectTax(db), getPageAccess('/sale')])
-    return { items, tax, userId, canOpenSales: sales !== null }
+    const [customers, tax, sales, customerAccess] = await Promise.all([getPosCustomers(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer')])
+    return { items, customers, tax, userId, canOpenSales: sales !== null, canAddCustomer: customerAccess?.canCreate ?? false }
 }
 
 export async function getSaleList(){
@@ -104,6 +109,7 @@ export type StockListData = Awaited<ReturnType<typeof getStockList>>
 export type SupplierListData = Awaited<ReturnType<typeof getSupplierList>>
 export type PurchaseListData = Awaited<ReturnType<typeof getPurchaseList>>
 export type ReceiptListData = Awaited<ReturnType<typeof getReceiptList>>
+export type CustomerListData = Awaited<ReturnType<typeof getCustomerList>>
 export type PosListData = Awaited<ReturnType<typeof getPosList>>
 export type SaleListData = Awaited<ReturnType<typeof getSaleList>>
 export type PageListData = Awaited<ReturnType<typeof getPageList>>

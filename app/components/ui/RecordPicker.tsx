@@ -28,7 +28,9 @@ export default function RecordPicker<T extends { id: number }>({ id, 'aria-label
               items={records}
               value={records.find((record) => String(record.id) === value) ?? null}
               onValueChange={(record: T | null) => onChange(record ? String(record.id) : '')}
-              itemToStringLabel={(record: T) => getDetail ? `${getLabel(record)} (${getDetail(record)})` : getLabel(record)}
+              itemToStringLabel={(record: T) => getDetail?.(record) ? `${getLabel(record)} (${getDetail(record)})` : getLabel(record)}
+              // Typing finds the others. Showing thousands at once is slow.
+              limit={100}
             >
                 <ComboboxInput id={id} aria-label={ariaLabel} placeholder={placeholder} className='w-full' showClear={value !== ''}/>
                 <ComboboxContent>
