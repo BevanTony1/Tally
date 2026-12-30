@@ -2,7 +2,7 @@ import 'server-only'
 import { db } from '@/db/index'
 import { selectTax } from './accounting'
 import { hasSeveralLocations } from './location-options'
-import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
+import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import { isListPage } from './page-routes'
@@ -105,6 +105,11 @@ export async function getSaleList(){
     return { sales: sales.slice(0, historyLimit), hasOlder: sales.length > historyLimit, showLocation }
 }
 
+export async function getReturnList(){
+    const [returns, showLocation] = await Promise.all([getReturns(historyLimit + 1), getShowLocation()])
+    return { returns: returns.slice(0, historyLimit), hasOlder: returns.length > historyLimit, showLocation }
+}
+
 export async function getPageList(){
     const [pages, sections] = await Promise.all([getPages(), getSections()])
     return { pages, sections }
@@ -145,5 +150,6 @@ export type ReceiptListData = Awaited<ReturnType<typeof getReceiptList>>
 export type CustomerListData = Awaited<ReturnType<typeof getCustomerList>>
 export type PosListData = Awaited<ReturnType<typeof getPosList>>
 export type SaleListData = Awaited<ReturnType<typeof getSaleList>>
+export type ReturnListData = Awaited<ReturnType<typeof getReturnList>>
 export type PageListData = Awaited<ReturnType<typeof getPageList>>
 export type EntryListData = Awaited<ReturnType<typeof getEntryList>>

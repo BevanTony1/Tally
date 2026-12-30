@@ -38,5 +38,5 @@ export function lineAmount({ quantity, cost }: { quantity: string, cost: string 
 
 export const orderTotal = (lines: { quantity: string, cost: string }[]) => formatCents(lines.reduce((total, line) => total + (lineCents(line.quantity, line.cost) ?? BigInt(0)), BigInt(0)))
 
-// The receiving form has an input for each order line, named with this and the id of the line
+// The forms for receiving and returns have an input for each line, named with this and the id of the line
 export const quantityPrefix = 'quantity-'

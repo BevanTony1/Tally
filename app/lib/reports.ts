@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, asc, eq, ne, sql, type SQL } from 'drizzle-orm'
 import { db } from '@/db/index'
-import { itemTable, locationTable, purchaseOrderLineTable, receiptLineTable, receiptTable, saleLineTable, saleTable, stockEntryTable } from '@/db/schema'
+import { itemTable, locationTable, purchaseOrderLineTable, receiptLineTable, receiptTable, returnLineTable, returnTable, saleLineTable, saleTable, stockEntryTable } from '@/db/schema'
 import { getLocationOptions, verifyPageAccess, type Transaction } from './dal'
 import { units, type Unit } from './item-options'
 import { reportRoute, type LineGroup, type ReportColumn, type ReportName, type ReportQuery } from './report-options'
@@ -89,17 +89,31 @@ async function loadLines(tx: Transaction, { query, limit }: ReportOptions, sourc
 const loadSales: LoadReport = async (tx, options) => {
     const { query, items, hasEveryItem } = options
     const isIncluded = all(isInPeriod(sql`s.date`, query), isAtLocation(sql`s.location_id`, query))
-    // Rounded for each line, like in the POS
-    const report = await loadLines(tx, options, sql`with lines as (
+    // What came back counts on the day and at the location it came back, so earlier periods stay the same
+    const isReturned = all(isInPeriod(sql`r.date`, query), isAtLocation(sql`r.location_id`, query))
+    // Rounded for each line, like in the POS. Returns are below zero, and have no document because they are not sales.
+    const source = sql`with lines as (
         select l.item_id, l.sale_id as document_id, s.date, l.quantity, round(l.quantity * l.price, 2) as amount
         from ${saleLineTable} l join ${saleTable} s on s.id = l.sale_id join ${itemTable} on "items"."id" = l.item_id
         where ${all(items, isIncluded)}
-    )`, 'Sales')
+        union all
+        select l.item_id, null, r.date, -b.quantity, -b.amount
+        from ${returnLineTable} b join ${returnTable} r on r.id = b.return_id join ${saleLineTable} l on l.id = b.sale_line_id join ${itemTable} on "items"."id" = l.item_id
+        where ${all(items, isReturned)}
+    )`
+    const report = await loadLines(tx, options, source, 'Sales')
+
+    const { returns, returned, sold } = await loadTotals<{ returns: string, returned: string, sold: string }>(tx, sql`${source} select (count(*) filter (where l.document_id is null))::text as returns,
+        ${toAmount(sql`coalesce(-sum(l.amount) filter (where l.document_id is null), 0)`)} as returned, ${toAmount(sql`coalesce(sum(l.amount) filter (where l.document_id is not null), 0)`)} as sold from lines l`)
+    // Goes by the lines, because something that costs almost nothing can be returned for 0.00
+    if(returns !== '0') report.totals.splice(1, 0, { label: 'Sold', value: sold, type: 'amount' }, { label: 'Returned', value: returned, type: 'amount' })
 
     // Tax that is included is in the prices already. Tax on top is for a whole sale, so it can't be split over some of the items.
     if(hasEveryItem){
-        const { tax } = await loadTotals<{ tax: string }>(tx, sql`select ${toAmount(sql`coalesce(sum(s.tax_amount), 0)`)} as tax from ${saleTable} s where s.tax_mode = 'added' and ${isIncluded}`)
-        if(Number(tax) > 0) report.totals.push({ label: 'Tax added on top', value: tax, type: 'amount' })
+        const { tax } = await loadTotals<{ tax: string }>(tx, sql`select ${toAmount(sql`
+            (select coalesce(sum(s.tax_amount), 0) from ${saleTable} s where s.tax_mode = 'added' and ${isIncluded})
+            - (select coalesce(sum(r.tax_amount), 0) from ${returnTable} r join ${saleTable} s on s.id = r.sale_id where s.tax_mode = 'added' and ${isReturned})`)} as tax`)
+        if(Number(tax) !== 0) report.totals.push({ label: 'Tax added on top', value: tax, type: 'amount' })
     }
     return report
 }

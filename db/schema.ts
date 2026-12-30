@@ -267,7 +267,38 @@ export const saleLineTable = pgTable('sale_lines', {
     ...timestamps,
 }, (table) => [unique().on(table.saleId, table.itemId), index().on(table.itemId)])
 
-// Every change in stock. What is on hand is the sum of these, so they are never edited or deleted.
+// What a customer brought back from a sale at one time. History, like the sale, which stays as it was.
+export const returnTable = pgTable('returns', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't refund twice
+    returnKey: uuid('return_key').notNull().unique(),
+    saleId: integer('sale_id').notNull().references(() => saleTable.id),
+    // Where it was brought back, also when nothing in it goes back in stock
+    locationId: integer('location_id').notNull().references(() => locationTable.id),
+    // The day in the time zone of the user
+    date: date({ mode: 'string' }).notNull(),
+    refundMethod: varchar('refund_method', { length: 50 }).$type<PaymentMethod>().notNull(),
+    // What the customer got back, with the tax
+    total: numeric({ precision: 30, scale: 2 }).notNull(),
+    // The part of the total that is tax, by the tax of the sale
+    taxAmount: numeric('tax_amount', { precision: 30, scale: 2 }).notNull().default('0'),
+    note: varchar({ length: 255 }).notNull().default(''),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.saleId), index().on(table.locationId), index().on(table.createdById)])
+
+export const returnLineTable = pgTable('return_lines', {
+    returnId: integer('return_id').notNull().references(() => returnTable.id, { onDelete: 'cascade' }),
+    saleLineId: integer('sale_line_id').notNull().references(() => saleLineTable.id),
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    // At the price of the sale, without tax that was added on top
+    amount: numeric({ precision: 30, scale: 2 }).notNull(),
+    // False when it was damaged, or never had stock
+    isRestocked: boolean('is_restocked').notNull(),
+    ...timestamps,
+}, (table) => [primaryKey({ columns: [table.returnId, table.saleLineId] }), index().on(table.saleLineId)])
+
 // Stock that was moved from one location to another
 export const transferTable = pgTable('transfers', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -289,6 +320,7 @@ export const transferLineTable = pgTable('transfer_lines', {
     ...timestamps,
 }, (table) => [unique().on(table.transferId, table.itemId), index().on(table.itemId)])
 
+// Every change in stock. What is on hand is the sum of these, so they are never edited or deleted.
 export const stockEntryTable = pgTable('stock_entries', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     // An item with entries can't be deleted
@@ -305,9 +337,11 @@ export const stockEntryTable = pgTable('stock_entries', {
     receiptId: integer('receipt_id').references(() => receiptTable.id),
     // Only when it went out with a sale
     saleId: integer('sale_id').references(() => saleTable.id),
+    // Only when it came back from a customer
+    returnId: integer('return_id').references(() => returnTable.id),
     // Only when it was moved. One entry takes it out and another one puts it in the other location.
     transferId: integer('transfer_id').references(() => transferTable.id),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId), index().on(table.saleId), index().on(table.locationId), index().on(table.transferId)])
+}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId), index().on(table.saleId), index().on(table.locationId), index().on(table.transferId), index().on(table.returnId)])

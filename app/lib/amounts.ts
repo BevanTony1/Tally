@@ -38,7 +38,8 @@ export function groupThousands(amount: string){
 }
 
 // Like ₱1,234.50. Takes text like 1234.50, because numbers can't hold every amount exactly.
-export function formatAmount(amount: string, currency: Currency){
+export function formatAmount(amount: string, currency: Currency): string {
+    if(amount.startsWith('-')) return `-${formatAmount(amount.slice(1), currency)}`
     const { sign } = currencies[currency]
     // Letters get a space, one that doesn't break the line
     return `${/[A-Z]$/i.test(sign) ? `${sign}\u00a0` : sign}${groupThousands(amount)}`

@@ -2,7 +2,7 @@ import {
   RiBarChartLine, RiBookLine, RiBox3Line, RiCalendarLine, RiCheckboxLine, RiComputerLine, RiFileTextLine,
   RiFolderLine, RiGroupLine, RiHeartLine, RiHomeLine, RiImageLine, RiListUnordered,
   RiMailLine, RiNotification3Line, RiSettings3Line, RiShoppingCartLine, RiStarLine, RiTruckLine,
-  RiArrowLeftRightLine, RiMapPinLine, RiAlertLine,
+  RiArrowLeftRightLine, RiMapPinLine, RiAlertLine, RiArrowGoBackLine,
   type RemixiconComponentType
 } from "@remixicon/react"
 
@@ -28,6 +28,7 @@ export const pageIcons = {
   star: { label: 'Star', Icon: RiStarLine },
   pin: { label: 'Pin', Icon: RiMapPinLine },
   arrows: { label: 'Arrows', Icon: RiArrowLeftRightLine },
+  return: { label: 'Return', Icon: RiArrowGoBackLine },
   alert: { label: 'Alert', Icon: RiAlertLine },
   heart: { label: 'Heart', Icon: RiHeartLine },
 } satisfies Record<string, { label: string, Icon: RemixiconComponentType }>

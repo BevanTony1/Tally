@@ -66,7 +66,8 @@ export const helpFlows: HelpFlow[] = [
             { page: '/item', text: 'Has the price of each item. Items without one can\'t be sold.' },
             { page: '/pos', text: 'The cashier adds the items to the cart, takes the payment and completes the sale.' },
             { page: '/sale', text: 'Every completed sale is listed here.' },
-            { page: '/stock', text: 'What was sold is taken off here by itself, with the type Sold.' }
+            { page: '/return', text: 'Has what customers brought back, and how much money they got back.' },
+            { page: '/stock', text: 'What was sold is taken off here by itself, with the type Sold. What goes back in stock has the type Returned.' }
         ]
     },
     {
@@ -212,6 +213,27 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         related: ['/accounting']
     },
+    '/return': {
+        summary: 'What customers brought back, and the money they got back for it.',
+        usedBy: 'Cashiers and managers',
+        tasks: [
+            { title: 'Take something back', needs: 'canCreate', steps: ['Press the + at the top right, fill in the Sale number and press Next.', 'Fill in how many came back under Came back now, or press Return everything.', 'Turn off Back in stock for what can\'t be sold again, like something damaged.', 'Choose under Refunded by how the money is paid back.', 'Check the Refund and press Submit. It says once more how much to give back.'] },
+            { title: 'Start from the sale', needs: 'canCreate', pages: ['/sale'], steps: ['Open the sale and press Return items.'] },
+            { title: 'Correct a return', needs: 'canCreate', pages: ['/pos'], steps: ['Sell the same items again in the Point of Sale. Returns can\'t be changed or deleted.'] },
+            { title: 'Look up a return', steps: ['Search by number, sale, customer or item.', 'Open it to see what came back, and whether it went back in stock.'] }
+        ],
+        notes: [
+            { text: 'The refund is what the customer paid, with the price and the tax of that sale. It can\'t be typed.' },
+            { text: 'Never more can come back than was sold. A sale can be returned in parts.' },
+            { text: 'When only a part of the same item is damaged, make two returns: one with Back in stock and one without.', needs: 'canCreate' },
+            { text: 'Card and e-wallet refunds are only written down. Pay the money back on your own device.', needs: 'canCreate' },
+            { text: 'Services have no stock, so nothing goes back for those.' },
+            { text: 'With more than one location, you choose where it came back. It starts with where it was sold.', needs: 'canCreate' },
+            { text: 'Reports take a return off the sales on the day it came back.', pages: ['/report'] },
+            { text: 'The list shows the newest 500 returns.' }
+        ],
+        related: ['/sale', '/pos', '/stock']
+    },
     '/report': {
         summary: 'Adds up your sales, purchases and stock, for the period, item, category or location you choose.',
         usedBy: 'Owners, managers and bookkeepers',
@@ -222,6 +244,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Open a report in Excel or Google Sheets', steps: ['Set the filters.', 'Press Export CSV, and open the file.'] }
         ],
         notes: [
+            { text: 'Returns are taken off the sales on the day they came back, also when the sale was earlier. So a period can be below zero. Sold and Returned then show both parts.' },
             { text: 'Purchases count once they arrived, not when they were ordered.' },
             { text: 'The value at cost uses the newest delivery of each item. Items that never came in through a purchase order have no cost, and are left out of that total.' },
             { text: 'The value at price always uses today\'s price.' },
@@ -256,7 +279,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Find entries', steps: ['Use the search field, or choose a Type.'] }
         ],
         notes: [
-            { text: 'Buying, selling and moving stock add their own entries, so don\'t add those again.' },
+            { text: 'Buying, selling, returning and moving stock add their own entries, so don\'t add those again.' },
             { text: 'Stock can\'t go below zero, in any location.' },
             { text: 'With more than one location, you also choose where the stock is.' },
             { text: 'The list shows the newest 500 entries.' }
@@ -359,28 +382,31 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Start over', steps: ['Press Clear above the cart.'] }
         ],
         notes: [
-            { text: 'A completed sale can\'t be changed or undone, so check the cart first.' },
+            { text: 'A completed sale can\'t be changed, so check the cart first.' },
+            { text: 'To correct a sale, return the items and sell them again.', pages: [['/return', 'canCreate']] },
             { text: 'Card and e-wallet payments are only written down. Take the payment on your own device.' },
             { text: 'With more than one location, choose where you are selling. This device remembers it.' },
             { text: 'Items without a price or without enough stock can\'t be sold.' },
             { text: 'If the connection is lost, press Try again. The sale is never made twice.' },
             { text: 'Reloading the page empties the cart. A sale that got no answer stays, so you can still press Try again.' }
         ],
-        related: ['/sale', '/customer', '/item']
+        related: ['/sale', '/return', '/customer', '/item']
     },
     '/sale': {
         summary: 'Everything that was sold, with the items, the payment and who sold it.',
         usedBy: 'Cashiers and managers',
         tasks: [
-            { title: 'Look up a sale', steps: ['Search by number, customer, item or cashier.', 'Open it to see what was sold, the tax, and the change that was given.'] }
+            { title: 'Look up a sale', steps: ['Search by number, customer, item or cashier.', 'Open it to see what was sold, the tax, and the change that was given.'] },
+            { title: 'Take something back', pages: [['/return', 'canCreate']], steps: ['Open the sale and press Return items.'] }
         ],
         notes: [
             { text: 'Sales can\'t be changed or deleted.' },
+            { text: 'Partly returned and Returned tell that something came back. The sale itself keeps its total, and shows for each item what came back and what is left.' },
             { text: 'Each sale keeps the prices and the tax of that moment.' },
             { text: 'The list shows the newest 500 sales.' },
             { text: 'Use Reports for older ones, added up.', pages: ['/report'] }
         ],
-        related: ['/pos', '/customer', '/report']
+        related: ['/pos', '/return', '/customer', '/report']
     },
     '/customer': {
         summary: 'The people you sell to, so you know who bought something.',

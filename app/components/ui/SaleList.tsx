@@ -3,11 +3,13 @@ import Link from 'next/link'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
 import { groupThousands } from '@/app/lib/amounts'
+import ReturnStateBadge from './ReturnStateBadge'
 import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import type { SaleListData } from '@/app/lib/list-data'
+import { returnStates } from '@/app/lib/return-options'
 import { paymentMethods } from '@/app/lib/sale-options'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
@@ -19,6 +21,7 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
     { key: 'items', label: 'Items', getText: (sale) => sale.items },
     { key: 'payment', label: 'Payment', getText: (sale) => paymentMethods[sale.paymentMethod].label },
     { key: 'total', label: 'Total', getText: (sale) => [showAmount(sale.total), groupThousands(sale.total), sale.total] },
+    { key: 'returned', label: 'Returned', getText: (sale) => returnStates[sale.returnState]?.label ?? '' },
     { key: 'createdBy', label: 'Cashier', getText: (sale) => sale.createdBy ?? '' }
 ]
 
@@ -48,7 +51,9 @@ export default function SaleList({ sales, hasOlder, showLocation }: SaleListData
                         {results.map((sale, index) => (
                             <TableRow key={sale.id}>
                                 <TableIndexCell index={index}/>
-                                <TableCell className='font-medium'><Link href={`/sale/${sale.id}`} className='hover:underline'>#{sale.id}</Link></TableCell>
+                                <TableCell className='font-medium'>
+                                    <div className='flex items-center gap-2'><Link href={`/sale/${sale.id}`} className='hover:underline'>#{sale.id}</Link><ReturnStateBadge state={sale.returnState}/></div>
+                                </TableCell>
                                 <TableCell className='tabular-nums'>{sale.date}</TableCell>
                                 <TableCell className='max-w-48 truncate'>{sale.customer}</TableCell>
                                 {showLocation && <TableCell className='max-w-48 truncate'>{sale.location}</TableCell>}

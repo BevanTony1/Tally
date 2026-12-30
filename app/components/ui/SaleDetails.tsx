@@ -1,9 +1,12 @@
 'use client'
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
 import DetailList from './DetailList'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import ReturnStateBadge from './ReturnStateBadge'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { formatCents, lineCents, toCents } from '@/app/lib/amounts'
 import { units, type Unit } from '@/app/lib/item-options'
@@ -13,16 +16,22 @@ import { taxLabel, type TaxMode } from '@/app/lib/tax-options'
 type SaleDetailsProps = {
     // Left out when there is only one
     showLocation: boolean
+    // What the user can do on the Returns page
+    canOpenReturns: boolean
+    canReturn: boolean
     sale: {
         id: number, date: string, total: string, taxMode: TaxMode, taxName: string, taxRate: string, taxAmount: string
         paymentMethod: PaymentMethod, received: string, customer: string | null, location: string, createdBy: string | null
-        lines: { id: number, name: string, unit: Unit, price: string, quantity: string }[]
+        lines: { id: number, name: string, unit: Unit, price: string, quantity: string, returned: string, remaining: string }[]
+        returns: { id: number, date: string, refundMethod: PaymentMethod, total: string }[]
     }
 }
 
-export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
+export default function SaleDetails({ sale, showLocation, canOpenReturns, canReturn }: SaleDetailsProps){
     const showAmount = useAmounts()
     const total = toCents(sale.total)!
+    const hasReturns = sale.returns.length > 0
+    const hasLeft = sale.lines.some((line) => line.remaining !== '0')
     const tax = taxLabel({ name: sale.taxName, rate: sale.taxRate })
     const amounts = [
         ...(sale.taxMode === 'added' ? [{ label: 'Subtotal', amount: formatCents(total - toCents(sale.taxAmount)!) }, { label: tax, amount: sale.taxAmount }] : []),
@@ -32,7 +41,9 @@ export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
 
     return(
         <FormCard>
-            <FormHeader title={`Sale #${sale.id}`} description='What was sold can&apos;t be changed.'>{null}</FormHeader>
+            <FormHeader title={`Sale #${sale.id}`} description={hasReturns ? <ReturnStateBadge state={hasLeft ? 'partial' : 'full'}/> : 'What was sold can\'t be changed.'}>
+                {canReturn && hasLeft && <Button variant='outline' nativeButton={false} render={<Link href={`/return/new?sale=${sale.id}`}/>}>Return items</Button>}
+            </FormHeader>
             <DetailList details={[
                 { label: 'Date', text: sale.date },
                 ...(showLocation ? [{ label: 'Location', text: sale.location }] : []),
@@ -51,6 +62,8 @@ export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
                         <TableHead>Item</TableHead>
                         <TableHead>Unit</TableHead>
                         <TableHead className='text-right'>Quantity</TableHead>
+                        {hasReturns && <TableHead className='text-right'>Came back</TableHead>}
+                        {hasReturns && <TableHead className='text-right'>Left</TableHead>}
                         <TableHead className='text-right'>Price</TableHead>
                         <TableHead className='text-right'>Amount</TableHead>
                     </TableRow>
@@ -62,6 +75,8 @@ export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
                             <TableCell className='min-w-40 font-medium whitespace-normal wrap-anywhere'>{line.name}</TableCell>
                             <TableCell>{units[line.unit].label}</TableCell>
                             <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
+                            {hasReturns && <TableCell className='text-right tabular-nums'>{line.returned}</TableCell>}
+                            {hasReturns && <TableCell className='text-right tabular-nums'>{line.remaining}</TableCell>}
                             <TableCell className='text-right tabular-nums'>{showAmount(line.price)}</TableCell>
                             <TableCell className='text-right tabular-nums'>{showAmount(formatCents(lineCents(line.quantity, line.price)!))}</TableCell>
                         </TableRow>
@@ -70,12 +85,45 @@ export default function SaleDetails({ sale, showLocation }: SaleDetailsProps){
                 <TableFooter>
                     {amounts.map(({ label, amount }) => (
                         <TableRow key={label}>
-                            <TableCell colSpan={5}>{label}</TableCell>
+                            <TableCell colSpan={hasReturns ? 7 : 5}>{label}</TableCell>
                             <TableCell className='text-right tabular-nums'>{showAmount(amount)}</TableCell>
                         </TableRow>
                     ))}
                 </TableFooter>
             </Table>
+            {hasReturns && (
+                <div className='grid gap-3'>
+                    <h2 className='text-sm font-medium'>Returns</h2>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableIndexHead/>
+                                <TableHead>Return</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Refunded by</TableHead>
+                                <TableHead className='text-right'>Refund</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {sale.returns.map((row, index) => (
+                                <TableRow key={row.id}>
+                                    <TableIndexCell index={index}/>
+                                    <TableCell className='font-medium'>{canOpenReturns ? <Link href={`/return/${row.id}`} className='hover:underline'>#{row.id}</Link> : `#${row.id}`}</TableCell>
+                                    <TableCell className='tabular-nums'>{row.date}</TableCell>
+                                    <TableCell>{paymentMethods[row.refundMethod].label}</TableCell>
+                                    <TableCell className='text-right tabular-nums'>{showAmount(row.total)}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                        <TableFooter>
+                            <TableRow>
+                                <TableCell colSpan={4}>Left after returns</TableCell>
+                                <TableCell className='text-right tabular-nums'>{showAmount(formatCents(sale.returns.reduce((left, row) => left - toCents(row.total)!, total)))}</TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
+                </div>
+            )}
         </FormCard>
     )
 }
