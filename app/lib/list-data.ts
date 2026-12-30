@@ -5,6 +5,8 @@ import { hasSeveralLocations } from './location-options'
 import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import { isListPage } from './page-routes'
+import { parseReportQuery } from './report-options'
+import { getReport, type getReportOptions } from './reports'
 
 // What the list screens show. The browser gets it as JSON from app/api/lists, so there are no dates in here.
 
@@ -43,6 +45,11 @@ export async function getItemList(){
 export async function getLowStockList(){
     const [items, itemAccess] = await Promise.all([getLowStock(), getPageAccess('/item')])
     return { items, canOpenItems: itemAccess !== null }
+}
+
+export async function getReportList(params: URLSearchParams){
+    // The screen shows the previous report until this one is here, so it has to know which one it has
+    return { ...await getReport(parseReportQuery(params), historyLimit), query: params.toString() }
 }
 
 // Whether the lists need a column for it
@@ -125,6 +132,8 @@ export type DashboardListData = Awaited<ReturnType<typeof getDashboardList>>
 export type TodoListData = Awaited<ReturnType<typeof getTodoList>>
 export type ItemListData = Awaited<ReturnType<typeof getItemList>>
 export type LowStockListData = Awaited<ReturnType<typeof getLowStockList>>
+export type ReportListData = Awaited<ReturnType<typeof getReportList>>
+export type ReportOptionsData = Awaited<ReturnType<typeof getReportOptions>>
 export type StockListData = Awaited<ReturnType<typeof getStockList>>
 export type LocationListData = Awaited<ReturnType<typeof getLocationList>>
 export type TransferListData = Awaited<ReturnType<typeof getTransferList>>

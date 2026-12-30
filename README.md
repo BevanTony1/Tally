@@ -11,10 +11,7 @@ An app for running a small business, growing into a small-scale ERP one part at 
 - **Point of Sale** is for selling at a counter, with cash, card or an e-wallet, which it only records. A sale takes the stock out of the location that was chosen there, which the device remembers, and is refused when there isn't enough. **Sales** is the history of it, which can't be changed. Amounts are in Philippine pesos.
 - **Accounting Settings** is where the tax on sales is set: none, included in the prices or added on top. Each sale keeps the tax it was made with.
 - **Customers** can be picked in the Point of Sale, or left out for a walk-in. A cashier whose role can create customers can add one there too.
-
-Planned next, in this order:
-
-1. Reports
+- **Reports** adds up sales, purchases, the value of the stock and its history, for a period, item, category or location, and exports that as CSV. Purchases count once they are received. The value uses the cost of the newest delivery, so an item that never came in with a purchase order has none.
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

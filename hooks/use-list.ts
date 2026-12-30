@@ -7,6 +7,8 @@ export const listKeys = {
     todos: '/api/lists/todos',
     items: '/api/lists/items',
     stock: '/api/lists/stock',
+    report: (query: string) => `/api/lists/report?${query}`,
+    reportOptions: '/api/lists/report-options',
     lowStock: '/api/lists/low-stock',
     locations: '/api/lists/locations',
     transfers: '/api/lists/transfers',
@@ -38,10 +40,11 @@ async function fetchList(key: string){
     return response.json()
 }
 
-export function useList<T>(key: string){
-    const { data, error, isValidating, mutate: reload } = useSWR<T, Error>(key, fetchList)
+// With keepPreviousData, data can be of the key before until the new one is loaded. hasError is about the new one.
+export function useList<T>(key: string, { keepPreviousData = false } = {}){
+    const { data, error, isValidating, mutate: reload } = useSWR<T, Error>(key, fetchList, { keepPreviousData })
     // With a copy on screen, a failed update doesn't matter
-    return { data, hasFailed: data === undefined && error !== undefined, isLoading: isValidating, reload: () => { void reload() } }
+    return { data, hasFailed: data === undefined && error !== undefined, hasError: error !== undefined, isLoading: isValidating, reload: () => { void reload() } }
 }
 
 // Forgets every list, so none of them shows what it was before a save
