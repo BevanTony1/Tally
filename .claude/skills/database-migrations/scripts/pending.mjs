@@ -5,9 +5,11 @@ import 'dotenv/config'
 import { existsSync, readdirSync } from 'node:fs'
 import pg from 'pg'
 
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 })
+let client
 try {
     if(!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set')
+    // In here, because it throws on an address that isn't valid
+    client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 })
     // The host pg connects to. The one in the URL can be another, because ?host= replaces it.
     console.log(`Database: ${['localhost', '127.0.0.1'].includes(client.host) ? 'local' : 'not local'}`)
     const migrations = readdirSync('drizzle').filter((name) => existsSync(`drizzle/${name}/migration.sql`)).sort()
@@ -26,5 +28,5 @@ try {
     console.error(`Could not check: ${error.message || error.code}`)
     process.exitCode = 2
 } finally {
-    await client.end().catch(() => {})
+    await client?.end().catch(() => {})
 }
