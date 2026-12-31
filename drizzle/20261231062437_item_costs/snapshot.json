@@ -1,0 +1,582 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dfe0f25f-7f0f-40e8-8c3a-12952ae93471",
+  "prevIds": [
+    "99a0cbd1-cdd3-419b-8fe5-c1860e7cd96c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_batch_lines"
+      ],
+      "writes": [
+        "s|tbl|public.stock_batch_lines",
+        "n|tbl|public.stock_batch_lines",
+        "e|tbl|public.stock_batch_lines",
+        "n|rel|public.stock_batch_lines",
+        "n|type|public.stock_batch_lines",
+        "n|rel|public.stock_batch_lines_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_batches"
+      ],
+      "writes": [
+        "s|tbl|public.stock_batches",
+        "n|tbl|public.stock_batches",
+        "e|tbl|public.stock_batches",
+        "n|rel|public.stock_batches",
+        "n|type|public.stock_batches",
+        "n|rel|public.stock_batches_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "cost"
+      ],
+      "writes": [
+        "s|col|public.items.cost",
+        "n|col|public.items.cost",
+        "e|col|public.items.cost"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sale_lines",
+        "cost"
+      ],
+      "writes": [
+        "s|col|public.sale_lines.cost",
+        "n|col|public.sale_lines.cost",
+        "e|col|public.sale_lines.cost"
+      ],
+      "reads": [
+        "n|tbl|public.sale_lines",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "stock_batch_lines",
+        "stock_batch_lines_batch_id_index"
+      ],
+      "writes": [
+        "s|idx|public.stock_batch_lines_batch_id_index",
+        "n|idx|public.stock_batch_lines_batch_id_index",
+        "e|idx|public.stock_batch_lines_batch_id_index",
+        "n|rel|public.stock_batch_lines_batch_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.stock_batch_lines",
+        "n|sch|public",
+        "n|col|public.stock_batch_lines.batch_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "stock_batches",
+        "stock_batches_item_id_index"
+      ],
+      "writes": [
+        "s|idx|public.stock_batches_item_id_index",
+        "n|idx|public.stock_batches_item_id_index",
+        "e|idx|public.stock_batches_item_id_index",
+        "n|rel|public.stock_batches_item_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.stock_batches",
+        "n|sch|public",
+        "n|col|public.stock_batches.item_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_batch_lines"
+      ],
+      "writes": [
+        "s|fk|public.stock_batch_lines.stock_batch_lines_entry_id_stock_entries_id_fkey",
+        "n|fk|public.stock_batch_lines.stock_batch_lines_entry_id_stock_entries_id_fkey",
+        "e|fk|public.stock_batch_lines.stock_batch_lines_entry_id_stock_entries_id_fkey",
+        "n|con|public.stock_batch_lines.stock_batch_lines_entry_id_stock_entries_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.stock_batch_lines",
+        "n|sch|public",
+        "n|tbl|public.stock_entries",
+        "n|sch|public",
+        "n|col|public.stock_batch_lines.entry_id",
+        "n|col|public.stock_entries.id",
+        "e|uniqueness|public.stock_entries.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_batch_lines"
+      ],
+      "writes": [
+        "s|fk|public.stock_batch_lines.stock_batch_lines_batch_id_stock_batches_entry_id_fkey",
+        "n|fk|public.stock_batch_lines.stock_batch_lines_batch_id_stock_batches_entry_id_fkey",
+        "e|fk|public.stock_batch_lines.stock_batch_lines_batch_id_stock_batches_entry_id_fkey",
+        "n|con|public.stock_batch_lines.stock_batch_lines_batch_id_stock_batches_entry_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.stock_batch_lines",
+        "n|sch|public",
+        "n|tbl|public.stock_batches",
+        "n|sch|public",
+        "n|col|public.stock_batch_lines.batch_id",
+        "n|col|public.stock_batches.entry_id",
+        "e|uniqueness|public.stock_batches.entry_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_batches"
+      ],
+      "writes": [
+        "s|fk|public.stock_batches.stock_batches_entry_id_stock_entries_id_fkey",
+        "n|fk|public.stock_batches.stock_batches_entry_id_stock_entries_id_fkey",
+        "e|fk|public.stock_batches.stock_batches_entry_id_stock_entries_id_fkey",
+        "n|con|public.stock_batches.stock_batches_entry_id_stock_entries_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.stock_batches",
+        "n|sch|public",
+        "n|tbl|public.stock_entries",
+        "n|sch|public",
+        "n|col|public.stock_batches.entry_id",
+        "n|col|public.stock_entries.id",
+        "e|uniqueness|public.stock_entries.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_batches"
+      ],
+      "writes": [
+        "s|fk|public.stock_batches.stock_batches_item_id_items_id_fkey",
+        "n|fk|public.stock_batches.stock_batches_item_id_items_id_fkey",
+        "e|fk|public.stock_batches.stock_batches_item_id_items_id_fkey",
+        "n|con|public.stock_batches.stock_batches_item_id_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.stock_batches",
+        "n|sch|public",
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.stock_batches.item_id",
+        "n|col|public.items.id",
+        "e|uniqueness|public.items.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "stock_batch_lines",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "stock_batches",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "items",
+        "name": "cost",
+        "type": "numeric(12,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_lines",
+        "name": "cost",
+        "type": "numeric(12,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "entry_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "batch_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "quantity",
+        "type": "numeric(14,3)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "entry_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "item_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "cost",
+        "type": "numeric(12,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "stock_batch_lines_batch_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "batch_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "stock_batches_item_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "item_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "stock_batch_lines_entry_id_stock_entries_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "entry_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "stock_entries",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "stock_batch_lines_batch_id_stock_batches_entry_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "batch_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "stock_batches",
+        "columnsTo": [
+          "entry_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "stock_batches_entry_id_stock_entries_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "entry_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "stock_entries",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "stock_batches_item_id_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "item_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batch_lines",
+        "name": "stock_batch_lines_pkey",
+        "columns": [
+          "entry_id",
+          "batch_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_batches",
+        "name": "stock_batches_pkey",
+        "columns": [
+          "entry_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

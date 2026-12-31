@@ -14,12 +14,15 @@ import InfoTip from './InfoTip'
 import ItemStock from './ItemStock'
 import LocationField from './LocationField'
 import UndoResetButtons from './UndoResetButtons'
+import { useAmounts } from './CurrencyProvider'
 import type { ItemFormState } from '@/app/actions/items'
+import { calculateMargin, marginText, type MarginTax } from '@/app/lib/cost-options'
 import { defaultUnit, unitNames, units, type ItemValues, type SavedItem } from '@/app/lib/item-options'
 import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
+import { cn } from '@/lib/utils'
 
 const unitItems = unitNames.map((name) => ({ value: name, label: units[name].label }))
 
@@ -29,12 +32,15 @@ type ItemFormProps = {
     // The saved item, or nothing when creating one
     item?: SavedItem & { stock: StockByLocation }
     locations: LocationOption[]
+    // Null for someone who can't see costs
+    marginTax: MarginTax
     canDelete?: boolean
 }
 
-export default function ItemForm({ action: saveAction, item, locations, canDelete }: ItemFormProps){
+export default function ItemForm({ action: saveAction, item, locations, marginTax, canDelete }: ItemFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
+    const showAmount = useAmounts()
     const { value, previous, isChanged, change, undo, reset } = useFormHistory<ItemValues>({
         saved: {
             name: item?.name ?? '',
@@ -42,6 +48,8 @@ export default function ItemForm({ action: saveAction, item, locations, canDelet
             unit: item?.unit ?? defaultUnit,
             category: item?.category ?? '',
             price: item?.price ?? '',
+            cost: item?.cost ?? '',
+            shownCost: item?.cost ?? '',
             hasStock: item?.hasStock ?? true,
             minimumStock: item?.minimumStock ?? '',
             openingStock: '',
@@ -60,6 +68,7 @@ export default function ItemForm({ action: saveAction, item, locations, canDelet
         setDismissedData(data)
     }
 
+    const margin = calculateMargin(value.price, value.cost, marginTax)
     const showLocation = !item && value.hasStock && hasSeveralLocations(locations)
     const errorText = (key: keyof ItemValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key][0]}</p>
 
@@ -121,6 +130,20 @@ export default function ItemForm({ action: saveAction, item, locations, canDelet
                         <Input id='item-price' name='price' type='text' inputMode='decimal' placeholder='0.00' value={value.price} onChange={(event) => change({ price: event.target.value }, 'price')} autoComplete='off' maxLength={13}/>
                         {errorText('price')}
                     </div>
+                    {marginTax && (
+                        <div className='grid content-start gap-2'>
+                            <div className='flex h-3.5 items-center gap-2'>
+                                <Label htmlFor='item-cost'>Cost per unit</Label>
+                                <InfoTip label='Cost per unit' text='What you pay for one. Each delivery updates it. Changing it counts for what comes in from then on, and for stock that had no cost yet.'/>
+                            </div>
+                            <Input id='item-cost' name='cost' type='text' inputMode='decimal' placeholder='Not known' value={value.cost} onChange={(event) => change({ cost: event.target.value }, 'cost')} autoComplete='off' maxLength={13} aria-describedby='item-margin'/>
+                            <input type='hidden' name='shownCost' value={value.shownCost}/>
+                            {errorText('cost')}
+                            <p id='item-margin' aria-live='polite' className={cn('text-sm', margin?.isLoss ? 'text-red-500' : 'text-muted-foreground')}>
+                                {margin && `${margin.isLoss ? 'Below the cost: ' : 'Margin '}${marginText(margin, showAmount)}${marginTax.mode === 'included' ? ', without tax' : ''}`}
+                            </p>
+                        </div>
+                    )}
                     {/* With two columns, the padding puts it next to the price input instead of the label above that */}
                     <div className='grid content-start gap-2 lg:pt-5.5'>
                         <div className='flex h-9 items-center gap-2'>

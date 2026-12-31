@@ -4,11 +4,13 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { StockByLocation } from './location-options'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { selectTax } from './accounting'
+import type { MarginTax } from './cost-options'
 import { defaultDashboardColumns } from './dashboard-grid'
 import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction } from './page-access'
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
@@ -87,13 +89,17 @@ export const getPageAccess = cache(async(route: string) => (await getAccessCheck
 
 // For screens and actions of a page. Pass action when opening the page isn't enough.
 // itemFilter limits the page to the items the user can see. A role without the Items page works with all of them.
-// It comes with the access, because a role that is changed between two reads could give a limit that never belonged to it.
+// canSeeCosts is for what things cost and how much is earned with them. Purchase Orders and Reports show that anyway, so it goes by those.
+// They come with the access, because a role that is changed between two reads could give something that never belonged to it.
 export const verifyPageAccess = cache(async(route: string, action?: PageAction) => {
     const { userId } = await verifySession()
     const getAccess = await getAccessCheck()
     const access = getAccess(route)
     if(!access || (action && !access[action])) redirect('/dashboard')
-    return { userId, access, itemFilter: visibleItem(undefined, userId, getAccess('/item') ?? viewAccess) }
+    return {
+        userId, access, itemFilter: visibleItem(undefined, userId, getAccess('/item') ?? viewAccess),
+        canSeeCosts: getAccess('/purchase') !== null || getAccess('/report') !== null
+    }
 })
 
 // For screens and actions that manage pages, sections, the sidebar and the dashboard
@@ -207,19 +213,41 @@ const itemColumns = {
     hasStock: itemTable.hasStock, minimumStock, description: itemTable.description, createdBy: userTable.name, onHand, isLow
 }
 
+// Not even sent to the browser for someone who can't see it
+const costColumn = (canSeeCosts: boolean) => ({ cost: canSeeCosts ? itemTable.cost : sql<string | null>`null` })
+
+// The tax that margins leave out, or null for someone who can't see costs
+export const getMarginTax = cache(async(): Promise<MarginTax> => {
+    const { canSeeCosts } = await verifyPageAccess('/item')
+    if(!canSeeCosts) return null
+    const { mode, rate } = await selectTax(db)
+    return { mode, rate }
+})
+
 // The items the user can see, newest first
 export const getItems = cache(async(limit?: number) => {
-    const { userId, access } = await verifyPageAccess('/item')
-    const query = db.select(itemColumns).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+    const { userId, access, canSeeCosts } = await verifyPageAccess('/item')
+    const query = db.select({ ...itemColumns, ...costColumn(canSeeCosts) }).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(visibleItem(undefined, userId, access)).orderBy(desc(itemTable.id))
     return limit === undefined ? await query : await query.limit(limit)
 })
 
 export const getItem = cache(async(itemId: number) => {
-    const { userId, access } = await verifyPageAccess('/item')
-    const [item] = await db.select({ ...itemColumns, stock: stockByLocation, updatedAt: itemTable.updatedAt }).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+    const { userId, access, canSeeCosts } = await verifyPageAccess('/item')
+    const [item] = await db.select({ ...itemColumns, ...costColumn(canSeeCosts), stock: stockByLocation, updatedAt: itemTable.updatedAt }).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(visibleItem(itemId, userId, access)).limit(1)
     return item
+})
+
+// The batches of an item that aren't gone yet, in the order they go out
+export const getItemBatches = cache(async(itemId: number) => {
+    const { userId, access, canSeeCosts } = await verifyPageAccess('/item')
+    if(!canSeeCosts) return []
+    const left = sql`sum(${stockBatchLineTable.quantity})`
+    return db.select({
+        id: stockBatchTable.entryId, date: stockEntryTable.date, type: stockEntryTable.type, reason: stockEntryTable.reason, cost: stockBatchTable.cost, left: sql<string>`trim_scale(${left})::text`
+    }).from(stockBatchTable).innerJoin(itemTable, eq(stockBatchTable.itemId, itemTable.id)).innerJoin(stockEntryTable, eq(stockBatchTable.entryId, stockEntryTable.id)).innerJoin(stockBatchLineTable, eq(stockBatchLineTable.batchId, stockBatchTable.entryId))
+        .where(visibleItem(itemId, userId, access)).groupBy(stockBatchTable.entryId, stockEntryTable.id).having(sql`${left} > 0`).orderBy(asc(stockEntryTable.date), asc(stockBatchTable.entryId))
 })
 
 // The last item the user added themselves, so a new item someone else adds doesn't matter

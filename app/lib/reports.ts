@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, asc, eq, ne, sql, type SQL } from 'drizzle-orm'
 import { db } from '@/db/index'
-import { itemTable, locationTable, purchaseOrderLineTable, receiptLineTable, receiptTable, returnLineTable, returnTable, saleLineTable, saleTable, stockEntryTable } from '@/db/schema'
+import { itemTable, locationTable, purchaseOrderLineTable, receiptLineTable, receiptTable, returnLineTable, returnTable, saleLineTable, saleTable, stockBatchLineTable, stockBatchTable, stockEntryTable } from '@/db/schema'
 import { getLocationOptions, verifyPageAccess, type Transaction } from './dal'
 import { units, type Unit } from './item-options'
 import { reportRoute, type LineGroup, type ReportColumn, type ReportName, type ReportQuery } from './report-options'
@@ -18,7 +18,7 @@ export type Report = {
     // With the ones past the limit
     rowCount: number
     // Of all rows, also the ones past the limit
-    totals: { label: string, value: string, type: ReportColumn['type'] }[]
+    totals: { label: string, value: string | null, type: ReportColumn['type'] }[]
 }
 
 type ReportOptions = {
@@ -53,10 +53,10 @@ async function loadRows(tx: Transaction, { source, cells, rest, limit }: { sourc
     return { rows: rows.map((row) => row.cells), rowCount: rows[0]?.total ?? 0 }
 }
 
-const loadTotals = async <T extends Record<string, string>>(tx: Transaction, query: SQL) => (await tx.execute<T>(query, 'objects'))[0]
+const loadTotals = async <T extends Record<string, string | null>>(tx: Transaction, query: SQL) => (await tx.execute<T>(query, 'objects'))[0]
 
-// Sales and purchases are both lines with an item, a quantity and an amount. source has those as "lines", and documents is what their documents are called.
-async function loadLines(tx: Transaction, { query, limit }: ReportOptions, source: SQL, documents: string): Promise<Report> {
+// Sales and purchases are both lines with an item, a quantity and an amount. source has those as "lines", and documents is what their documents are called. more is for columns after the amount.
+async function loadLines(tx: Transaction, { query, limit }: ReportOptions, source: SQL, documents: string, more: { column: ReportColumn, cell: SQL }[] = []): Promise<Report> {
     const group = query.group as LineGroup
     const count = sql`count(distinct l.document_id)::text`
     const total = toAmount(sql`sum(l.amount)`)
@@ -75,11 +75,11 @@ async function loadLines(tx: Transaction, { query, limit }: ReportOptions, sourc
         month: { columns: [text('Month')], cells: [month], rest: sql`from lines l group by ${month} order by ${month} desc` }
     }
     const { columns, cells, rest } = groups[group]
-    const { rows, rowCount } = await loadRows(tx, { source, cells: [...cells, count, total], rest, limit })
+    const { rows, rowCount } = await loadRows(tx, { source, cells: [...cells, count, total, ...more.map(({ cell }) => cell)], rest, limit })
     const totals = await loadTotals<{ count: string, amount: string }>(tx, sql`${source} select ${count} as count, ${toAmount(sql`coalesce(sum(l.amount), 0)`)} as amount from lines l`)
 
     return {
-        columns: [...columns, quantity(documents), amount('Amount')],
+        columns: [...columns, quantity(documents), amount('Amount'), ...more.map(({ column }) => column)],
         rows: group === 'item' ? rows.map(([name, sku, sum, unit, ...others]) => [name, sku, sum, unitLabel(unit), ...others]) : rows,
         rowCount,
         totals: [{ label: documents, value: totals.count, type: 'quantity' }, { label: 'Amount', value: totals.amount, type: 'amount' }]
@@ -91,22 +91,46 @@ const loadSales: LoadReport = async (tx, options) => {
     const isIncluded = all(isInPeriod(sql`s.date`, query), isAtLocation(sql`s.location_id`, query))
     // What came back counts on the day and at the location it came back, so earlier periods stay the same
     const isReturned = all(isInPeriod(sql`r.date`, query), isAtLocation(sql`r.location_id`, query))
+    // The tax that is in the prices belongs to a whole sale or return. Each line gets its part of it, so that these add up to exactly that.
+    const taxPart = (tax: SQL, order: SQL, document: SQL) => {
+        const upTo = sql`sum(d.amount) over (partition by ${document} order by ${order})`
+        const whole = sql`nullif(sum(d.amount) over (partition by ${document}), 0)`
+        return sql`coalesce(round(${tax} * ${upTo} / ${whole}, 2) - round(${tax} * (${upTo} - d.amount) / ${whole}, 2), 0)`
+    }
+    // What the batches cost that an entry took or put back. Null when one of them isn't known, or when there is no entry.
+    const batchCost = (isEntry: SQL) => sql`(select case when bool_and(b.cost is not null) then round(sum(l.quantity * b.cost), 2) end
+        from ${stockEntryTable} e join ${stockBatchLineTable} l on l.entry_id = e.id join ${stockBatchTable} b on b.entry_id = l.batch_id where ${isEntry})`
+    const soldCost = sql`coalesce(-${batchCost(sql`e.sale_id = d.sale_id and e.item_id = d.item_id`)}, round(d.sold * d.cost, 2))`
     // Rounded for each line, like in the POS. Returns are below zero, and have no document because they are not sales.
-    const source = sql`with lines as (
-        select l.item_id, l.sale_id as document_id, s.date, l.quantity, round(l.quantity * l.price, 2) as amount
-        from ${saleLineTable} l join ${saleTable} s on s.id = l.sale_id join ${itemTable} on "items"."id" = l.item_id
-        where ${all(items, isIncluded)}
-        union all
-        select l.item_id, null, r.date, -b.quantity, -b.amount
-        from ${returnLineTable} b join ${returnTable} r on r.id = b.return_id join ${saleLineTable} l on l.id = b.sale_line_id join ${itemTable} on "items"."id" = l.item_id
-        where ${all(items, isReturned)}
+    // What doesn't go back in stock, like something damaged, keeps its cost.
+    const source = sql`with sold as (
+        select d.item_id, d.sale_id as document_id, d.date, d.quantity, d.amount, ${taxPart(sql`d.tax`, sql`d.position, d.id`, sql`d.sale_id`)} as tax, ${soldCost} as cost
+        from (select l.*, l.quantity as sold, s.date, round(l.quantity * l.price, 2) as amount, case when s.tax_mode = 'included' then s.tax_amount else 0 end as tax
+            from ${saleLineTable} l join ${saleTable} s on s.id = l.sale_id where ${isIncluded}) d
+    ), returned as (
+        select d.item_id, null::int as document_id, d.date, -d.quantity as quantity, -d.amount as amount, -${taxPart(sql`d.tax`, sql`d.id`, sql`d.return_id`)} as tax,
+            case when ${soldCost} is null then null when d.is_restocked then -${batchCost(sql`e.return_id = d.return_id and e.item_id = d.item_id`)} else 0 end as cost
+        from (select l.id, l.sale_id, l.item_id, l.quantity as sold, l.cost, r.date, b.return_id, b.quantity, b.amount, b.is_restocked, case when s.tax_mode = 'included' then r.tax_amount else 0 end as tax
+            from ${returnLineTable} b join ${returnTable} r on r.id = b.return_id join ${saleLineTable} l on l.id = b.sale_line_id join ${saleTable} s on s.id = l.sale_id where ${isReturned}) d
+    ), lines as (
+        select l.* from (select * from sold union all select * from returned) l join ${itemTable} on "items"."id" = l.item_id where ${items}
     )`
-    const report = await loadLines(tx, options, source, 'Sales')
+    // Without what has no known cost, because that isn't all profit
+    const cost = sql`sum(l.cost)`
+    const profit = sql`sum(l.amount - l.tax - l.cost)`
+    const report = await loadLines(tx, options, source, 'Sales', [{ column: amount('Cost'), cell: toAmount(cost) }, { column: amount('Profit'), cell: toAmount(profit) }])
 
     const { returns, returned, sold } = await loadTotals<{ returns: string, returned: string, sold: string }>(tx, sql`${source} select (count(*) filter (where l.document_id is null))::text as returns,
         ${toAmount(sql`coalesce(-sum(l.amount) filter (where l.document_id is null), 0)`)} as returned, ${toAmount(sql`coalesce(sum(l.amount) filter (where l.document_id is not null), 0)`)} as sold from lines l`)
     // Goes by the lines, because something that costs almost nothing can be returned for 0.00
     if(returns !== '0') report.totals.splice(1, 0, { label: 'Sold', value: sold, type: 'amount' }, { label: 'Returned', value: returned, type: 'amount' })
+
+    const known = await loadTotals<{ tax: string, cost: string | null, profit: string | null, unknown: string, unknown_amount: string }>(tx, sql`${source} select ${toAmount(sql`coalesce(sum(l.tax), 0)`)} as tax,
+        ${toAmount(cost)} as cost, ${toAmount(profit)} as profit,
+        (count(*) filter (where l.cost is null))::text as unknown, ${toAmount(sql`coalesce(sum(l.amount) filter (where l.cost is null), 0)`)} as unknown_amount from lines l`)
+    if(Number(known.tax) !== 0) report.totals.push({ label: 'Tax in the amount', value: known.tax, type: 'amount' })
+    report.totals.push({ label: 'Cost', value: known.cost, type: 'amount' }, { label: 'Profit', value: known.profit, type: 'amount' })
+    if(known.unknown !== '0') report.totals.push({ label: 'Without a known cost', value: known.unknown_amount, type: 'amount' })
 
     // Tax that is included is in the prices already. Tax on top is for a whole sale, so it can't be split over some of the items.
     if(hasEveryItem){
@@ -128,16 +152,16 @@ const loadPurchases: LoadReport = (tx, options) => loadLines(tx, options, sql`wi
 const loadValue: LoadReport = async (tx, { query, items, limit }) => {
     // From is left out, because stock is everything that happened up to a day
     const period = { ...query, from: null }
-    // The cost is from the newest delivery to any location. It says what the item costs, wherever it is now.
-    const source = sql`with stock as (
-        select e.item_id, sum(e.quantity) as quantity from ${stockEntryTable} e join ${itemTable} on "items"."id" = e.item_id
-        where ${all(items, isInPeriod(sql`e.date`, period), isAtLocation(sql`e.location_id`, query))} group by e.item_id having sum(e.quantity) <> 0
-    ), costs as (
-        select distinct on (l.item_id) l.item_id, l.cost from ${receiptLineTable} r join ${receiptTable} d on d.id = r.receipt_id join ${purchaseOrderLineTable} l on l.id = r.order_line_id
-        where ${isInPeriod(sql`d.date`, period)} order by l.item_id, d.date desc, d.id desc
+    // What is left of each batch, with what that batch cost. The cost of one unit is the average of those.
+    const source = sql`with batches as (
+        select b.item_id, b.cost, sum(l.quantity) as quantity
+        from ${stockBatchTable} b join ${itemTable} on "items"."id" = b.item_id join ${stockBatchLineTable} l on l.batch_id = b.entry_id join ${stockEntryTable} e on e.id = l.entry_id
+        where ${all(items, isInPeriod(sql`e.date`, period), isAtLocation(sql`e.location_id`, query))} group by b.entry_id having sum(l.quantity) <> 0
+    ), stock as (
+        select item_id, sum(quantity) as quantity, case when bool_and(cost is not null) then sum(quantity * cost) end as value from batches group by item_id having sum(quantity) <> 0
     ), rows as (
-        select i.id, i.name, i.sku, i.unit, i.price, s.quantity, c.cost, round(s.quantity * c.cost, 2) as cost_value, round(s.quantity * i.price, 2) as price_value
-        from stock s join ${itemTable} i on i.id = s.item_id left join costs c on c.item_id = s.item_id
+        select i.id, i.name, i.sku, i.unit, i.price, s.quantity, round(s.value / s.quantity, 2) as cost, round(s.value, 2) as cost_value, round(s.quantity * i.price, 2) as price_value
+        from stock s join ${itemTable} i on i.id = s.item_id
     )`
     const { rows, rowCount } = await loadRows(tx, {
         source,

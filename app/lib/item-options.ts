@@ -1,3 +1,5 @@
+import type { StockEntryType } from './stock-options'
+
 // The key is what gets saved in items.unit, so don't rename keys that are in use
 export const units = {
     piece: { label: 'Piece' },
@@ -23,6 +25,10 @@ export type ItemValues = {
     unit: Unit
     category: string
     price: string
+    // Empty when it isn't known. Only for those who can see costs.
+    cost: string
+    // What the screen showed before, to only save a cost that was changed
+    shownCost: string
     hasStock: boolean
     // Empty for none
     minimumStock: string
@@ -34,7 +40,10 @@ export type ItemValues = {
 }
 
 // An item as it was saved
-export type SavedItem = Omit<ItemValues, 'price' | 'minimumStock' | 'openingStock' | 'locationId'> & { id: number, price: string | null, minimumStock: string | null, createdBy: string | null, onHand: string }
+export type SavedItem = Omit<ItemValues, 'price' | 'cost' | 'shownCost' | 'minimumStock' | 'openingStock' | 'locationId'> & { id: number, price: string | null, cost: string | null, minimumStock: string | null, createdBy: string | null, onHand: string }
+
+// What came in at one time and isn't gone yet. The id is the one of its stock entry.
+export type ItemBatch = { id: number, date: string, type: StockEntryType, reason: string, cost: string | null, left: string }
 
 export const lowStockLabel = 'Low stock'
 export const stockLabel = (hasStock: boolean) => hasStock ? 'Has stock' : 'No stock'

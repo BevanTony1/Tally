@@ -13,18 +13,24 @@ import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
+import { calculateMargin, marginText } from '@/app/lib/cost-options'
 import { lowStockLabel, stockLabel, units } from '@/app/lib/item-options'
 import type { ItemListData } from '@/app/lib/list-data'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
+import { cn } from '@/lib/utils'
 
-type Item = ItemListData['items'][number]
+type Item = ItemListData['items'][number] & { margin: ReturnType<typeof calculateMargin> }
 
-const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<Item>[] => [
+const getSearchColumns = (showAmount: (amount: string) => string, showCosts: boolean): SearchColumn<Item>[] => [
     { key: 'name', label: 'Name', getText: (item) => item.name },
     { key: 'sku', label: 'SKU', getText: (item) => item.sku },
     { key: 'category', label: 'Category', getText: (item) => item.category },
     { key: 'unit', label: 'Unit', getText: (item) => units[item.unit].label },
     { key: 'price', label: 'Price', getText: (item) => item.price === null ? '' : [showAmount(item.price), groupThousands(item.price), item.price] },
+    ...(showCosts ? [
+        { key: 'cost', label: 'Cost', getText: (item: Item) => item.cost === null ? '' : [showAmount(item.cost), groupThousands(item.cost), item.cost] },
+        { key: 'margin', label: 'Margin', getText: (item: Item) => item.margin ? marginText(item.margin, showAmount) : '' }
+    ] : []),
     { key: 'stock', label: 'Stock', getText: (item) => item.isLow ? lowStockLabel : stockLabel(item.hasStock) },
     { key: 'onHand', label: 'On hand', getText: (item) => item.hasStock ? item.onHand : '' },
     { key: 'createdBy', label: 'Added by', getText: (item) => item.createdBy ?? '' }
@@ -41,12 +47,14 @@ type StockFilter = keyof typeof stockFilters
 
 const filterItems = (Object.keys(stockFilters) as StockFilter[]).map((name) => ({ value: name, label: stockFilters[name].label }))
 
-export default function ItemList({ items, canEdit }: ItemListData){
+export default function ItemList({ items: savedItems, marginTax, canEdit }: ItemListData){
     const showAmount = useAmounts()
+    const showCosts = marginTax !== null
+    const items = savedItems.map((item) => ({ ...item, margin: calculateMargin(item.price, item.cost, marginTax) }))
     const [stockFilter, setStockFilter] = useState<StockFilter>('all')
     const filter = stockFilters[stockFilter]
     const filteredItems = items.filter(filter.test)
-    const { results, search } = useTableSearch(filteredItems, getSearchColumns(showAmount))
+    const { results, search } = useTableSearch(filteredItems, getSearchColumns(showAmount, showCosts))
 
     return(
         <div className='flex flex-col gap-3'>
@@ -74,6 +82,8 @@ export default function ItemList({ items, canEdit }: ItemListData){
                             <TableHead>Category</TableHead>
                             <TableHead>Unit</TableHead>
                             <TableHead className='text-right'>Price</TableHead>
+                            {showCosts && <TableHead className='text-right'>Cost</TableHead>}
+                            {showCosts && <TableHead className='text-right'>Margin</TableHead>}
                             <TableHead>Stock</TableHead>
                             <TableHead className='text-right'>On hand</TableHead>
                             <TableHead>Added by</TableHead>
@@ -91,6 +101,8 @@ export default function ItemList({ items, canEdit }: ItemListData){
                                 <TableCell className='max-w-48 truncate'>{item.category}</TableCell>
                                 <TableCell>{units[item.unit].label}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{item.price !== null && showAmount(item.price)}</TableCell>
+                                {showCosts && <TableCell className='text-right tabular-nums'>{item.cost !== null && showAmount(item.cost)}</TableCell>}
+                                {showCosts && <TableCell className={cn('text-right tabular-nums', item.margin?.isLoss && 'text-red-500')}>{item.margin && marginText(item.margin, showAmount)}</TableCell>}
                                 <TableCell><Badge variant={item.isLow ? 'orange' : item.hasStock ? 'default' : 'outline'}>{item.isLow ? lowStockLabel : stockLabel(item.hasStock)}</Badge></TableCell>
                                 <TableCell className='text-right tabular-nums'>{item.hasStock && item.onHand}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{item.createdBy}</TableCell>
@@ -103,7 +115,7 @@ export default function ItemList({ items, canEdit }: ItemListData){
                                 </TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={10}>{items.length === 0 ? 'No items yet.' : filteredItems.length === 0 ? filter.emptyMessage : 'No items match your search.'}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={showCosts ? 12 : 10}>{items.length === 0 ? 'No items yet.' : filteredItems.length === 0 ? filter.emptyMessage : 'No items match your search.'}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>
