@@ -13,9 +13,9 @@ async function EditDashboardContent(){
         <DashboardForm
           dashboard={{ columns, sections: sections.map(({ figure, title, width, height, page }) => ({ pageId: page.id, figure, title, width, height })) }}
           choices={[
-              ...pages.filter((page) => canShowOnDashboard(page, '')).map(({ id, name, route, icon }) => ({ pageId: id, figure: '', name, icon, canOpen: openIds.has(id), page: { name, route } })),
+              ...pages.filter((page) => canShowOnDashboard(page, '')).map(({ id, name, route, icon }) => ({ pageId: id, figure: '', name, icon, canOpen: openIds.has(id), page: { id, name, route } })),
               // A figure can only be there while its page is
-              ...figureNames.flatMap((figure) => pages.filter((page) => canShowOnDashboard(page, figure)).map(({ id, name, route }) => ({ pageId: id, figure, name: figures[figure].label, icon: figures[figure].icon, canOpen: openIds.has(id), page: { name, route } })))
+              ...figureNames.flatMap((figure) => pages.filter((page) => canShowOnDashboard(page, figure)).map(({ id, name, route }) => ({ pageId: id, figure, name: figures[figure].label, icon: figures[figure].icon, canOpen: openIds.has(id), page: { id, name, route } })))
           ]}
         />
     )

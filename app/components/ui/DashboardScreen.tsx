@@ -32,8 +32,8 @@ export default function DashboardScreen(){
                 : (
                     <div className='@container'>
                         <div className={gridClass(columns)}>
-                            {sections.map(({ page, data, ...section }) => (
-                                <DashboardSection key={sectionKey({ pageId: page.id, figure: section.figure })} section={section} page={page} data={data} columns={columns}/>
+                            {sections.map(({ page, ...section }) => (
+                                <DashboardSection key={sectionKey({ pageId: page.id, figure: section.figure })} section={section} page={page} columns={columns}/>
                             ))}
                         </div>
                     </div>

@@ -21,7 +21,7 @@ export async function getOpenOrders(): Promise<SectionData> {
     }
 }
 
-// The newest entries of a page, the newest or lowest items the user can see, or the user's own todos.
+// The newest entries of a page, the newest or lowest items the user can see, or the user's own todos. Only for a page the user can open, because the entries of a list don't check that.
 export async function getSectionData(page: { id: number, route: string }): Promise<SectionData> {
     // One more than is shown tells whether there are more
     if(page.route === '/todo'){

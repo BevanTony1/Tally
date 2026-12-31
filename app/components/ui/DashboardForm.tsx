@@ -23,7 +23,7 @@ import type { SectionSize } from '@/hooks/use-section-resize'
 import { clearLists } from '@/hooks/use-list'
 
 // What a section can show: the list of a page, or a figure that belongs to it
-export type SectionChoice = SectionSource & { name: string, icon: string, canOpen: boolean, page: { name: string, route: string } }
+export type SectionChoice = SectionSource & { name: string, icon: string, canOpen: boolean, page: { id: number, name: string, route: string } }
 type Dashboard = { columns: number, sections: Section[] }
 
 const columnItems = Array.from({ length: maxDashboardColumns }, (_, index) => ({ value: index + 1, label: index === 0 ? '1 column' : `${index + 1} columns` }))

@@ -7,12 +7,10 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
-import { DashboardCard, DashboardCardContent } from './DashboardCard'
-import ListError from './ListError'
+import { DashboardCard, DashboardCardContent, SectionError } from './DashboardCard'
 import { DashboardSectionSkeleton } from './Skeletons'
 import TableEmptyRow from './TableEmptyRow'
 import { bestSellerCount, bestSellerPeriodNames, bestSellerPeriods, figures, type FigureName } from '@/app/lib/dashboard-figures'
-import type { SectionData } from '@/app/lib/dashboard-grid'
 import { bestSellersAddress, getLastDays, salesPerDayAddress, salesTodayAddress, stockValueAddress, toFigureQuery } from '@/app/lib/figure-reports'
 import type { ReportListData } from '@/app/lib/list-data'
 import { reportRoute } from '@/app/lib/report-options'
@@ -37,8 +35,6 @@ const getCell = ({ columns }: ReportListData, row: ReportListData['rows'][number
 
 const countSales = (sales: string) => `${sales} ${sales === '1' ? 'sale' : 'sales'}`
 
-const FigureError = ({ isLoading, onRetry }: { isLoading: boolean, onRetry: () => void }) => <div className='px-(--card-spacing)'><ListError message='Could not load this section.' isLoading={isLoading} onRetry={onRetry}/></div>
-
 type ContentProps = { today: string, isCompact: boolean, title: string, height: number }
 
 function SalesToday({ today, isCompact }: ContentProps){
@@ -46,7 +42,7 @@ function SalesToday({ today, isCompact }: ContentProps){
     const day = useReport(salesTodayAddress, today, 1)
     const week = useReport(salesPerDayAddress(today), today, 7)
     const failed = [day, week].filter((report) => report.hasFailed)
-    if(failed.length > 0) return <FigureError isLoading={failed.some((report) => report.isLoading)} onRetry={() => failed.forEach((report) => report.reload())}/>
+    if(failed.length > 0) return <SectionError isLoading={failed.some((report) => report.isLoading)} onRetry={() => failed.forEach((report) => report.reload())}/>
     if(!day.data || !week.data) return <DashboardSectionSkeleton/>
 
     const weekData = week.data
@@ -89,7 +85,7 @@ function BestSellers({ today, isCompact }: ContentProps){
     const isOld = data !== undefined && data.query !== query
 
     let content: ReactNode = <DashboardSectionSkeleton/>
-    if(hasError && (!data || isOld)) content = <FigureError isLoading={isLoading} onRetry={reload}/>
+    if(hasError && (!data || isOld)) content = <SectionError isLoading={isLoading} onRetry={reload}/>
     else if(data){
         // What came back more than it was sold didn't sell
         const rows = data.rows.filter((row) => Number(getCell(data, row, 'Amount')) > 0)
@@ -146,7 +142,7 @@ function BestSellers({ today, isCompact }: ContentProps){
 function StockValue({ today }: ContentProps){
     const showAmount = useAmounts()
     const { data, hasFailed, isLoading, reload } = useReport(stockValueAddress, today, 1)
-    if(hasFailed) return <FigureError isLoading={isLoading} onRetry={reload}/>
+    if(hasFailed) return <SectionError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <DashboardSectionSkeleton/>
     if(data.rowCount === 0) return <p className='px-(--card-spacing) text-muted-foreground'>There is no stock yet.</p>
 
@@ -170,12 +166,7 @@ function StockValue({ today }: ContentProps){
     )
 }
 
-function OpenOrders({ title, height }: ContentProps){
-    const { data, hasFailed, isLoading, reload } = useList<SectionData>(listKeys.openOrders)
-    if(hasFailed) return <FigureError isLoading={isLoading} onRetry={reload}/>
-    if(!data) return <DashboardSectionSkeleton/>
-    return <DashboardCardContent data={data} route={figures.open_orders.route} title={title} height={height}/>
-}
+const OpenOrders = ({ title, height }: ContentProps) => <DashboardCardContent listKey={listKeys.openOrders} route={figures.open_orders.route} title={title} height={height}/>
 
 const contents = { sales_today: SalesToday, best_sellers: BestSellers, open_orders: OpenOrders, stock_value: StockValue }
 
