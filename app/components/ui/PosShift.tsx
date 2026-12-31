@@ -63,6 +63,8 @@ const unansweredMessage = 'No answer from the server. Try again, it won\'t be sa
 // Saves without leaving the cart. After a problem the POS loads again too, because then something changed.
 function useSaving<State extends { success?: boolean, message?: string }>(onSaved: () => void){
     const [result, setResult] = useState<Partial<State> | null>(null)
+    // It can be saved then, so the form has to stay the same until there is an answer
+    const [isUnanswered, setIsUnanswered] = useState(false)
     const [isPending, startSaving] = useTransition()
     const save = (event: FormEvent<HTMLFormElement>, action: (formData: FormData) => Promise<State | null>) => {
         event.preventDefault()
@@ -73,28 +75,33 @@ function useSaving<State extends { success?: boolean, message?: string }>(onSave
                 if(saved?.success || saved?.message) await refreshList(listKeys.pos)
                 startSaving(() => {
                     setResult(saved)
+                    setIsUnanswered(false)
                     if(saved?.success) onSaved()
                 })
             } catch {
-                startSaving(() => setResult({ message: unansweredMessage } as Partial<State>))
+                startSaving(() => {
+                    setResult({ message: unansweredMessage } as Partial<State>)
+                    setIsUnanswered(true)
+                })
             }
         })
     }
-    return { result, isPending, save, clear: () => setResult(null) }
+    return { result, isPending, isUnanswered, save, clear: () => setResult(null) }
 }
 
 function OpenShiftDialog({ location }: { location: LocationOption | undefined }){
     const [isOpen, setIsOpen] = useState(false)
-    // Another one each time it opens, so trying again after losing the connection can't open two
+    // Another one for each shift, so trying again after losing the connection can't open two
     const [shiftKey, setShiftKey] = useState('')
     const [startingAmount, setStartingAmount] = useState('')
-    const { result, isPending, save, clear } = useSaving<NonNullable<ShiftFormState>>(() => setIsOpen(false))
+    const { result, isPending, isUnanswered, save, clear } = useSaving<NonNullable<ShiftFormState>>(() => setIsOpen(false))
 
     const handleOpenChange = (open: boolean) => {
         // Closing now would hide whether it was saved
         if(isPending) return
         setIsOpen(open)
-        if(!open) return
+        // Without an answer it goes on with the same one
+        if(!open || isUnanswered) return
         setShiftKey(crypto.randomUUID())
         setStartingAmount('')
         clear()
@@ -129,14 +136,17 @@ const emptyCash: CashValues = { movementKey: '', direction: 'out', amount: '', r
 function CashDialog({ shiftId }: { shiftId: number }){
     const [isOpen, setIsOpen] = useState(false)
     const [value, setValue] = useState(emptyCash)
-    const { result, isPending, save, clear } = useSaving<NonNullable<CashFormState>>(() => setIsOpen(false))
+    // The shift it was opened for, because another one can start in the meantime
+    const [formShiftId, setFormShiftId] = useState(shiftId)
+    const { result, isPending, isUnanswered, save, clear } = useSaving<NonNullable<CashFormState>>(() => setIsOpen(false))
 
     const handleOpenChange = (open: boolean) => {
         // Closing now would hide whether it was saved
         if(isPending) return
         setIsOpen(open)
-        if(!open) return
-        // Another key each time it opens, so trying again after losing the connection can't count twice
+        // Without an answer it goes on with the same one, so trying again can't count twice
+        if(!open || isUnanswered) return
+        setFormShiftId(shiftId)
         setValue({ ...emptyCash, movementKey: crypto.randomUUID() })
         clear()
     }
@@ -145,7 +155,7 @@ function CashDialog({ shiftId }: { shiftId: number }){
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             <DialogTrigger render={<Button type='button' size='sm' variant='outline'/>}>Cash in or out</DialogTrigger>
             <DialogContent>
-                <form onSubmit={(event) => save(event, (formData) => saveCashMovement(shiftId, null, formData))} className='grid gap-6'>
+                <form onSubmit={(event) => save(event, (formData) => saveCashMovement(formShiftId, null, formData))} className='grid gap-6'>
                     <DialogHeader>
                         <DialogTitle>Cash in or out</DialogTitle>
                         <DialogDescription>For something other than a sale or a refund. It can&apos;t be changed later.</DialogDescription>

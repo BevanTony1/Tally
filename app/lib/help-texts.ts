@@ -181,7 +181,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'A new page on a role can only be viewed, until you turn on more.' },
             { text: 'Someone limited to their own items only sees those on most other pages too, like Stock Entries and Reports. That only works while the role has the Items page. Without it, they see every item there.' },
             { text: 'Receiving and Sales always show every item.' },
-            { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.' },
+            { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.', pages: ['/shift'] },
             { text: 'Reports shows what you pay suppliers, so think about who gets it.' },
             { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
             { text: 'The administrator role can\'t be changed. A role that someone has can\'t be deleted.' }
@@ -216,7 +216,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Receipts always have the details as they are now, also when an older sale is printed again.' },
             { text: 'With more than one location, a receipt has the name of the location, and its address when that is filled in.', pages: ['/location'] },
             { text: 'The receipts are for a printer with paper of 80 mm. They are not registered with a tax office, so ask your accountant whether you need something else.' },
-            { text: 'Currency can only be changed as long as there are no items with a price, purchase orders or sales. Amounts are never converted.' },
+            { text: 'Currency can only be changed as long as there are no items with a price, purchase orders, sales or shifts. Amounts are never converted.' },
             { text: 'Until this is filled in, amounts are in Philippine pesos.' }
         ],
         related: ['/accounting']
@@ -400,7 +400,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'To correct a sale, return the items and sell them again.', pages: [['/return', 'canCreate']] },
             { text: 'Card and e-wallet payments are only written down. Take the payment on your own device.' },
             { text: 'With more than one location, choose where you are selling. This device remembers it. During a shift you sell at the location of that shift.' },
-            { text: 'When it says that selling needs an open shift and there is no button to open one, an administrator has to add Shifts to your role.' },
+            { text: 'When it says that selling needs an open shift and there is no button to open one, an administrator has to add Shifts to your role, with the right to create.' },
             { text: 'Items without a price or without enough stock can\'t be sold.' },
             { text: 'If the connection is lost, press Try again. The sale is never made twice.' },
             { text: 'Reloading the page empties the cart. A sale that got no answer stays, so you can still press Try again.' }

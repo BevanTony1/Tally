@@ -19,8 +19,8 @@ export default function AmountField({ id, name, label, value, onChange, error, c
     return(
         <div className='grid content-start gap-2'>
             <Label htmlFor={id}>{label}</Label>
-            <Input id={id} name={name} type='text' inputMode='decimal' autoComplete='off' maxLength={20} placeholder='0.00' value={value} onChange={(event) => onChange(event.target.value)} className='tabular-nums'/>
-            {error && <p className='text-red-500 text-sm'>{error}</p>}
+            <Input id={id} name={name} type='text' inputMode='decimal' autoComplete='off' maxLength={20} placeholder='0.00' value={value} onChange={(event) => onChange(event.target.value)} aria-required aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className='tabular-nums'/>
+            {error && <p id={`${id}-error`} className='text-red-500 text-sm'>{error}</p>}
             {children}
         </div>
     )

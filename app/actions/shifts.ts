@@ -65,10 +65,10 @@ export async function openShift(isInPos: boolean, prevState: ShiftFormState, for
             // One at a time for each cashier, so the second one finds what the first one saved
             await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`open-shift-${userId}`}, 0))`)
             // The same form can arrive twice, when the answer to the first one got lost
-            const [earlier] = await tx.select({ id: shiftTable.id, startingAmount: shiftTable.startingAmount, createdById: shiftTable.createdById }).from(shiftTable).where(eq(shiftTable.shiftKey, shiftKey)).limit(1)
+            const [earlier] = await tx.select({ id: shiftTable.id, startingAmount: shiftTable.startingAmount, locationId: shiftTable.locationId, createdById: shiftTable.createdById }).from(shiftTable).where(eq(shiftTable.shiftKey, shiftKey)).limit(1)
             if(earlier && earlier.createdById !== userId) return { problem: outdatedMessage }
-            // Changed after sending it, so don't pretend that this amount was saved
-            if(earlier && earlier.startingAmount !== startingAmount) return { problem: `Shift #${earlier.id} was opened already, with ${formatAmount(earlier.startingAmount, currency)}.` }
+            // Changed after sending it, so don't pretend that this was saved
+            if(earlier && (earlier.startingAmount !== startingAmount || (locationId !== null && earlier.locationId !== locationId))) return { problem: `Shift #${earlier.id} was opened already, with ${formatAmount(earlier.startingAmount, currency)}.` }
             if(earlier) return earlier
             const open = await selectOpenShift(tx, userId)
             if(open) return { problem: `Your shift #${open.id} is still open. Close that one first.` }
@@ -133,10 +133,10 @@ export async function saveCashMovement(shiftId: number, prevState: CashFormState
         // Locked, so it can't be closed until this is saved. Not for reading only, so the same form arriving twice waits here too.
         const [shift] = await tx.select({ id: shiftTable.id, closedAt: shiftTable.closedAt }).from(shiftTable).where(visibleShift(parsedId.data, userId, access)).for('update')
         if(!shift) return goneMessage
-        const [earlier] = await tx.select({ shiftId: cashMovementTable.shiftId, amount: cashMovementTable.amount, createdById: cashMovementTable.createdById }).from(cashMovementTable).where(eq(cashMovementTable.movementKey, movementKey)).limit(1)
+        const [earlier] = await tx.select({ shiftId: cashMovementTable.shiftId, amount: cashMovementTable.amount, reason: cashMovementTable.reason, createdById: cashMovementTable.createdById }).from(cashMovementTable).where(eq(cashMovementTable.movementKey, movementKey)).limit(1)
         if(earlier && (earlier.shiftId !== shift.id || earlier.createdById !== userId)) return outdatedMessage
-        // Changed after sending it, so don't pretend that this amount was saved
-        if(earlier && earlier.amount !== signedAmount) return `This was saved already, as ${formatAmount(earlier.amount, currency)}. Check the shift before you add more.`
+        // Changed after sending it, so don't pretend that this was saved
+        if(earlier && (earlier.amount !== signedAmount || earlier.reason !== reason)) return `This was saved already, as ${formatAmount(earlier.amount, currency)} for "${earlier.reason}". Check the shift before you add more.`
         if(earlier) return null
         if(shift.closedAt) return closedMessage
         await tx.insert(cashMovementTable).values({ movementKey, shiftId: shift.id, amount: signedAmount, reason, createdById: userId })

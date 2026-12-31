@@ -26,8 +26,8 @@ export default function CashFields({ value, onChange, errors }: CashFieldsProps)
             <AmountField id='cash-amount' name='amount' label='Amount' value={value.amount} onChange={(amount) => onChange({ amount }, 'amount')} error={errors?.amount}/>
             <div className='grid content-start gap-2'>
                 <Label htmlFor='cash-reason'>Reason</Label>
-                <Input id='cash-reason' name='reason' type='text' placeholder='Change from the bank' value={value.reason} onChange={(event) => onChange({ reason: event.target.value }, 'reason')} autoComplete='off' maxLength={255}/>
-                {errors?.reason && <p className='text-red-500 text-sm'>{errors.reason}</p>}
+                <Input id='cash-reason' name='reason' type='text' placeholder='Change from the bank' value={value.reason} onChange={(event) => onChange({ reason: event.target.value }, 'reason')} autoComplete='off' maxLength={255} aria-required aria-invalid={errors?.reason ? true : undefined} aria-describedby={errors?.reason ? 'cash-reason-error' : undefined}/>
+                {errors?.reason && <p id='cash-reason-error' className='text-red-500 text-sm'>{errors.reason}</p>}
             </div>
         </div>
     )
