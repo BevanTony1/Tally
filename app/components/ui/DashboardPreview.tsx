@@ -1,32 +1,34 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { Card } from '@/components/ui/card'
-import { DashboardCard, DashboardCardContent } from './DashboardCard'
+import { DashboardCard } from './DashboardCard'
+import DashboardSection from './DashboardSection'
 import { DashboardSectionSkeleton } from './Skeletons'
 import { previewSections } from '@/app/actions/dashboard'
+import { sectionKey, type SectionSource } from '@/app/lib/dashboard-figures'
 import { gridClass, sectionClass, type SectionData } from '@/app/lib/dashboard-grid'
 
 type DashboardPreviewProps = {
     columns: number
-    sections: { pageId: number, title: string, width: number, height: number }[]
-    pages: { id: number, name: string, route: string }[]
+    sections: (SectionSource & { title: string, width: number, height: number })[]
+    choices: (SectionSource & { name: string, page: { name: string, route: string } })[]
 }
 
 // Shows the dashboard as it will be once it is saved
-export default function DashboardPreview({ columns, sections, pages }: DashboardPreviewProps){
-    // Null for pages that can't be shown anymore, like one that became a single form since this screen was opened
-    const [data, setData] = useState<Record<number, SectionData | null>>({})
+export default function DashboardPreview({ columns, sections, choices }: DashboardPreviewProps){
+    // By the key of the section. Not shown when it can't be anymore, like a page that became a single form since this screen was opened, or when the user can't open the page.
+    const [previews, setPreviews] = useState<Record<string, { isShown: boolean, data: SectionData | null }>>({})
     const [hasError, setHasError] = useState(false)
 
     // Undo can bring back a section while the preview is open, so this isn't only done once
-    const missing = sections.map((section) => section.pageId).filter((pageId) => data[pageId] === undefined).join()
+    const missing = JSON.stringify(sections.filter((section) => previews[sectionKey(section)] === undefined).map(({ pageId, figure }) => ({ pageId, figure })))
     useEffect(() => {
-        if(!missing) return
+        const sources = JSON.parse(missing) as SectionSource[]
+        if(sources.length === 0) return
         let isCurrent = true
-        const pageIds = missing.split(',').map(Number)
-        previewSections(pageIds).then((loaded) => {
+        previewSections(sources).then((loaded) => {
             if(!isCurrent) return
-            setData((current) => ({ ...current, ...Object.fromEntries(pageIds.map((pageId) => [pageId, loaded[pageId] ?? null])) }))
+            setPreviews((current) => ({ ...current, ...Object.fromEntries(sources.map(sectionKey).map((key) => [key, { isShown: key in loaded, data: loaded[key] ?? null }])) }))
             setHasError(false)
         }, () => {
             if(isCurrent) setHasError(true)
@@ -43,15 +45,14 @@ export default function DashboardPreview({ columns, sections, pages }: Dashboard
         <div className='@container' onClickCapture={(event) => event.preventDefault()}>
             <div className={gridClass(columns)}>
                 {sections.map((section) => {
-                    const page = pages.find((page) => page.id === section.pageId)
-                    const sectionData = data[section.pageId]
-                    return page && sectionData !== null && (
-                        <DashboardCard key={page.id} title={section.title.trim() || page.name} route={page.route} className={sectionClass(section.width, section.height, columns)}>
-                            {sectionData
-                                ? <DashboardCardContent data={sectionData} route={page.route} title={section.title.trim() || page.name} height={section.height}/>
-                                : hasError
-                                    ? <p className='px-(--card-spacing) text-red-500'>Could not load the preview.</p>
-                                    : <DashboardSectionSkeleton/>}
+                    const key = sectionKey(section)
+                    const choice = choices.find((choice) => sectionKey(choice) === key)
+                    const preview = previews[key]
+                    if(!choice || preview?.isShown === false) return null
+                    if(preview) return <DashboardSection key={key} section={section} page={choice.page} data={preview.data} columns={columns}/>
+                    return(
+                        <DashboardCard key={key} title={section.title.trim() || choice.name} route={choice.page.route} className={sectionClass(section.width, section.height, columns)}>
+                            {hasError ? <p className='px-(--card-spacing) text-red-500'>Could not load the preview.</p> : <DashboardSectionSkeleton/>}
                         </DashboardCard>
                     )
                 })}

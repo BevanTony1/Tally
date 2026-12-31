@@ -24,10 +24,10 @@ export async function getDashboardList(){
         userName: user.name,
         canEdit: managesPages !== null,
         columns,
-        sections: await Promise.all(sections.filter(({ page }) => openIds.has(page.id)).map(async ({ title, width, height, page }) => ({
-            title, width, height,
+        sections: await Promise.all(sections.filter(({ page }) => openIds.has(page.id)).map(async ({ figure, title, width, height, page }) => ({
+            figure, title, width, height,
             page: { id: page.id, name: page.name, route: page.route },
-            data: await getSectionData(page)
+            data: await getSectionData(page, figure)
         })))
     }
 }
@@ -51,8 +51,10 @@ export async function getLowStockList(){
 }
 
 export async function getReportList(params: URLSearchParams){
+    // The dashboard only needs a few rows. Anything else that is typed in the address counts as not chosen.
+    const rows = Number(/^[1-9]\d{0,2}$/.exec(params.get('rows') ?? '')?.[0] ?? historyLimit)
     // The screen shows the previous report until this one is here, so it has to know which one it has
-    return { ...await getReport(parseReportQuery(params), historyLimit), query: params.toString() }
+    return { ...await getReport(parseReportQuery(params), Math.min(rows, historyLimit)), query: params.toString() }
 }
 
 // Whether the lists need a column for it
