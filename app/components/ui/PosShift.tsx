@@ -75,7 +75,8 @@ function useSaving<State extends { success?: boolean, message?: string }>(onSave
                 if(saved?.success || saved?.message) await refreshList(listKeys.pos)
                 startSaving(() => {
                     setResult(saved)
-                    setIsUnanswered(false)
+                    // Something that is filled in wrong doesn't tell whether the first try was saved
+                    if(saved?.success || saved?.message) setIsUnanswered(false)
                     if(saved?.success) onSaved()
                 })
             } catch {
