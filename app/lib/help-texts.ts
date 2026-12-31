@@ -108,17 +108,23 @@ export const helpFlows: HelpFlow[] = [
 // One for every page of the app. A page without one doesn't pass the type check.
 export const helpTexts: Record<MainRoute, HelpText> = {
     '/dashboard': {
-        summary: 'The first thing you see after signing in. It shows short versions of the lists that matter most.',
+        summary: 'The first thing you see after signing in. It shows short versions of the lists that matter most, and figures about sales and stock.',
         usedBy: 'Everyone',
         tasks: [
-            { title: 'Open a whole list', steps: ['Press Open on its section.'] },
-            { title: 'Choose what is on the dashboard', pages: ['/page'], steps: ['Press Edit dashboard.', 'Use Add section to show another list, or the button on a section to remove it.', 'Drag a section to move it, and drag its edges to make it larger or smaller.', 'Press Save.'] }
+            { title: 'Open a whole list', steps: ['Press Open on its section. On a figure it opens the report or the list that it comes from.'] },
+            { title: 'Change the period of the best sellers', pages: ['/report'], steps: ['Choose another one in the section Best sellers, like Last 7 days or This year.'] },
+            { title: 'Choose what is on the dashboard', pages: ['/page'], steps: ['Press Edit dashboard.', 'Use Add section to show another list or figure, or the button on a section to remove it.', 'Drag a section to move it, and drag its edges to make it larger or smaller.', 'Press Save.'] }
         ],
         notes: [
             { text: 'Everyone has the same sections in the same order, but only sees those of pages their role can open.' },
-            { text: 'Only lists can be shown, like Todo, Items, Low Stock and the lists you made yourself.', pages: ['/page', '/todo', '/item', '/low-stock'] }
+            { text: 'Lists that can be shown are Todo, Items, Low Stock and the lists you made yourself.', pages: ['/page', '/todo', '/item', '/low-stock'] },
+            { text: 'Figures that can be shown are Today\'s sales, Best sellers, Stock value and Open purchase orders. The first three are for roles with Reports, and the last one for roles with Purchase Orders.', pages: ['/page', '/report', '/purchase'] },
+            { text: 'Today\'s sales, Best sellers and Stock value are the same numbers as in Reports. So returns are taken off on the day they came back, and tax that is added on top isn\'t in them.', pages: ['/report'] },
+            { text: 'Best sellers are the 10 items that brought in the most money. The period you choose is only for you, and is remembered on this device.', pages: ['/report'] },
+            { text: 'Today\'s sales has bars for the last 7 days. In the lowest size it only has the numbers.', pages: ['/report'] },
+            { text: 'Open purchase orders has the orders that were placed and didn\'t arrive completely. Still to come is what the missing part costs. An expected date that has passed is red.', pages: ['/purchase'] }
         ],
-        related: ['/todo', '/item', '/low-stock']
+        related: ['/todo', '/item', '/low-stock', '/report', '/purchase']
     },
     '/knowledge-base': {
         summary: 'Explains what every page is for and how to use it.',
@@ -193,6 +199,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.', pages: ['/shift'] },
             { text: 'For Stock Counts, Create is for starting and filling in, Edit for finishing and Delete for removing an open one. Finishing changes the stock.', pages: ['/count'] },
             { text: 'A role with Purchase Orders or Reports sees what things cost and what you earn, also on Items. Other roles don\'t.' },
+            { text: 'The figures on the dashboard go by the role too. Today\'s sales, Best sellers and Stock value need Reports, and Open purchase orders needs Purchase Orders.' },
             { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
             { text: 'The administrator role can\'t be changed. A role that someone has can\'t be deleted.' }
         ],
@@ -275,7 +282,8 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Filling in or correcting a cost also changes the profit of earlier sales.' },
             { text: 'The value at price always uses today\'s price.' },
             { text: 'The screen shows at most 500 rows. The totals and the export have all of them.' },
-            { text: 'The filters are in the address, so you can bookmark a report.' }
+            { text: 'The filters are in the address, so you can bookmark a report.' },
+            { text: 'The dashboard can show today\'s sales, the best sellers and the stock value. An administrator adds them with Edit dashboard.' }
         ],
         related: ['/sale', '/receiving', '/stock']
     },
@@ -409,7 +417,8 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'An order doesn\'t add stock. Only receiving it does.' },
             { text: 'Draft can still be changed, Ordered is on its way, Partly received still misses something, and Received is complete.' },
-            { text: 'Only a draft can be deleted.', needs: 'canDelete' }
+            { text: 'Only a draft can be deleted.', needs: 'canDelete' },
+            { text: 'The dashboard can show the open orders and what they still cost. An administrator adds that with Edit dashboard.' }
         ],
         related: ['/supplier', '/receiving', '/item']
     },

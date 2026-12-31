@@ -1,3 +1,4 @@
+import { figures, isFigureName } from './dashboard-figures'
 import { toPageType } from './page-types'
 
 // Pages with a screen written in code, so fields don't apply to them
@@ -30,8 +31,8 @@ type PageRoute = { route: string, type: string }
 // Whether a page shows its entries as a list, with a screen for each one below its route
 export const isListPage = (page: PageRoute) => toPageType(page.type) === 'multiple' && !isBuiltInRoute(page.route)
 
-// Whether a dashboard section can show a page: only lists, so no single forms or screens that manage the app
-export const canShowOnDashboard = (page: PageRoute) => ['/todo', '/item', '/low-stock'].includes(page.route) || isListPage(page)
+// Whether a dashboard section can show a page: only lists, so no single forms or screens that manage the app. With a figure, whether that one belongs to the page.
+export const canShowOnDashboard = (page: PageRoute, figure: string) => figure !== '' ? isFigureName(figure) && figures[figure].route === page.route : ['/todo', '/item', '/low-stock'].includes(page.route) || isListPage(page)
 
 // Splits the route of an entry screen, like /todo/new or /todo/5, into its list and the entry
 export function parseEntryRoute(route: string){

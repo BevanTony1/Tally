@@ -1,5 +1,5 @@
 import 'server-only'
-import { getDocuments, getFields, getItems, getLowStock, getPageAccess, getTodos } from './dal'
+import { getDocuments, getFields, getItems, getLowStock, getOpenPurchaseOrders, getPageAccess, getTodos } from './dal'
 import type { SectionData } from './dashboard-grid'
 import { formatValue } from './field-types'
 import { priorities, priorityNames, todoStatuses } from './todo-options'
@@ -9,7 +9,19 @@ const columnLimit = 4
 // The entries scroll inside the section, so this doesn't depend on its height
 const rowLimit = 50
 
-// The newest entries of a page, the newest or lowest items the user can see, or the user's own todos
+// For the figure with the open purchase orders
+export async function getOpenOrders(): Promise<SectionData> {
+    const { orders, orderCount, amount } = await getOpenPurchaseOrders(rowLimit)
+    return {
+        totals: [{ label: 'Open orders', value: String(orderCount) }, { label: 'Still to come', value: amount, isAmount: true }],
+        columns: [{ key: 'order', label: 'Order' }, { key: 'supplier', label: 'Supplier' }, { key: 'expected', label: 'Expected', isDeadline: true }, { key: 'amount', label: 'Still to come', isNumber: true, isAmount: true }],
+        rows: orders.map((order) => ({ id: order.id, cells: [`#${order.id}`, order.supplier, order.expectedDate ?? '', order.amount] })),
+        hasMore: orderCount > orders.length,
+        emptyMessage: 'No open purchase orders.'
+    }
+}
+
+// The newest entries of a page, the newest or lowest items the user can see, or the user's own todos. Only for a page the user can open, because the entries of a list don't check that.
 export async function getSectionData(page: { id: number, route: string }): Promise<SectionData> {
     // One more than is shown tells whether there are more
     if(page.route === '/todo'){

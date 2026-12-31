@@ -12,10 +12,17 @@ export type SectionColumn = {
     isAmount?: boolean
     // The values from first to last, for example Low, Medium and High
     order?: string[]
+    // A date that is red once it has passed
+    isDeadline?: boolean
 }
+
+// A number about all rows, also the ones that aren't here
+export type SectionTotal = { label: string, value: string, isAmount?: boolean }
 
 // What a section shows of its page. The first cell of a row links to the row's own screen.
 export type SectionData = {
+    // Above the table. The lowest sections only show these.
+    totals?: SectionTotal[]
     // Empty when the page has no fields
     columns: SectionColumn[]
     // Rows that need no more work are crossed out. This is their status, like Done.

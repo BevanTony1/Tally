@@ -442,6 +442,24 @@ export const getPurchaseOrders = cache(async(limit: number) => {
         .orderBy(desc(purchaseOrderTable.id)).limit(limit)
 })
 
+// The orders that something can still arrive for, with what that costs. The ones that are expected first go first.
+export const getOpenPurchaseOrders = cache(async(limit: number) => {
+    await verifyPageAccess('/purchase')
+    // Rounded for each line, like the total of an order
+    const amount = sql`(select coalesce(sum(round((l.quantity - (select coalesce(sum(r.quantity), 0) from ${receiptLineTable} r where r.order_line_id = l.id)) * l.cost, 2)), 0.00) from ${purchaseOrderLineTable} l where l.order_id = "purchase_orders"."id")`
+    const rows = await db.select({
+        id: purchaseOrderTable.id, supplier: supplierTable.name, expectedDate: purchaseOrderTable.expectedDate, amount: sql<string>`${amount}::text`,
+        // Of all open orders, also the ones past the limit
+        orderCount: sql<number>`(count(*) over ())::int`, openAmount: sql<string>`(sum(${amount}) over ())::text`
+    }).from(purchaseOrderTable).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
+        .where(inArray(purchaseOrderTable.status, openOrderStatuses)).orderBy(sql`${purchaseOrderTable.expectedDate} asc nulls last`, asc(purchaseOrderTable.id)).limit(limit)
+    return {
+        orders: rows.map(({ id, supplier, expectedDate, amount }) => ({ id, supplier, expectedDate, amount })),
+        orderCount: rows[0]?.orderCount ?? 0,
+        amount: rows[0]?.openAmount ?? '0.00'
+    }
+})
+
 // The lines of orders, with how much of each arrived. Also for actions that need it inside a transaction.
 export function selectOrderLines(tx: Transaction | typeof db, orderIds: number[]){
     return tx.select({
@@ -739,7 +757,7 @@ export const getDashboard = cache(async() => {
     // Both from the same moment, so a save in between can't mix old columns with new sections
     const { settings, sections } = await db.transaction(async (tx) => {
         const [settings] = await tx.select({ columns: dashboardSettingsTable.columns }).from(dashboardSettingsTable).limit(1)
-        const sections = await tx.select({ title: dashboardSectionTable.title, width: dashboardSectionTable.width, height: dashboardSectionTable.height, page: { id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type } })
+        const sections = await tx.select({ figure: dashboardSectionTable.figure, title: dashboardSectionTable.title, width: dashboardSectionTable.width, height: dashboardSectionTable.height, page: { id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type } })
             .from(dashboardSectionTable)
             .innerJoin(pagetable, eq(dashboardSectionTable.pageId, pagetable.id))
             .orderBy(asc(dashboardSectionTable.position), asc(dashboardSectionTable.id))
@@ -747,7 +765,7 @@ export const getDashboard = cache(async() => {
     }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
     return {
         columns: settings?.columns ?? defaultDashboardColumns,
-        sections: sections.filter((section) => canShowOnDashboard(section.page))
+        sections: sections.filter((section) => canShowOnDashboard(section.page, section.figure))
     }
 })
 

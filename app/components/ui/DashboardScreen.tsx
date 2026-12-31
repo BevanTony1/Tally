@@ -3,11 +3,12 @@ import Link from 'next/link'
 import { RiPencilLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { DashboardCard, DashboardCardContent } from './DashboardCard'
+import DashboardSection from './DashboardSection'
 import FormHeader from './FormHeader'
 import ListError from './ListError'
 import { DashboardSkeleton } from './Skeletons'
-import { gridClass, sectionClass } from '@/app/lib/dashboard-grid'
+import { sectionKey } from '@/app/lib/dashboard-figures'
+import { gridClass } from '@/app/lib/dashboard-grid'
 import type { DashboardListData } from '@/app/lib/list-data'
 import { listKeys, useList } from '@/hooks/use-list'
 
@@ -25,16 +26,14 @@ export default function DashboardScreen(){
             {sections.length === 0
                 ? (
                     <Card className='p-8 text-center text-muted-foreground'>
-                        {canEdit ? 'No sections yet. Edit the dashboard to choose which pages to show.' : 'There is nothing on the dashboard yet.'}
+                        {canEdit ? 'No sections yet. Edit the dashboard to choose what it shows.' : 'There is nothing on the dashboard yet.'}
                     </Card>
                 )
                 : (
                     <div className='@container'>
                         <div className={gridClass(columns)}>
-                            {sections.map(({ title, width, height, page, data }) => (
-                                <DashboardCard key={page.id} title={title || page.name} route={page.route} className={sectionClass(width, height, columns)}>
-                                    <DashboardCardContent data={data} route={page.route} title={title || page.name} height={height}/>
-                                </DashboardCard>
+                            {sections.map(({ page, ...section }) => (
+                                <DashboardSection key={sectionKey({ pageId: page.id, figure: section.figure })} section={section} page={page} columns={columns}/>
                             ))}
                         </div>
                     </div>

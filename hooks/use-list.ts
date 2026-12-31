@@ -4,6 +4,7 @@ import useSWR, { mutate } from 'swr'
 // The lists stay in memory until the page is reloaded. Opening one again shows the last copy, and updates it in the background.
 export const listKeys = {
     dashboard: '/api/lists/dashboard',
+    dashboardSection: (pageId: number) => `/api/lists/dashboard-section?page=${pageId}`,
     todos: '/api/lists/todos',
     items: '/api/lists/items',
     stock: '/api/lists/stock',
@@ -16,6 +17,7 @@ export const listKeys = {
     count: (countId: number) => `/api/lists/count?id=${countId}`,
     suppliers: '/api/lists/suppliers',
     purchases: '/api/lists/purchases',
+    openOrders: '/api/lists/open-orders',
     receipts: '/api/lists/receipts',
     customers: '/api/lists/customers',
     pos: '/api/lists/pos',

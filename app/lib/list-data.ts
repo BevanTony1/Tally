@@ -5,7 +5,7 @@ import { hasSeveralLocations } from './location-options'
 import { getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
-import { isListPage } from './page-routes'
+import { canShowOnDashboard, isListPage } from './page-routes'
 import { parseReportQuery } from './report-options'
 import { getReport, type getReportOptions } from './reports'
 import { shiftRoute } from './shift-options'
@@ -24,12 +24,18 @@ export async function getDashboardList(){
         userName: user.name,
         canEdit: managesPages !== null,
         columns,
-        sections: await Promise.all(sections.filter(({ page }) => openIds.has(page.id)).map(async ({ title, width, height, page }) => ({
-            title, width, height,
-            page: { id: page.id, name: page.name, route: page.route },
-            data: await getSectionData(page)
-        })))
+        // Without what they show. Each one loads that by itself, so a slow one doesn't hold up the others.
+        sections: sections.filter(({ page }) => openIds.has(page.id)).map(({ figure, title, width, height, page }) => ({
+            figure, title, width, height,
+            page: { id: page.id, name: page.name, route: page.route }
+        }))
     }
+}
+
+// The list of a page in a section of the dashboard, or in the preview of one. Undefined when the user can't open the page.
+export async function getDashboardSection(pageId: number){
+    const page = (await getOpenPages()).find((page) => page.id === pageId)
+    return page && canShowOnDashboard(page, '') ? getSectionData(page) : undefined
 }
 
 export async function getTodoList(){
@@ -51,8 +57,10 @@ export async function getLowStockList(){
 }
 
 export async function getReportList(params: URLSearchParams){
+    // The dashboard only needs a few rows. Anything else that is typed in the address counts as not chosen.
+    const rows = Number(/^[1-9]\d{0,2}$/.exec(params.get('rows') ?? '')?.[0] ?? historyLimit)
     // The screen shows the previous report until this one is here, so it has to know which one it has
-    return { ...await getReport(parseReportQuery(params), historyLimit), query: params.toString() }
+    return { ...await getReport(parseReportQuery(params), Math.min(rows, historyLimit)), query: params.toString() }
 }
 
 // Whether the lists need a column for it

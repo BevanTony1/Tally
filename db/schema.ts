@@ -93,11 +93,13 @@ export const documentTable = pgTable('documents', {
     ...timestamps,
 }, (table) => [index().on(table.pageId)])
 
-// What the dashboard shows, the same for everyone. Each section shows one page.
+// What the dashboard shows, the same for everyone. Each section shows the list of a page, or one of the figures that belong to it.
 export const dashboardSectionTable = pgTable('dashboard_sections', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    pageId: integer('page_id').notNull().unique().references(() => pagetable.id, { onDelete: 'cascade' }),
-    // Empty to use the name of the page
+    pageId: integer('page_id').notNull().references(() => pagetable.id, { onDelete: 'cascade' }),
+    // One of the figures in dashboard-figures.ts, or empty for the list of the page
+    figure: varchar({ length: 50 }).notNull().default(''),
+    // Empty to use the name of the page or the figure
     title: varchar({ length: 255 }).notNull().default(''),
     // How many columns it takes up
     width: integer().notNull().default(1),
@@ -105,7 +107,7 @@ export const dashboardSectionTable = pgTable('dashboard_sections', {
     height: integer().notNull().default(2),
     position: integer().notNull().default(0),
     ...timestamps,
-})
+}, (table) => [unique().on(table.pageId, table.figure)])
 
 // There is one dashboard, so this has one row at most. Without it the defaults apply.
 export const dashboardSettingsTable = pgTable('dashboard_settings', {

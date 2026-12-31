@@ -26,6 +26,7 @@ import { toSearchText } from '@/hooks/use-table-search'
 import { useAmounts } from './CurrencyProvider'
 import TableEmptyRow from './TableEmptyRow'
 import type { SectionColumn, SectionData } from '@/app/lib/dashboard-grid'
+import { useToday } from '@/hooks/use-today'
 import { cn } from '@/lib/utils'
 
 // The table of a dashboard section: a shadcn data table (https://ui.shadcn.com/docs/components/base/data-table)
@@ -54,7 +55,8 @@ const noHiddenColumns: ColumnVisibilityState = {}
 function compareCells(column: SectionColumn, first: string, second: string){
     if(column.order) return column.order.indexOf(first) - column.order.indexOf(second)
     if(column.isNumber) return Number(first) - Number(second)
-    return first.localeCompare(second)
+    // So #2 comes before #10
+    return first.localeCompare(second, undefined, { numeric: true })
 }
 
 type SectionTableProps = {
@@ -67,6 +69,7 @@ type SectionTableProps = {
 
 export default function SectionTable({ data, route, title, isCompact }: SectionTableProps){
     const showAmount = useAmounts()
+    const today = useToday()
     const [sorting, setSorting] = useState<SortingState>([])
     const [search, setSearch] = useState('')
     const [chosenVisibility, setChosenVisibility] = useState<ColumnVisibilityState>(noHiddenColumns)
@@ -93,9 +96,11 @@ export default function SectionTable({ data, route, title, isCompact }: SectionT
             cell: ({ row: { original: row } }) => index === 0 && rowRoute !== null
                 // Without a value there would be nothing to click
                 ? <Link href={`${rowRoute}/${row.id}`} className='font-medium hover:underline'>{row.cells[0] || `#${row.id}`}{row.closedAs && <span className='sr-only'> ({row.closedAs})</span>}</Link>
-                : showCell(column, row.cells[index])
+                : column.isDeadline && today !== null && row.cells[index] && row.cells[index] < today
+                    ? <span className='text-destructive'>{row.cells[index]}<span className='sr-only'> (late)</span></span>
+                    : showCell(column, row.cells[index])
         }
-    ))), [data.columns, rowRoute, showCell])
+    ))), [data.columns, rowRoute, showCell, today])
 
     const table = useTable({
         features,

@@ -5,12 +5,13 @@ import { CSS } from '@dnd-kit/utilities'
 import { RiDeleteBinLine, RiDraggable } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { sectionKey, type SectionSource } from '@/app/lib/dashboard-figures'
 import { maxSectionHeight, sectionClass } from '@/app/lib/dashboard-grid'
 import { pageIcons, toPageIconName } from '@/app/lib/page-icons'
 import { reducesMotion, slide, useSectionResize, type SectionSize } from '@/hooks/use-section-resize'
 import { cn } from '@/lib/utils'
 
-export type Section = { pageId: number, title: string } & SectionSize
+export type Section = SectionSource & { title: string } & SectionSize
 
 export function PageIcon({ name }: { name: string }){
     const { Icon } = pageIcons[toPageIconName(name)]
@@ -44,7 +45,8 @@ type DashboardTileProps = {
     section: Section
     // The size to make room for while it is being resized
     preview: Partial<SectionSize> | null
-    page: { name: string, icon: string }
+    // The page or figure it shows
+    choice: { name: string, icon: string }
     columns: number
     disabled: boolean
     onTitleChange: (title: string) => void
@@ -54,8 +56,8 @@ type DashboardTileProps = {
 }
 
 // A section while editing, as large as it will be on the dashboard
-export default function DashboardTile({ section, preview, page, columns, disabled, onTitleChange, onPreview, onResize, onRemove }: DashboardTileProps){
-    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging, isOver } = useSortable({ id: section.pageId, disabled })
+export default function DashboardTile({ section, preview, choice, columns, disabled, onTitleChange, onPreview, onResize, onRemove }: DashboardTileProps){
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging, isOver } = useSortable({ id: sectionKey(section), disabled })
     const { isResizing, getHandleProps } = useSectionResize({ maxHeight: maxSectionHeight, disabled, onPreview, onResize })
     const itemRef = useSlide(isDragging || isResizing)
     const setItemRef = useCallback((node: HTMLLIElement | null) => {
@@ -71,7 +73,7 @@ export default function DashboardTile({ section, preview, page, columns, disable
     const getSliderProps = (label: string, value: number, max: number, keys: [string, string], onChange: (value: number) => void) => ({
         role: 'slider',
         tabIndex: disabled ? -1 : 0,
-        'aria-label': `${label} of ${page.name}`,
+        'aria-label': `${label} of ${choice.name}`,
         'aria-valuemin': 1,
         'aria-valuemax': max,
         'aria-valuenow': value,
@@ -99,19 +101,19 @@ export default function DashboardTile({ section, preview, page, columns, disable
               )}
             >
                 <div className='flex min-w-0 items-center gap-2 text-sm'>
-                    <Button ref={setActivatorNodeRef} size='icon-sm' variant='ghost' className='cursor-grab touch-none active:cursor-grabbing' {...attributes} {...listeners} aria-label={`Move ${page.name}`}>
+                    <Button ref={setActivatorNodeRef} size='icon-sm' variant='ghost' className='cursor-grab touch-none active:cursor-grabbing' {...attributes} {...listeners} aria-label={`Move ${choice.name}`}>
                         <RiDraggable/>
                     </Button>
-                    <PageIcon name={page.icon}/>
-                    <span className='min-w-0 flex-1 truncate'>{page.name}</span>
-                    <Button size='icon-sm' variant='ghost' onClick={onRemove} disabled={disabled} aria-label={`Remove ${page.name}`}>
+                    <PageIcon name={choice.icon}/>
+                    <span className='min-w-0 flex-1 truncate'>{choice.name}</span>
+                    <Button size='icon-sm' variant='ghost' onClick={onRemove} disabled={disabled} aria-label={`Remove ${choice.name}`}>
                         <RiDeleteBinLine/>
                     </Button>
                 </div>
                 <Input
                   type='text'
-                  aria-label={`Title for ${page.name}`}
-                  placeholder={page.name}
+                  aria-label={`Title for ${choice.name}`}
+                  placeholder={choice.name}
                   value={section.title}
                   onChange={(event) => onTitleChange(event.target.value)}
                   maxLength={255}
