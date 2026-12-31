@@ -11,19 +11,25 @@ BEGIN
 	-- Nothing can come in or go out meanwhile
 	LOCK TABLE "stock_entries" IN SHARE ROW EXCLUSIVE MODE;
 
+	-- What each delivery says an item costs, with its stock entry. Stock can be turned on later, but not off once there are entries.
+	-- So the deliveries without an entry came before all the others, and those follow the order of their entries. A time isn't enough, because it is from when saving started.
+	CREATE TEMPORARY TABLE "item_deliveries" ON COMMIT DROP AS
+	SELECT ol."item_id", ol."cost", d."id" AS "receipt_id", d."date", d."created_at", e."id" AS "entry_id"
+	FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
+	LEFT JOIN "stock_entries" e ON e."receipt_id" = d."id" AND e."item_id" = ol."item_id";
+	CREATE INDEX ON "item_deliveries" ("item_id");
+
 	FOR entry IN SELECT * FROM "stock_entries" ORDER BY "id" LOOP
 		IF entry."type" IN ('opening', 'in', 'receipt', 'count_in') THEN
 			IF entry."type" = 'receipt' THEN
-				SELECT ol."cost" INTO entry_cost FROM "receipt_lines" rl JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
-				WHERE rl."receipt_id" = entry."receipt_id" AND ol."item_id" = entry."item_id";
+				SELECT d."cost" INTO entry_cost FROM "item_deliveries" d WHERE d."entry_id" = entry."id";
 			ELSE
-				-- What the newest delivery before it says, or else the first one after it. Deliveries without stock count too, because stock can be turned on later.
+				-- What the newest delivery before it says, or else the first one after it
 				entry_cost := coalesce((
-					SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
-					WHERE ol."item_id" = entry."item_id" AND d."created_at" <= entry."created_at" ORDER BY d."date" DESC, d."id" DESC LIMIT 1
+					SELECT d."cost" FROM "item_deliveries" d WHERE d."item_id" = entry."item_id" AND (d."entry_id" IS NULL OR d."entry_id" < entry."id")
+					ORDER BY d."date" DESC, d."entry_id" DESC NULLS LAST, d."receipt_id" DESC LIMIT 1
 				), (
-					SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
-					WHERE ol."item_id" = entry."item_id" ORDER BY d."id" LIMIT 1
+					SELECT d."cost" FROM "item_deliveries" d WHERE d."item_id" = entry."item_id" ORDER BY d."entry_id" LIMIT 1
 				));
 			END IF;
 			INSERT INTO "stock_batches" ("entry_id", "item_id", "cost") VALUES (entry."id", entry."item_id", entry_cost);
@@ -67,16 +73,15 @@ BEGIN
 
 	-- The newest delivery says what an item costs now
 	UPDATE "items" i SET "cost" = (
-		SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
-		WHERE ol."item_id" = i."id" ORDER BY d."date" DESC, d."id" DESC LIMIT 1
+		SELECT d."cost" FROM "item_deliveries" d WHERE d."item_id" = i."id" ORDER BY d."date" DESC, d."entry_id" DESC NULLS LAST, d."receipt_id" DESC LIMIT 1
 	);
 
-	-- What was sold without stock follows the same rule as the batches
+	-- What was sold without stock follows the same rule. It was sold before there were entries, so only deliveries without one can be before it.
+	-- Between those only the time says which was first.
 	UPDATE "sale_lines" sl SET "cost" = coalesce((
-		SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
-		WHERE ol."item_id" = sl."item_id" AND d."created_at" <= sl."created_at" ORDER BY d."date" DESC, d."id" DESC LIMIT 1
+		SELECT d."cost" FROM "item_deliveries" d WHERE d."item_id" = sl."item_id" AND d."entry_id" IS NULL AND d."created_at" <= sl."created_at"
+		ORDER BY d."date" DESC, d."receipt_id" DESC LIMIT 1
 	), (
-		SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
-		WHERE ol."item_id" = sl."item_id" ORDER BY d."id" LIMIT 1
+		SELECT d."cost" FROM "item_deliveries" d WHERE d."item_id" = sl."item_id" ORDER BY d."entry_id" NULLS FIRST, d."receipt_id" LIMIT 1
 	)) WHERE NOT EXISTS (SELECT 1 FROM "stock_entries" e WHERE e."sale_id" = sl."sale_id" AND e."item_id" = sl."item_id");
 END $$;
