@@ -103,7 +103,7 @@ function CorrectCostDialog({ batch }: { batch: ItemBatch }){
                     </DialogHeader>
                     <div className='grid gap-2'>
                         <Label htmlFor={inputId}>Cost per unit</Label>
-                        <Input id={inputId} type='text' inputMode='decimal' placeholder='0.00' value={cost} onChange={(event) => setCost(event.target.value)} autoComplete='off' maxLength={13} aria-invalid={Boolean(message)} aria-describedby={message ? `${inputId}-message` : undefined} required/>
+                        <Input id={inputId} type='text' inputMode='decimal' placeholder='0.00' value={cost} onChange={(event) => setCost(event.target.value)} autoComplete='off' maxLength={13} readOnly={isPending} aria-invalid={Boolean(message)} aria-describedby={message ? `${inputId}-message` : undefined} required/>
                         {message && <p id={`${inputId}-message`} role='alert' className='text-sm text-red-500'>{message}</p>}
                     </div>
                     <DialogFooter>

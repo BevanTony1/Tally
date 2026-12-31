@@ -17,18 +17,17 @@ BEGIN
 				SELECT ol."cost" INTO entry_cost FROM "receipt_lines" rl JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
 				WHERE rl."receipt_id" = entry."receipt_id" AND ol."item_id" = entry."item_id";
 			ELSE
-				SELECT "cost" INTO entry_cost FROM "items" WHERE "id" = entry."item_id";
+				-- What the newest delivery before it says, or else the first one after it. Deliveries without stock count too, because stock can be turned on later.
+				entry_cost := coalesce((
+					SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
+					WHERE ol."item_id" = entry."item_id" AND d."created_at" <= entry."created_at" ORDER BY d."date" DESC, d."id" DESC LIMIT 1
+				), (
+					SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
+					WHERE ol."item_id" = entry."item_id" ORDER BY d."id" LIMIT 1
+				));
 			END IF;
 			INSERT INTO "stock_batches" ("entry_id", "item_id", "cost") VALUES (entry."id", entry."item_id", entry_cost);
 			INSERT INTO "stock_batch_lines" ("entry_id", "batch_id", "quantity") VALUES (entry."id", entry."id", entry."quantity");
-
-			-- The newest delivery says what the item costs now. What had no cost yet gets it too.
-			IF entry."type" = 'receipt' AND NOT EXISTS (
-				SELECT 1 FROM "stock_entries" e WHERE e."item_id" = entry."item_id" AND e."type" = 'receipt' AND e."id" < entry."id" AND e."date" > entry."date"
-			) THEN
-				UPDATE "items" SET "cost" = entry_cost WHERE "id" = entry."item_id";
-				UPDATE "stock_batches" SET "cost" = entry_cost WHERE "item_id" = entry."item_id" AND "cost" IS NULL;
-			END IF;
 		ELSE
 			missing := abs(entry."quantity");
 			-- Only one of these three has something, and each has its own order
@@ -66,13 +65,13 @@ BEGIN
 		END IF;
 	END LOOP;
 
-	-- Services have no entries. They cost what the newest delivery says.
+	-- The newest delivery says what an item costs now
 	UPDATE "items" i SET "cost" = (
 		SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
 		WHERE ol."item_id" = i."id" ORDER BY d."date" DESC, d."id" DESC LIMIT 1
-	) WHERE i."cost" IS NULL;
+	);
 
-	-- What was sold without stock cost what the newest delivery before it says, or else the first one after it
+	-- What was sold without stock follows the same rule as the batches
 	UPDATE "sale_lines" sl SET "cost" = coalesce((
 		SELECT ol."cost" FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
 		WHERE ol."item_id" = sl."item_id" AND d."created_at" <= sl."created_at" ORDER BY d."date" DESC, d."id" DESC LIMIT 1

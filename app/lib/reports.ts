@@ -103,13 +103,17 @@ const loadSales: LoadReport = async (tx, options) => {
     const soldCost = sql`coalesce(-${batchCost(sql`e.sale_id = d.sale_id and e.item_id = d.item_id`)}, round(d.sold * d.cost, 2))`
     // Rounded for each line, like in the POS. Returns are below zero, and have no document because they are not sales.
     // What doesn't go back in stock, like something damaged, keeps its cost.
+    // Goes by everything that went back in stock so far, like calculateRefund. Rounding each return by itself could leave a cent of a sale that came back completely.
+    const restockedCost = sql`(select round(sum(l.quantity * b.cost), 2) - coalesce(round(sum(l.quantity * b.cost) filter (where e.return_id < d.return_id), 2), 0)
+        from ${stockEntryTable} e join ${returnTable} p on p.id = e.return_id join ${stockBatchLineTable} l on l.entry_id = e.id join ${stockBatchTable} b on b.entry_id = l.batch_id
+        where p.sale_id = d.sale_id and e.item_id = d.item_id and e.return_id <= d.return_id)`
     const source = sql`with sold as (
         select d.item_id, d.sale_id as document_id, d.date, d.quantity, d.amount, ${taxPart(sql`d.tax`, sql`d.position, d.id`, sql`d.sale_id`)} as tax, ${soldCost} as cost
         from (select l.*, l.quantity as sold, s.date, round(l.quantity * l.price, 2) as amount, case when s.tax_mode = 'included' then s.tax_amount else 0 end as tax
             from ${saleLineTable} l join ${saleTable} s on s.id = l.sale_id where ${isIncluded}) d
     ), returned as (
         select d.item_id, null::int as document_id, d.date, -d.quantity as quantity, -d.amount as amount, -${taxPart(sql`d.tax`, sql`d.id`, sql`d.return_id`)} as tax,
-            case when ${soldCost} is null then null when d.is_restocked then -${batchCost(sql`e.return_id = d.return_id and e.item_id = d.item_id`)} else 0 end as cost
+            case when ${soldCost} is null then null when d.is_restocked then -${restockedCost} else 0 end as cost
         from (select l.id, l.sale_id, l.item_id, l.quantity as sold, l.cost, r.date, b.return_id, b.quantity, b.amount, b.is_restocked, case when s.tax_mode = 'included' then r.tax_amount else 0 end as tax
             from ${returnLineTable} b join ${returnTable} r on r.id = b.return_id join ${saleLineTable} l on l.id = b.sale_line_id join ${saleTable} s on s.id = l.sale_id where ${isReturned}) d
     ), lines as (
