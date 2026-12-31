@@ -14,7 +14,7 @@ import {
     AlertDialogTrigger
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { clearLists } from '@/hooks/use-list'
+import { clearLists, clearOtherLists } from '@/hooks/use-list'
 
 type DeleteDialogProps = {
     title: string
@@ -24,18 +24,21 @@ type DeleteDialogProps = {
     label?: string
     pendingLabel?: string
     cancelLabel?: string
+    // A list this dialog is inside of. Clearing that one would take the dialog off the screen.
+    keepList?: string
     // Deletes it, and usually redirects to another screen
     onDelete: () => Promise<void>
 }
 
 // A delete button that asks for confirmation first
-export default function DeleteDialog({ title, description, disabled, label = 'Delete', pendingLabel = 'Deleting...', cancelLabel = 'Cancel', onDelete }: DeleteDialogProps){
+export default function DeleteDialog({ title, description, disabled, label = 'Delete', pendingLabel = 'Deleting...', cancelLabel = 'Cancel', keepList, onDelete }: DeleteDialogProps){
     const [open, setOpen] = useState(false)
     const [isDeleting, startDeleting] = useTransition()
 
     const handleDelete = () => {
         startDeleting(async () => {
-            clearLists()
+            if(keepList) clearOtherLists(keepList)
+            else clearLists()
             await onDelete()
             startDeleting(() => setOpen(false))
         })

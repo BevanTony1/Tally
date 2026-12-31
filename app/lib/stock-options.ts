@@ -7,14 +7,16 @@ export const stockEntryTypes = {
     sale: { label: 'Sold', isIn: false },
     return: { label: 'Returned', isIn: true },
     transfer_out: { label: 'Moved out', isIn: false },
-    transfer_in: { label: 'Moved in', isIn: true }
+    transfer_in: { label: 'Moved in', isIn: true },
+    count_in: { label: 'Found', isIn: true },
+    count_out: { label: 'Missing', isIn: false }
 }
 
 export type StockEntryType = keyof typeof stockEntryTypes
 
 export const stockEntryTypeNames = Object.keys(stockEntryTypes) as StockEntryType[]
 
-// What can be chosen for a new entry. The others are added by creating an item, receiving a purchase order, selling, returning or moving stock.
+// What can be chosen for a new entry. The others are added by creating an item, receiving a purchase order, selling, returning, moving or counting stock.
 export const newStockEntryTypeNames = ['in', 'out'] as const satisfies StockEntryType[]
 
 export type NewStockEntryType = typeof newStockEntryTypeNames[number]
