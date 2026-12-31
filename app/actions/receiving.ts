@@ -74,8 +74,8 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
             const [receipt] = await tx.insert(receiptTable).values({ orderId, locationId: location.id, date, note, createdById: userId }).returning({ id: receiptTable.id })
             await tx.insert(receiptLineTable).values(checked.map(({ line, quantity }) => ({ receiptId: receipt.id, orderLineId: line.id, quantity })))
 
-            // All locked in the same order as addStockEntries does, because services change too
-            await tx.select({ id: itemTable.id }).from(itemTable).where(inArray(itemTable.id, checked.map(({ line }) => line.itemId))).orderBy(asc(itemTable.id)).for('update')
+            // All locked in the same order as addStockEntries does, because services change too. Whether they have stock is read here, because someone can turn that on just before.
+            const items = await tx.select({ id: itemTable.id, hasStock: itemTable.hasStock }).from(itemTable).where(inArray(itemTable.id, checked.map(({ line }) => line.itemId))).orderBy(asc(itemTable.id)).for('update')
             // The newest delivery says what the items cost now. An older one that is recorded later doesn't change that.
             const newer = await tx.selectDistinct({ itemId: purchaseOrderLineTable.itemId }).from(receiptLineTable)
                 .innerJoin(receiptTable, eq(receiptLineTable.receiptId, receiptTable.id)).innerJoin(purchaseOrderLineTable, eq(receiptLineTable.orderLineId, purchaseOrderLineTable.id))
@@ -84,7 +84,7 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
                 if(!newer.some(({ itemId }) => itemId === line.itemId)) await setItemCost(tx, line.itemId, line.cost)
             }
             // Services can be ordered too, but have no stock
-            await addStockEntries(tx, checked.filter(({ line }) => line.hasStock).map(({ line, quantity }) => ({
+            await addStockEntries(tx, checked.filter(({ line }) => items.some((item) => item.id === line.itemId && item.hasStock)).map(({ line, quantity }) => ({
                 itemId: line.itemId, locationId: location.id, type: 'receipt' as const, quantity, date, reason: `Purchase order #${orderId}`, receiptId: receipt.id, createdById: userId, cost: line.cost
             })))
 

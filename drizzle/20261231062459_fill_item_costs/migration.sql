@@ -18,6 +18,7 @@ BEGIN
 	FROM "receipt_lines" rl JOIN "receipts" d ON d."id" = rl."receipt_id" JOIN "purchase_order_lines" ol ON ol."id" = rl."order_line_id"
 	LEFT JOIN "stock_entries" e ON e."receipt_id" = d."id" AND e."item_id" = ol."item_id";
 	CREATE INDEX ON "item_deliveries" ("item_id");
+	CREATE INDEX ON "item_deliveries" ("entry_id");
 
 	FOR entry IN SELECT * FROM "stock_entries" ORDER BY "id" LOOP
 		IF entry."type" IN ('opening', 'in', 'receipt', 'count_in') THEN
