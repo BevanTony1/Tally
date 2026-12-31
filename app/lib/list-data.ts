@@ -2,7 +2,7 @@ import 'server-only'
 import { db } from '@/db/index'
 import { selectNeedsShift, selectTax } from './accounting'
 import { hasSeveralLocations } from './location-options'
-import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
+import { getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import { isListPage } from './page-routes'
@@ -117,6 +117,21 @@ export async function getReturnList(){
     return { returns: returns.slice(0, historyLimit), hasOlder: returns.length > historyLimit, showLocation }
 }
 
+export async function getCountList(){
+    const [counts, showLocation] = await Promise.all([getCounts(historyLimit + 1), getShowLocation()])
+    return {
+        counts: counts.slice(0, historyLimit).map(({ startedAt, finishedAt, ...count }) => ({ ...count, startedAt: startedAt.toISOString(), isFinished: finishedAt !== null })),
+        hasOlder: counts.length > historyLimit,
+        showLocation
+    }
+}
+
+// One stock count, for the screen where it is filled in
+export async function getCountSheet(countId: number){
+    const [count, showLocation] = await Promise.all([getCount(countId), getShowLocation()])
+    return count && { ...count, startedAt: count.startedAt.toISOString(), finishedAt: count.finishedAt?.toISOString() ?? null, showLocation }
+}
+
 export async function getShiftList(){
     const [shifts, showLocation] = await Promise.all([getShifts(historyLimit + 1), getShowLocation()])
     return {
@@ -167,6 +182,8 @@ export type CustomerListData = Awaited<ReturnType<typeof getCustomerList>>
 export type PosListData = Awaited<ReturnType<typeof getPosList>>
 export type SaleListData = Awaited<ReturnType<typeof getSaleList>>
 export type ReturnListData = Awaited<ReturnType<typeof getReturnList>>
+export type CountListData = Awaited<ReturnType<typeof getCountList>>
+export type CountSheetData = NonNullable<Awaited<ReturnType<typeof getCountSheet>>>
 export type ShiftListData = Awaited<ReturnType<typeof getShiftList>>
 export type PageListData = Awaited<ReturnType<typeof getPageList>>
 export type EntryListData = Awaited<ReturnType<typeof getEntryList>>

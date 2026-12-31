@@ -12,6 +12,8 @@ export const listKeys = {
     lowStock: '/api/lists/low-stock',
     locations: '/api/lists/locations',
     transfers: '/api/lists/transfers',
+    counts: '/api/lists/counts',
+    count: (countId: number) => `/api/lists/count?id=${countId}`,
     suppliers: '/api/lists/suppliers',
     purchases: '/api/lists/purchases',
     receipts: '/api/lists/receipts',
@@ -57,6 +59,9 @@ export const clearLists = () => {
     void mutate(() => true, undefined)
 }
 
+// The same from inside a list, which stays on screen
+export const clearOtherLists = (key: string) => { void mutate((otherKey) => otherKey !== key, undefined) }
+
 // The same for signing out, when a list that is still on screen can't be loaded again
 export const forgetLists = () => {
     generation++
@@ -69,7 +74,13 @@ export const refreshLists = () => mutate(() => true)
 // After a change inside a list. Wait for it in the transition, or the change disappears until the list is loaded.
 // change puts what was saved in the copy, so it also stays when loading the list fails.
 export async function refreshList<T>(key: string, change?: (data: T) => T){
-    void mutate((otherKey) => otherKey !== key, undefined)
+    clearOtherLists(key)
     if(change) await mutate<T>(key, (data) => data && change(data), { revalidate: false })
     await mutate(key)
+}
+
+// The same for a long list where every row saves by itself. What was saved comes back from the server, so it isn't loaded again.
+export async function changeList<T>(key: string, change: (data: T) => T){
+    clearOtherLists(key)
+    await mutate<T>(key, (data) => data && change(data), { revalidate: false })
 }

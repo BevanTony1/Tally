@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { StockByLocation } from './location-options'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
@@ -13,6 +13,8 @@ import { defaultDashboardColumns } from './dashboard-grid'
 import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction } from './page-access'
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
 import { roleKeys } from './roles'
+import { countRoute } from './count-options'
+import { countLineColumns } from './counts'
 import { openOrderStatuses } from './purchase-options'
 import { returnRoute, type ReturnState } from './return-options'
 import { shiftRoute } from './shift-options'
@@ -291,6 +293,52 @@ export const getLatestLocationId = cache(async() => {
     const { userId } = await verifyPageAccess('/location')
     const [location] = await db.select({ id: locationTable.id }).from(locationTable).where(eq(locationTable.createdById, userId)).orderBy(desc(locationTable.id)).limit(1)
     return location?.id
+})
+
+// The lines of a count with items the user can see. A count without any of those is hidden.
+const visibleCountLine = (itemFilter: SQL | undefined) => sql`l.count_id = "stock_counts"."id" and ${itemFilter ?? sql`true`}`
+
+// The newest stock counts, with how far they are
+export const getCounts = cache(async(limit: number) => {
+    const { itemFilter } = await verifyPageAccess(countRoute)
+    const lines = sql`${stockCountLineTable} l join ${itemTable} on ${itemTable.id} = l.item_id where ${visibleCountLine(itemFilter)}`
+    return db.select({
+        id: stockCountTable.id, location: locationTable.name, category: stockCountTable.category, startedAt: stockCountTable.createdAt, finishedAt: stockCountTable.finishedAt, createdBy: userTable.name,
+        items: sql<number>`(select count(*)::int from ${lines})`, counted: sql<number>`(select count(l.counted)::int from ${lines})`,
+        differences: sql<number>`(select count(*)::int from ${lines} and l.counted <> l.expected)`
+    }).from(stockCountTable).innerJoin(locationTable, eq(stockCountTable.locationId, locationTable.id)).leftJoin(userTable, eq(stockCountTable.createdById, userTable.id))
+        .where(itemFilter && sql`exists (select 1 from ${lines})`).orderBy(desc(stockCountTable.id)).limit(limit)
+})
+
+// One stock count with its items, by name. What was expected is only there for items that were counted.
+export const getCount = cache(async(countId: number) => {
+    const { itemFilter } = await verifyPageAccess(countRoute)
+    const finisher = alias(userTable, 'finisher')
+    const [stockCount] = await db.select({
+        id: stockCountTable.id, location: locationTable.name, category: stockCountTable.category, note: stockCountTable.note, startedAt: stockCountTable.createdAt, finishedAt: stockCountTable.finishedAt,
+        createdBy: userTable.name, finishedBy: finisher.name, items: sql<number>`(select count(*)::int from ${stockCountLineTable} l where l.count_id = "stock_counts"."id")`
+    }).from(stockCountTable).innerJoin(locationTable, eq(stockCountTable.locationId, locationTable.id))
+        .leftJoin(userTable, eq(stockCountTable.createdById, userTable.id)).leftJoin(finisher, eq(stockCountTable.finishedById, finisher.id)).where(eq(stockCountTable.id, countId)).limit(1)
+    if(!stockCount) return undefined
+    const lines = await db.select(countLineColumns).from(stockCountLineTable).innerJoin(itemTable, eq(stockCountLineTable.itemId, itemTable.id)).leftJoin(userTable, eq(stockCountLineTable.countedById, userTable.id))
+        .where(and(eq(stockCountLineTable.countId, countId), itemFilter)).orderBy(asc(itemTable.name), asc(itemTable.id))
+    // Not found when the user can't see any of the items
+    if(itemFilter && lines.length === 0) return undefined
+    const { items, ...details } = stockCount
+    return { ...details, lines, hasEveryItem: lines.length === items }
+})
+
+export const getLatestCountId = cache(async() => {
+    const { userId } = await verifyPageAccess(countRoute)
+    const [latest] = await db.select({ id: stockCountTable.id }).from(stockCountTable).where(eq(stockCountTable.createdById, userId)).orderBy(desc(stockCountTable.id)).limit(1)
+    return latest?.id
+})
+
+// The categories of the items that can be counted. The ones without a category have an empty name.
+export const getCountCategories = cache(async() => {
+    const { itemFilter } = await verifyPageAccess(countRoute, 'canCreate')
+    const rows = await db.selectDistinct({ category: itemTable.category }).from(itemTable).where(and(eq(itemTable.hasStock, true), itemFilter)).orderBy(asc(itemTable.category))
+    return rows.map((row) => row.category)
 })
 
 const fromLocation = alias(locationTable, 'from_location')

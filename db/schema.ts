@@ -361,6 +361,38 @@ export const transferLineTable = pgTable('transfer_lines', {
     ...timestamps,
 }, (table) => [unique().on(table.transferId, table.itemId), index().on(table.itemId)])
 
+// Compares what is on the shelf with what the app says, at one location. Finishing it corrects the stock.
+export const stockCountTable = pgTable('stock_counts', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't start two
+    countKey: uuid('count_key').notNull().unique(),
+    locationId: integer('location_id').notNull().references(() => locationTable.id),
+    // What was chosen to count. Empty for all items, and '' for the ones without a category.
+    category: varchar({ length: 255 }),
+    note: varchar({ length: 255 }).notNull().default(''),
+    // Empty while it is open. After finishing, nothing can change.
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    // These are empty once that user was deleted
+    finishedById: integer('finished_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.locationId), index().on(table.createdById)])
+
+// One for each item that is in the count, made when it starts
+export const stockCountLineTable = pgTable('stock_count_lines', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    countId: integer('count_id').notNull().references(() => stockCountTable.id, { onDelete: 'cascade' }),
+    // Deleting an item takes it out of its counts, also finished ones. That is only possible when its stock never changed, so no correction is lost.
+    itemId: integer('item_id').notNull().references(() => itemTable.id, { onDelete: 'cascade' }),
+    // These are empty until it was counted
+    counted: numeric({ precision: 14, scale: 3 }),
+    // What the app said at the moment it was counted. What is sold or received later doesn't change it.
+    expected: numeric({ precision: 20, scale: 3 }),
+    // Also empty once that user was deleted
+    countedById: integer('counted_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [unique().on(table.countId, table.itemId), index().on(table.itemId)])
+
 // Every change in stock. What is on hand is the sum of these, so they are never edited or deleted.
 export const stockEntryTable = pgTable('stock_entries', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -382,7 +414,9 @@ export const stockEntryTable = pgTable('stock_entries', {
     returnId: integer('return_id').references(() => returnTable.id),
     // Only when it was moved. One entry takes it out and another one puts it in the other location.
     transferId: integer('transfer_id').references(() => transferTable.id),
+    // Only when it corrects a difference that was counted
+    countId: integer('count_id').references(() => stockCountTable.id),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId), index().on(table.saleId), index().on(table.locationId), index().on(table.transferId), index().on(table.returnId)])
+}, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId), index().on(table.saleId), index().on(table.locationId), index().on(table.transferId), index().on(table.returnId), index().on(table.countId)])

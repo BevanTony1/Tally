@@ -80,6 +80,13 @@ export const helpFlows: HelpFlow[] = [
         ]
     },
     {
+        title: 'Checking what is on the shelf',
+        steps: [
+            { page: '/count', text: 'What is on the shelf is filled in, and compared with what the app says.' },
+            { page: '/stock', text: 'Finishing a count adds every difference here by itself, with the types Found and Missing.' }
+        ]
+    },
+    {
         title: 'Not running out',
         steps: [
             { page: '/item', text: 'Items that are always needed have a Minimum stock.' },
@@ -182,6 +189,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Someone limited to their own items only sees those on most other pages too, like Stock Entries and Reports. That only works while the role has the Items page. Without it, they see every item there.' },
             { text: 'Receiving and Sales always show every item.' },
             { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.', pages: ['/shift'] },
+            { text: 'For Stock Counts, Create is for starting and filling in, Edit for finishing and Delete for removing an open one. Finishing changes the stock.', pages: ['/count'] },
             { text: 'Reports shows what you pay suppliers, so think about who gets it.' },
             { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
             { text: 'The administrator role can\'t be changed. A role that someone has can\'t be deleted.' }
@@ -275,7 +283,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'How many you have can\'t be changed here. Add a stock entry instead.', pages: [['/stock', 'canCreate']] },
             { text: 'Two items can\'t have the same SKU.' },
-            { text: 'An item that was bought, sold, moved or counted can\'t be deleted, because the history needs it.' },
+            { text: 'An item that was bought, sold, moved or corrected can\'t be deleted, because the history needs it.' },
             { text: 'Depending on your role, you see every item or only the ones you added.' }
         ],
         related: ['/stock', '/low-stock', '/pos', '/purchase']
@@ -286,15 +294,16 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         tasks: [
             { title: 'Add or take off stock by hand', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the item, and Stock in or Stock out.', 'Fill in the quantity, the date and a reason, like Damaged.', 'Press Submit.'] },
             { title: 'Fix a mistake', needs: 'canCreate', steps: ['Add a new entry that does the opposite. Entries can\'t be changed or deleted.'] },
+            { title: 'Correct many items at once', pages: [['/count', 'canCreate']], steps: ['Start a count on the Stock Counts page. It adds the entries once it is finished.'] },
             { title: 'Find entries', steps: ['Use the search field, or choose a Type.'] }
         ],
         notes: [
-            { text: 'Buying, selling, returning and moving stock add their own entries, so don\'t add those again.' },
+            { text: 'Buying, selling, returning, moving and counting stock add their own entries, so don\'t add those again.' },
             { text: 'Stock can\'t go below zero, in any location.' },
             { text: 'With more than one location, you also choose where the stock is.' },
             { text: 'The list shows the newest 500 entries.' }
         ],
-        related: ['/item', '/transfer', '/receiving', '/report']
+        related: ['/item', '/count', '/transfer', '/receiving', '/report']
     },
     '/location': {
         summary: 'The places where you keep stock, like a store or a warehouse.',
@@ -323,6 +332,28 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'You can\'t move more than there is.' }
         ],
         related: ['/location', '/stock']
+    },
+    '/count': {
+        summary: 'Compares what is on the shelf with what the app says, and corrects the stock.',
+        usedBy: 'Warehouse and store staff',
+        tasks: [
+            { title: 'Start a count', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose All items or one category.', 'Press Submit. The stock doesn\'t change yet.'] },
+            { title: 'Fill in what you count', needs: 'canCreate', steps: ['Open the count.', 'Fill in how many there are and press Enter. That saves it, and goes to the next item.', 'Fill in 0 when there is none. Leave empty what you didn\'t count.', 'Look at Difference. If it is a surprise, count again and fill in the right number.'] },
+            { title: 'Count with a scanner', needs: 'canCreate', steps: ['Click the search field and scan the SKU.', 'Fill in how many there are and press Enter. Then scan the next one.'] },
+            { title: 'See what is left to count', steps: ['Open the count, and choose Not counted under Show.'] },
+            { title: 'Finish a count', needs: 'canEdit', steps: ['Open the count and check the differences.', 'Press Finish count, read what will change, and press Finish count again.'] },
+            { title: 'Delete a count', needs: 'canDelete', steps: ['Open the count and press Delete. Only an open one can be deleted, and the stock doesn\'t change.'] }
+        ],
+        notes: [
+            { text: 'Fill in a number right after counting. It is compared with the stock at that moment, so what is sold or received later doesn\'t matter. With numbers from paper that you type in later, what was sold in between looks like a difference.', needs: 'canCreate' },
+            { text: 'What was expected is only shown after an item is filled in.' },
+            { text: 'You can stop and continue later, and count together with others.', needs: 'canCreate' },
+            { text: 'Items that nobody filled in keep their stock.' },
+            { text: 'Don\'t also correct a difference with a stock entry. Finishing the count would correct it again.', pages: [['/stock', 'canCreate']] },
+            { text: 'An item can only be in one open count for each location. An item that is added after the start isn\'t in it.' },
+            { text: 'A finished count can\'t be changed.' }
+        ],
+        related: ['/stock', '/item', '/location']
     },
     '/low-stock': {
         summary: 'The items you have less of than their minimum, with the ones closest to running out first.',
