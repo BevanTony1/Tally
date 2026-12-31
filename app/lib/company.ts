@@ -3,7 +3,7 @@ import { cache } from 'react'
 import * as z from 'zod'
 import { isNotNull, sql } from 'drizzle-orm'
 import { db } from '@/db/index'
-import { itemTable, purchaseOrderTable, saleTable } from '@/db/schema'
+import { itemTable, purchaseOrderTable, saleTable, shiftTable } from '@/db/schema'
 import { companyFieldKeys, companyRoute, currencyLabel, defaultCurrency, toCurrency, type Currency } from './company-options'
 import { readSession, type Transaction } from './dal'
 import type { DocumentData, Field } from './field-types'
@@ -24,14 +24,15 @@ export const getCompany = cache(async(): Promise<Company> => {
     }
 })
 
-const currencyLockedMessage = 'This can\'t be changed anymore, because there are items with a price, purchase orders or sales. Their amounts would get another currency.'
+const currencyLockedMessage = 'This can\'t be changed anymore, because there are items with a price, purchase orders, sales or shifts. Their amounts would get another currency.'
 
 // Amounts are saved without their currency, so it has to stay the same once there are any
 async function hasAmounts(tx: Transaction | typeof db){
     const { rows } = await tx.execute<{ found: boolean }>(sql`select
         exists(select 1 from ${itemTable} where ${isNotNull(itemTable.price)})
         or exists(select 1 from ${purchaseOrderTable})
-        or exists(select 1 from ${saleTable}) as found`)
+        or exists(select 1 from ${saleTable})
+        or exists(select 1 from ${shiftTable}) as found`)
     return rows[0].found
 }
 
@@ -57,7 +58,7 @@ export async function checkCompany(tx: Transaction, fields: Field[], data: Docum
     const currency = readField(fields, data, companyFieldKeys.currency)
     if(currency && toCurrency(currency.value) !== toCurrency(readField(fields, saved, companyFieldKeys.currency)?.value)){
         // Holds back new amounts until this is saved, and waits for the ones that are being saved now
-        await tx.execute(sql`lock table ${itemTable}, ${purchaseOrderTable}, ${saleTable} in share mode`)
+        await tx.execute(sql`lock table ${itemTable}, ${purchaseOrderTable}, ${saleTable}, ${shiftTable} in share mode`)
         if(await hasAmounts(tx)) errors[currency.id] = currencyLockedMessage
     }
     return errors

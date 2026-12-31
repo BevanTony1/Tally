@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { StockByLocation } from './location-options'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
@@ -15,6 +15,8 @@ import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute }
 import { roleKeys } from './roles'
 import { openOrderStatuses } from './purchase-options'
 import { returnRoute, type ReturnState } from './return-options'
+import { shiftRoute } from './shift-options'
+import { selectShiftTotals } from './shifts'
 import { priorities, priorityNames, todoStatuses, todoStatusNames, type TodoOrder } from './todo-options'
 
 // The signed cookie, and the user it belongs to. The user is null once they were deleted or their password changed.
@@ -566,6 +568,47 @@ export const getReturnableSale = cache(async(saleId: number) => {
 export const getLatestReturnId = cache(async() => {
     const { userId } = await verifyPageAccess(returnRoute)
     const [latest] = await db.select({ id: returnTable.id }).from(returnTable).where(eq(returnTable.createdById, userId)).orderBy(desc(returnTable.id)).limit(1)
+    return latest?.id
+})
+
+// The shifts someone can see with this access. Pass shiftId to only find that one.
+export const visibleShift = (shiftId: number | undefined, userId: number, access: PageAccess) => and(
+    shiftId === undefined ? undefined : eq(shiftTable.id, shiftId),
+    access.records === 'own' ? eq(shiftTable.createdById, userId) : undefined
+)
+
+// What is expected and counted is empty until the shift is closed
+const shiftColumns = {
+    id: shiftTable.id, cashier: userTable.name, location: locationTable.name, openedAt: shiftTable.createdAt, closedAt: shiftTable.closedAt,
+    expected: shiftTable.expectedAmount, counted: shiftTable.countedAmount, difference: sql<string | null>`(${shiftTable.countedAmount} - ${shiftTable.expectedAmount})::text`
+}
+
+// The newest shifts the user can see
+export const getShifts = cache(async(limit: number) => {
+    const { userId, access } = await verifyPageAccess(shiftRoute)
+    return db.select(shiftColumns).from(shiftTable).innerJoin(locationTable, eq(shiftTable.locationId, locationTable.id)).leftJoin(userTable, eq(shiftTable.createdById, userTable.id))
+        .where(visibleShift(undefined, userId, access)).orderBy(desc(shiftTable.id)).limit(limit)
+})
+
+export const getShift = cache(async(shiftId: number) => {
+    const { userId, access } = await verifyPageAccess(shiftRoute)
+    const closer = alias(userTable, 'closer')
+    const [shift] = await db.select({ ...shiftColumns, startingAmount: shiftTable.startingAmount, note: shiftTable.note, closedBy: closer.name, updatedAt: shiftTable.updatedAt }).from(shiftTable)
+        .innerJoin(locationTable, eq(shiftTable.locationId, locationTable.id)).leftJoin(userTable, eq(shiftTable.createdById, userTable.id)).leftJoin(closer, eq(shiftTable.closedById, closer.id))
+        .where(visibleShift(shiftId, userId, access)).limit(1)
+    if(!shift) return undefined
+    const [movements, totals] = await Promise.all([
+        db.select({ id: cashMovementTable.id, amount: cashMovementTable.amount, reason: cashMovementTable.reason, createdAt: cashMovementTable.createdAt, createdBy: userTable.name }).from(cashMovementTable)
+            .leftJoin(userTable, eq(cashMovementTable.createdById, userTable.id)).where(eq(cashMovementTable.shiftId, shiftId)).orderBy(asc(cashMovementTable.id)),
+        // Not while it is open, because the cashier counts without knowing what it should be
+        shift.closedAt ? selectShiftTotals(db, shiftId) : null
+    ])
+    return { ...shift, movements, totals }
+})
+
+export const getLatestShiftId = cache(async() => {
+    const { userId } = await verifyPageAccess(shiftRoute)
+    const [latest] = await db.select({ id: shiftTable.id }).from(shiftTable).where(eq(shiftTable.createdById, userId)).orderBy(desc(shiftTable.id)).limit(1)
     return latest?.id
 })
 

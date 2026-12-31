@@ -1,13 +1,15 @@
 import 'server-only'
 import { db } from '@/db/index'
-import { selectTax } from './accounting'
+import { selectNeedsShift, selectTax } from './accounting'
 import { hasSeveralLocations } from './location-options'
-import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
+import { getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import { isListPage } from './page-routes'
 import { parseReportQuery } from './report-options'
 import { getReport, type getReportOptions } from './reports'
+import { shiftRoute } from './shift-options'
+import { selectOpenShift } from './shifts'
 
 // What the list screens show. The browser gets it as JSON from app/api/lists, so there are no dates in here.
 
@@ -96,8 +98,13 @@ export async function getPosList(){
     // The access check comes first
     const { userId } = await verifyPageAccess('/pos')
     const items = await getPosItems()
-    const [customers, locations, tax, sales, customerAccess] = await Promise.all([getPosCustomers(), getLocationOptions(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer')])
-    return { items, customers, locations, tax, userId, canOpenSales: sales !== null, canAddCustomer: customerAccess?.canCreate ?? false }
+    const [customers, locations, tax, sales, customerAccess, shift, needsShift, shiftAccess] = await Promise.all([
+        getPosCustomers(), getLocationOptions(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer'), selectOpenShift(db, userId), selectNeedsShift(db), getPageAccess(shiftRoute)
+    ])
+    return {
+        items, customers, locations, tax, userId, canOpenSales: sales !== null, canAddCustomer: customerAccess?.canCreate ?? false,
+        shift: shift ? { id: shift.id, locationId: shift.locationId, openedAt: shift.openedAt.toISOString() } : null, needsShift, canUseShifts: shiftAccess?.canCreate ?? false
+    }
 }
 
 export async function getSaleList(){
@@ -108,6 +115,15 @@ export async function getSaleList(){
 export async function getReturnList(){
     const [returns, showLocation] = await Promise.all([getReturns(historyLimit + 1), getShowLocation()])
     return { returns: returns.slice(0, historyLimit), hasOlder: returns.length > historyLimit, showLocation }
+}
+
+export async function getShiftList(){
+    const [shifts, showLocation] = await Promise.all([getShifts(historyLimit + 1), getShowLocation()])
+    return {
+        shifts: shifts.slice(0, historyLimit).map(({ openedAt, closedAt, ...shift }) => ({ ...shift, openedAt: openedAt.toISOString(), closedAt: closedAt?.toISOString() ?? null })),
+        hasOlder: shifts.length > historyLimit,
+        showLocation
+    }
 }
 
 export async function getPageList(){
@@ -151,5 +167,6 @@ export type CustomerListData = Awaited<ReturnType<typeof getCustomerList>>
 export type PosListData = Awaited<ReturnType<typeof getPosList>>
 export type SaleListData = Awaited<ReturnType<typeof getSaleList>>
 export type ReturnListData = Awaited<ReturnType<typeof getReturnList>>
+export type ShiftListData = Awaited<ReturnType<typeof getShiftList>>
 export type PageListData = Awaited<ReturnType<typeof getPageList>>
 export type EntryListData = Awaited<ReturnType<typeof getEntryList>>

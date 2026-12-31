@@ -13,6 +13,8 @@ import { locationIdSchema } from '@/app/lib/location-options'
 import { findLocation } from '@/app/lib/locations'
 import { calculateRefund, refundWords, restockPrefix, returnRoute } from '@/app/lib/return-options'
 import { paymentMethodNames, type PaymentMethod } from '@/app/lib/sale-options'
+import { shiftChangedMessage } from '@/app/lib/shift-options'
+import { selectOpenShift } from '@/app/lib/shifts'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { isPositive, parseQuantityInputs, pastDateSchema, someQuantitySchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
@@ -91,8 +93,13 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
             // Nobody gives back something else than the screen said. Without JavaScript it couldn't say so before.
             if(toCents(getText('total')) !== toCents(total)) return { problem: `The refund is ${formatAmount(total, currency)}. Check it, and press Submit again.` }
 
+            // Locked, so it can't be closed until this is saved
+            const shift = await selectOpenShift(tx, userId, true)
+            // The form said whether the cash counts for a drawer. One from before there were shifts didn't.
+            if(refundMethod === 'cash' && formData.has('shiftId') && getText('shiftId') !== String(shift?.id ?? '')) return { problem: shiftChangedMessage }
+
             const location = await findLocation(tx, locationId)
-            const [{ id }] = await tx.insert(returnTable).values({ returnKey, saleId, locationId: location.id, date, refundMethod, total, taxAmount, note, createdById: userId }).returning({ id: returnTable.id })
+            const [{ id }] = await tx.insert(returnTable).values({ returnKey, saleId, locationId: location.id, date, refundMethod, total, taxAmount, note, shiftId: shift?.locationId === location.id ? shift.id : null, createdById: userId }).returning({ id: returnTable.id })
             await tx.insert(returnLineTable).values(checked.map(({ line, quantity, isRestocked }) => ({ returnId: id, saleLineId: line.id, quantity, amount: lineAmounts[line.id], isRestocked })))
             await addStockEntries(tx, checked.filter(({ isRestocked }) => isRestocked).map(({ line, quantity }) => ({
                 itemId: line.itemId, locationId: location.id, type: 'return' as const, quantity, date, reason: `Return #${id} of sale #${saleId}`, returnId: id, createdById: userId

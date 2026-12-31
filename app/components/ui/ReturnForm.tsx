@@ -28,6 +28,8 @@ type ReturnFormProps = {
     action: (prevState: ReturnFormState, formData: FormData) => Promise<ReturnFormState>
     sale: { id: number, date: string, locationId: number, paymentMethod: PaymentMethod, taxMode: TaxMode, taxName: string, taxRate: string, lines: ReturnableLine[] }
     locations: LocationOption[]
+    // The open shift of the user
+    shift: { id: number, locationId: number } | null
     // Another one for each form, so sending the same one twice doesn't refund twice
     returnKey: string
 }
@@ -35,7 +37,7 @@ type ReturnFormProps = {
 const methodItems = paymentMethodNames.map((name) => ({ value: name, label: paymentMethods[name].label }))
 
 // Only creates, because what came back is history
-export default function ReturnForm({ action: saveAction, sale, locations, returnKey }: ReturnFormProps){
+export default function ReturnForm({ action: saveAction, sale, locations, shift, returnKey }: ReturnFormProps){
     const showAmount = useAmounts()
     const [result, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
@@ -58,6 +60,8 @@ export default function ReturnForm({ action: saveAction, sale, locations, return
         ...(sale.taxMode === 'included' ? [{ label: `Includes ${tax}`, amount: taxAmount, isTotal: false }] : [])
     ]
     const showLocation = hasSeveralLocations(locations)
+    const drawerText = !shift ? 'You have no open shift, so it isn\'t counted in one.'
+        : showLocation && value.locationId !== String(shift.locationId) ? `Your shift #${shift.id} is at another location, so it isn't counted there.` : `It counts for your shift #${shift.id}.`
     const returnEverything = () => change({ quantities: Object.fromEntries(sale.lines.map((line) => [line.id, line.remaining === '0' ? '' : line.remaining])) })
     const errorText = (key: keyof ReturnValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key]}</p>
 
@@ -66,7 +70,8 @@ export default function ReturnForm({ action: saveAction, sale, locations, return
         <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             <input type='hidden' name='returnKey' value={value.returnKey}/>
             <input type='hidden' name='saleId' value={value.saleId}/>
-            {/* What the screen says, so the server can check that nothing else is given back */}
+            {/* What the screen says, so the server can check that it still applies and that nothing else is given back */}
+            <input type='hidden' name='shiftId' value={shift?.id ?? ''}/>
             <input type='hidden' name='total' value={total}/>
             <FormCard>
                 <FormHeader title={`Return from sale #${sale.id}`} description={`Sold on ${sale.date}. A return can't be changed later.`}>
@@ -136,7 +141,7 @@ export default function ReturnForm({ action: saveAction, sale, locations, return
                                 </SelectGroup>
                             </SelectContent>
                         </Select>
-                        <p className='text-sm text-muted-foreground'>{value.refundMethod === 'cash' ? 'From the cash drawer.' : 'Pay it back on your own device. The app only writes it down.'}</p>
+                        <p className='text-sm text-muted-foreground'>{value.refundMethod === 'cash' ? `From the cash drawer. ${drawerText}` : 'Pay it back on your own device. The app only writes it down.'}</p>
                         {errorText('refundMethod')}
                     </div>
                     <div className='grid content-start gap-2'>
