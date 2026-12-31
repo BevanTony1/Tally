@@ -7,11 +7,12 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
-import { DashboardCard } from './DashboardCard'
+import { DashboardCard, DashboardCardContent } from './DashboardCard'
 import ListError from './ListError'
 import { DashboardSectionSkeleton } from './Skeletons'
 import TableEmptyRow from './TableEmptyRow'
-import { bestSellerCount, bestSellerPeriodNames, bestSellerPeriods, type FigureName } from '@/app/lib/dashboard-figures'
+import { bestSellerCount, bestSellerPeriodNames, bestSellerPeriods, figures, type FigureName } from '@/app/lib/dashboard-figures'
+import type { SectionData } from '@/app/lib/dashboard-grid'
 import { bestSellersAddress, getLastDays, salesPerDayAddress, salesTodayAddress, stockValueAddress, toFigureQuery } from '@/app/lib/figure-reports'
 import type { ReportListData } from '@/app/lib/list-data'
 import { reportRoute } from '@/app/lib/report-options'
@@ -20,7 +21,7 @@ import { listKeys, useList } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
 import { cn } from '@/lib/utils'
 
-// The figures that come from a report. Each one loads by itself, so a slow one doesn't hold up the dashboard.
+// Each figure loads by itself, so a slow one doesn't hold up the dashboard.
 
 const SalesChart = dynamic(() => import('./SalesChart'), { ssr: false, loading: () => <Skeleton className='size-full'/> })
 
@@ -38,7 +39,7 @@ const countSales = (sales: string) => `${sales} ${sales === '1' ? 'sale' : 'sale
 
 const FigureError = ({ isLoading, onRetry }: { isLoading: boolean, onRetry: () => void }) => <div className='px-(--card-spacing)'><ListError message='Could not load this section.' isLoading={isLoading} onRetry={onRetry}/></div>
 
-type ContentProps = { today: string, isCompact: boolean }
+type ContentProps = { today: string, isCompact: boolean, title: string, height: number }
 
 function SalesToday({ today, isCompact }: ContentProps){
     const showAmount = useAmounts()
@@ -169,13 +170,17 @@ function StockValue({ today }: ContentProps){
     )
 }
 
-// The orders come along with the dashboard, so they are not in here
-export type ReportFigure = Exclude<FigureName, 'open_orders'>
+function OpenOrders({ title, height }: ContentProps){
+    const { data, hasFailed, isLoading, reload } = useList<SectionData>(listKeys.openOrders)
+    if(hasFailed) return <FigureError isLoading={isLoading} onRetry={reload}/>
+    if(!data) return <DashboardSectionSkeleton/>
+    return <DashboardCardContent data={data} route={figures.open_orders.route} title={title} height={height}/>
+}
 
-const contents = { sales_today: SalesToday, best_sellers: BestSellers, stock_value: StockValue }
+const contents = { sales_today: SalesToday, best_sellers: BestSellers, open_orders: OpenOrders, stock_value: StockValue }
 
 type DashboardFigureProps = {
-    figure: ReportFigure
+    figure: FigureName
     title: string
     height: number
     className?: string
@@ -185,10 +190,15 @@ export default function DashboardFigure({ figure, title, height, className }: Da
     const today = useToday()
     const [period] = useBestSellerPeriod()
     const Content = contents[figure]
-    const address = figure === 'stock_value' ? stockValueAddress : figure === 'sales_today' || today === null ? salesTodayAddress : bestSellersAddress(period, today)
+    const routes: Record<FigureName, string> = {
+        sales_today: `${reportRoute}?${salesTodayAddress}`,
+        best_sellers: today === null ? reportRoute : `${reportRoute}?${bestSellersAddress(period, today)}`,
+        open_orders: figures.open_orders.route,
+        stock_value: `${reportRoute}?${stockValueAddress}`
+    }
     return(
-        <DashboardCard title={title} route={`${reportRoute}?${address}`} className={className}>
-            {today === null ? <DashboardSectionSkeleton/> : <Content today={today} isCompact={height === 1}/>}
+        <DashboardCard title={title} route={routes[figure]} className={className}>
+            {today === null ? <DashboardSectionSkeleton/> : <Content today={today} isCompact={height === 1} title={title} height={height}/>}
         </DashboardCard>
     )
 }

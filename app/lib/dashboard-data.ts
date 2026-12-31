@@ -9,21 +9,20 @@ const columnLimit = 4
 // The entries scroll inside the section, so this doesn't depend on its height
 const rowLimit = 50
 
-// The newest entries of a page, the newest or lowest items the user can see, or the user's own todos.
-// Null for a figure that comes from a report. The browser loads those itself, because only that knows what day it is for the user.
-export async function getSectionData(page: { id: number, route: string }, figure: string): Promise<SectionData | null> {
-    if(figure === 'open_orders'){
-        const { orders, orderCount, amount } = await getOpenPurchaseOrders(rowLimit)
-        return {
-            totals: [{ label: 'Open orders', value: String(orderCount) }, { label: 'Still to come', value: amount, isAmount: true }],
-            columns: [{ key: 'order', label: 'Order' }, { key: 'supplier', label: 'Supplier' }, { key: 'expected', label: 'Expected', isDeadline: true }, { key: 'amount', label: 'Still to come', isNumber: true, isAmount: true }],
-            rows: orders.map((order) => ({ id: order.id, cells: [`#${order.id}`, order.supplier, order.expectedDate ?? '', order.amount] })),
-            hasMore: orderCount > orders.length,
-            emptyMessage: 'No open purchase orders.'
-        }
+// For the figure with the open purchase orders
+export async function getOpenOrders(): Promise<SectionData> {
+    const { orders, orderCount, amount } = await getOpenPurchaseOrders(rowLimit)
+    return {
+        totals: [{ label: 'Open orders', value: String(orderCount) }, { label: 'Still to come', value: amount, isAmount: true }],
+        columns: [{ key: 'order', label: 'Order' }, { key: 'supplier', label: 'Supplier' }, { key: 'expected', label: 'Expected', isDeadline: true }, { key: 'amount', label: 'Still to come', isNumber: true, isAmount: true }],
+        rows: orders.map((order) => ({ id: order.id, cells: [`#${order.id}`, order.supplier, order.expectedDate ?? '', order.amount] })),
+        hasMore: orderCount > orders.length,
+        emptyMessage: 'No open purchase orders.'
     }
-    if(figure !== '') return null
+}
 
+// The newest entries of a page, the newest or lowest items the user can see, or the user's own todos.
+export async function getSectionData(page: { id: number, route: string }): Promise<SectionData> {
     // One more than is shown tells whether there are more
     if(page.route === '/todo'){
         const todos = await getTodos(rowLimit + 1)

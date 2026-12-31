@@ -16,6 +16,7 @@ export const listKeys = {
     count: (countId: number) => `/api/lists/count?id=${countId}`,
     suppliers: '/api/lists/suppliers',
     purchases: '/api/lists/purchases',
+    openOrders: '/api/lists/open-orders',
     receipts: '/api/lists/receipts',
     customers: '/api/lists/customers',
     pos: '/api/lists/pos',

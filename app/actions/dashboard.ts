@@ -8,7 +8,7 @@ import { db } from '@/db/index'
 import { dashboardSectionTable, dashboardSettingsTable, pagetable } from '@/db/schema'
 import { getOpenPages, verifyAdmin } from '@/app/lib/dal'
 import { getSectionData } from '@/app/lib/dashboard-data'
-import { sectionKey, type SectionSource } from '@/app/lib/dashboard-figures'
+import { sectionKey } from '@/app/lib/dashboard-figures'
 import { defaultDashboardColumns, maxDashboardColumns, maxSectionHeight, type SectionData } from '@/app/lib/dashboard-grid'
 import { canShowOnDashboard } from '@/app/lib/page-routes'
 import { setToast } from '@/app/lib/toast'
@@ -16,13 +16,10 @@ import { setToast } from '@/app/lib/toast'
 const idSchema = z.int().positive().max(2147483647)
 const columnsSchema = z.int().min(1).max(maxDashboardColumns)
 
-const sourceSchema = z.object({
+const sectionsSchema = z.array(z.object({
     pageId: idSchema,
     // A screen from before there were figures doesn't send it
-    figure: z.string().max(50).default('')
-})
-
-const sectionsSchema = z.array(sourceSchema.extend({
+    figure: z.string().max(50).default(''),
     title: z.string().trim().max(255, 'A title is too long'),
     width: columnsSchema,
     height: z.int().min(1).max(maxSectionHeight)
@@ -32,16 +29,13 @@ const dashboardSchema = z.object({ columns: columnsSchema, sections: sectionsSch
 
 type Dashboard = z.infer<typeof dashboardSchema>
 
-// What sections would show, by their key, for sections that may not be saved yet. Those of pages the user can't open are left out. Null for a figure that loads by itself.
-export async function previewSections(sources: SectionSource[]): Promise<Record<string, SectionData | null>> {
+// What the lists would show, by page id, for sections that may not be saved yet. Pages the user can't open are left out.
+export async function previewSections(pageIds: number[]): Promise<Record<number, SectionData>> {
     await verifyAdmin()
 
-    const pages = await getOpenPages()
-    const sections = z.array(sourceSchema).max(1000).parse(sources).flatMap((source) => {
-        const page = pages.find((page) => page.id === source.pageId)
-        return page && canShowOnDashboard(page, source.figure) ? [{ ...source, page }] : []
-    })
-    return Object.fromEntries(await Promise.all(sections.map(async (section) => [sectionKey(section), await getSectionData(section.page, section.figure)] as const)))
+    const ids = z.array(idSchema).max(1000).parse(pageIds)
+    const pages = (await getOpenPages()).filter((page) => ids.includes(page.id) && canShowOnDashboard(page, ''))
+    return Object.fromEntries(await Promise.all(pages.map(async (page) => [page.id, await getSectionData(page)] as const)))
 }
 
 // original is what the user started from, to tell whether someone else changed it since

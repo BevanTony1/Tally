@@ -27,7 +27,8 @@ export async function getDashboardList(){
         sections: await Promise.all(sections.filter(({ page }) => openIds.has(page.id)).map(async ({ figure, title, width, height, page }) => ({
             figure, title, width, height,
             page: { id: page.id, name: page.name, route: page.route },
-            data: await getSectionData(page, figure)
+            // The figures load by themselves, so a slow one doesn't hold up the others
+            data: figure === '' ? await getSectionData(page) : null
         })))
     }
 }

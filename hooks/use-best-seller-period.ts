@@ -5,35 +5,40 @@ import { bestSellerPeriodNames, defaultBestSellerPeriod, type BestSellerPeriod }
 const storageKey = 'best-seller-period'
 
 const listeners = new Set<() => void>()
-// For when the browser doesn't allow storing anything. Then it is back to the default after a reload.
+// Only what couldn't be stored, because the browser doesn't allow it. Then it is gone after a reload.
 let chosen: BestSellerPeriod | null = null
 
 function readPeriod(): BestSellerPeriod {
     try {
         const saved = localStorage.getItem(storageKey)
-        return bestSellerPeriodNames.find((name) => name === saved) ?? chosen ?? defaultBestSellerPeriod
+        return chosen ?? bestSellerPeriodNames.find((name) => name === saved) ?? defaultBestSellerPeriod
     } catch {
         return chosen ?? defaultBestSellerPeriod
     }
 }
 
 function savePeriod(period: BestSellerPeriod){
-    chosen = period
     try {
         localStorage.setItem(storageKey, period)
+        chosen = null
     } catch {
-        // It is still in chosen
+        chosen = period
     }
     listeners.forEach((onChange) => onChange())
 }
 
 function subscribe(onChange: () => void){
+    // When it was changed in another tab. That is newer than what couldn't be stored here.
+    const handleStorage = (event: StorageEvent) => {
+        if(event.key !== storageKey && event.key !== null) return
+        chosen = null
+        onChange()
+    }
     listeners.add(onChange)
-    // When it was changed in another tab
-    window.addEventListener('storage', onChange)
+    window.addEventListener('storage', handleStorage)
     return () => {
         listeners.delete(onChange)
-        window.removeEventListener('storage', onChange)
+        window.removeEventListener('storage', handleStorage)
     }
 }
 
