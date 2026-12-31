@@ -11,7 +11,7 @@ import { readField, selectSettings } from './settings'
 
 type Company = { name: string, logo: string | null, currency: Currency }
 
-// What every screen needs, so everyone who is signed in gets it. The other details are only for roles that can open the page.
+// What every screen needs, so everyone who is signed in gets it. The other details are only for roles that can open the page, and on receipts.
 // Doesn't redirect when signed out, because the layout starts this for each page and the page itself does that.
 export const getCompany = cache(async(): Promise<Company> => {
     const session = await readSession()

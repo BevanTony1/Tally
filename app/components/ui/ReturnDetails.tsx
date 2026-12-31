@@ -6,6 +6,7 @@ import { useAmounts } from './CurrencyProvider'
 import DetailList from './DetailList'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import PrintReceiptButton from './PrintReceiptButton'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { units, type Unit } from '@/app/lib/item-options'
 import { paymentMethods, type PaymentMethod } from '@/app/lib/sale-options'
@@ -34,6 +35,7 @@ export default function ReturnDetails({ details, showLocation, canOpenSale }: Re
     return(
         <FormCard>
             <FormHeader title={`Return #${details.id}`} description='This can&apos;t be changed. To correct it, sell the items again.'>
+                <PrintReceiptButton type='return' id={details.id}/>
                 {canOpenSale && <Button variant='outline' nativeButton={false} render={<Link href={`/sale/${details.saleId}`}/>}>View sale</Button>}
             </FormHeader>
             <DetailList details={[

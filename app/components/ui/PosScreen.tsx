@@ -12,6 +12,7 @@ import PosCart, { changeQuantity, type CartLine } from './PosCart'
 import PosCustomer from './PosCustomer'
 import PosItems, { type PosItem } from './PosItems'
 import PosPayment from './PosPayment'
+import PrintReceiptButton from './PrintReceiptButton'
 import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
 import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
@@ -222,6 +223,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
                         </dl>
                         <DialogFooter>
                             {canOpenSales && <Button variant='outline' nativeButton={false} render={<Link href={`/sale/${completed.id}`}/>}>View sale</Button>}
+                            <PrintReceiptButton type='sale' id={completed.id}/>
                             <Button type='button' autoFocus onClick={() => setCompleted(null)}>New sale</Button>
                         </DialogFooter>
                     </DialogContent>
