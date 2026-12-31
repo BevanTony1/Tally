@@ -27,11 +27,12 @@ function getTime({ savedAt, date }: Receipt){
     return day === date ? [saved.getHours(), saved.getMinutes()].map((part) => String(part).padStart(2, '0')).join(':') : ''
 }
 
-function Row({ label, text, isTotal }: { label: string, text: string, isTotal?: boolean }){
+// The label wraps when it is long, or for text the text does. An amount stays in one piece, whatever the tax is called.
+function Row({ label, text, isAmount, isTotal }: { label: string, text: string, isAmount?: boolean, isTotal?: boolean }){
     return(
         <div className={cn('flex justify-between gap-3', isTotal && 'text-base font-bold')}>
-            <dt className='shrink-0'>{label}</dt>
-            <dd className='min-w-0 text-right wrap-anywhere tabular-nums'>{text}</dd>
+            <dt className={isAmount ? 'min-w-0 wrap-anywhere' : 'shrink-0'}>{label}</dt>
+            <dd className={cn('text-right wrap-anywhere tabular-nums', isAmount ? 'max-w-full shrink-0' : 'min-w-0')}>{text}</dd>
         </div>
     )
 }
@@ -111,13 +112,13 @@ export default function PrintedReceipt({ receipt, onDone }: { receipt: Receipt, 
                 ))}
             </ul>
             <dl className='grid gap-0.5'>
-                {taxMode === 'added' && <Row label='Subtotal' text={showAmount(formatCents(toCents(total)! - toCents(receipt.taxAmount)!))}/>}
-                {taxMode === 'added' && <Row label={tax} text={showAmount(receipt.taxAmount)}/>}
-                <Row label={isReturn ? 'Refund' : 'Total'} text={showAmount(total)} isTotal/>
-                {taxMode === 'included' && <Row label={`Includes ${tax}`} text={showAmount(receipt.taxAmount)}/>}
+                {taxMode === 'added' && <Row label='Subtotal' text={showAmount(formatCents(toCents(total)! - toCents(receipt.taxAmount)!))} isAmount/>}
+                {taxMode === 'added' && <Row label={tax} text={showAmount(receipt.taxAmount)} isAmount/>}
+                <Row label={isReturn ? 'Refund' : 'Total'} text={showAmount(total)} isAmount isTotal/>
+                {taxMode === 'included' && <Row label={`Includes ${tax}`} text={showAmount(receipt.taxAmount)} isAmount/>}
                 <Row label={isReturn ? 'Refunded by' : 'Paid with'} text={payment}/>
-                {cash && <Row label='Received' text={showAmount(cash.received)}/>}
-                {cash && <Row label='Change' text={showAmount(cash.change)}/>}
+                {cash && <Row label='Received' text={showAmount(cash.received)} isAmount/>}
+                {cash && <Row label='Change' text={showAmount(cash.change)} isAmount/>}
             </dl>
             {company.text && <p className='text-center whitespace-pre-line wrap-anywhere'>{company.text}</p>}
         </div>,

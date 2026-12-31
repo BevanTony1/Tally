@@ -22,6 +22,8 @@ export function useReceiptPrinter(){
         if(request.current) return
         const controller = request.current = new AbortController()
         setIsLoading(true)
+        // The one before can still be there, when the button was pressed without a click or key, like by a screen reader. A new one prints again.
+        setReceipt(null)
         try {
             const response = await fetch(`/api/receipts/${type}/${id}`, { signal: controller.signal })
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- not a page, it signs out and goes to one
