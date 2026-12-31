@@ -9,7 +9,7 @@ import { units } from '@/app/lib/item-options'
 import type { CountSheetData } from '@/app/lib/list-data'
 
 export type CountDraft = {
-    // What was typed, and what was saved when typing started. Both are left out when there is only a message about what is saved now.
+    // What was typed, and the version of the line when typing started. Both are left out when there is only a message about what is saved now.
     text?: undefined
     seen?: undefined
     isSaving?: undefined
@@ -17,7 +17,7 @@ export type CountDraft = {
     canRetry?: undefined
 } | {
     text: string
-    seen: { counted: string | null }
+    seen: string
     isSaving?: boolean
     // Why it isn't saved
     message?: string

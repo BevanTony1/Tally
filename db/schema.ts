@@ -382,7 +382,7 @@ export const stockCountTable = pgTable('stock_counts', {
 export const stockCountLineTable = pgTable('stock_count_lines', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     countId: integer('count_id').notNull().references(() => stockCountTable.id, { onDelete: 'cascade' }),
-    // Only an item without a history can be deleted, so nothing is lost here
+    // Deleting an item takes it out of its counts, also finished ones. That is only possible when its stock never changed, so no correction is lost.
     itemId: integer('item_id').notNull().references(() => itemTable.id, { onDelete: 'cascade' }),
     // These are empty until it was counted
     counted: numeric({ precision: 14, scale: 3 }),

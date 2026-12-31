@@ -105,13 +105,13 @@ const countedSchema = z.object({
     lineId: idSchema,
     // Empty is not counted
     quantity: z.string().max(50).transform((quantity) => quantity.trim() || null).pipe(z.union([z.null(), optionalQuantitySchema])),
-    seen: z.string().max(50).nullable()
+    seen: z.string().max(50)
 })
 
 const isSame = (first: string | null, second: string | null) => first === second || (first !== null && second !== null && toThousandths(first) === toThousandths(second))
 
-// Saves one item, and compares it with the stock at this moment. Pass what the screen showed before as seen, so nobody overwrites what someone else just filled in.
-export async function saveCounted(countId: number, lineId: number, quantity: string, seen: string | null): Promise<CountedResult> {
+// Saves one item, and compares it with the stock at this moment. Pass the version of the line that the screen showed before as seen, so nobody overwrites what someone else just filled in.
+export async function saveCounted(countId: number, lineId: number, quantity: string, seen: string): Promise<CountedResult> {
     const { userId, itemFilter } = await verifyPageAccess(countRoute, 'canCreate')
 
     const parsedData = countedSchema.safeParse({ countId, lineId, quantity, seen })
@@ -136,15 +136,19 @@ export async function saveCounted(countId: number, lineId: number, quantity: str
         }
         const line = await selectLine()
         if(stockCount.finishedAt) return { message: finishedMessage, line }
-        if(!isSame(line.counted, data.seen)){
-            // Also when the same was sent twice, because the answer to the first one got lost
+        if(line.version !== data.seen){
+            // Also when the same was sent twice, because the answer to the first one got lost. It stays compared with the stock of the first time.
             if(isSame(line.counted, data.quantity)) return { line }
             return { message: line.counted === null ? 'Someone else emptied this meanwhile.' : `${line.countedBy ?? 'Someone else'} filled in ${line.counted} meanwhile. Fill in yours again if that is wrong.`, line }
         }
         if(data.quantity !== null && !item.hasStock) return { message: `${item.name} has no stock to keep track of anymore`, line }
 
         const onHand = sql`(select coalesce(sum(${stockEntryTable.quantity}), 0) from ${stockEntryTable} where ${stockEntryTable.itemId} = ${item.id} and ${stockEntryTable.locationId} = ${stockCount.locationId})`
-        await tx.update(stockCountLineTable).set(data.quantity === null ? { counted: null, expected: null, countedById: null } : { counted: data.quantity, expected: onHand, countedById: userId }).where(eq(stockCountLineTable.id, data.lineId))
+        await tx.update(stockCountLineTable).set({
+            ...(data.quantity === null ? { counted: null, expected: null, countedById: null } : { counted: data.quantity, expected: onHand, countedById: userId }),
+            // The clock of the database, because it is more exact
+            updatedAt: sql`clock_timestamp()`
+        }).where(eq(stockCountLineTable.id, data.lineId))
         return { line: await selectLine() }
     })
 }

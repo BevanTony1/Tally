@@ -53,7 +53,8 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
     const { counted, differences } = summarizeLines(count.lines)
     const unsaved = Object.keys(drafts).length
     const text = toSearchText(query.trim())
-    const isScanned = (line: Line) => toSearchText(line.sku) === text
+    // Not with toSearchText, because SKUs can differ in the kind of space only
+    const isScanned = (line: Line) => line.sku.toLowerCase() === query.trim().toLowerCase()
     const results = count.lines.filter((line) => (
         // What went wrong stays on screen, also when the next item was scanned already
         drafts[line.id]?.message || (matchesCountFilter(line, filter) || touched.has(line.id) || drafts[line.id]) && (text === '' || toSearchText(line.item).includes(text) || toSearchText(line.sku).includes(text))
@@ -76,7 +77,7 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
     const handleType = (line: Line, typed: string) => {
         setTouched((ids) => ids.has(line.id) ? ids : new Set(ids).add(line.id))
         // Remembers what was there when typing started, to notice when someone else fills it in meanwhile
-        changeDraft(line.id, { text: typed, seen: drafts[line.id]?.seen ?? { counted: line.counted } })
+        changeDraft(line.id, { text: typed, seen: drafts[line.id]?.seen ?? line.version })
     }
 
     const handleLeave = (line: Line) => {
@@ -94,7 +95,7 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
         changeDraft(line.id, { ...draft, isSaving: true, message: undefined })
         startSaving(async () => {
             try {
-                const { message, line: saved } = await saveCounted(count.id, line.id, draft.text, draft.seen?.counted ?? null)
+                const { message, line: saved } = await saveCounted(count.id, line.id, draft.text, draft.seen)
                 if(saved) await changeList<CountSheetData>(listKey, (data) => ({ ...data, lines: data.lines.map((other) => other.id === saved.id ? saved : other) }))
                 // With what is saved now, the field shows that. Otherwise it keeps what was typed.
                 changeDraft(line.id, !message ? null : saved ? { message } : { ...draft, message })
@@ -111,14 +112,17 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
     }
 
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>, line: Line) => {
-        if(event.key === 'Escape') return changeDraft(line.id, null)
+        // What is being saved can't be taken back
+        if(event.key === 'Escape' && !saving.current.has(line.id)) return changeDraft(line.id, null)
         if(event.key !== 'Enter') return
         event.preventDefault()
         save(line)
         if(hasScanned.current) return focusInput('count-search')
-        const next = results[results.indexOf(line) + 1]
-        if(next) focusInput(inputId(next.id))
-        else event.currentTarget.select()
+        const nextIndex = results.indexOf(line) + 1
+        if(nextIndex === results.length) return event.currentTarget.select()
+        // The next one has to be on the screen first
+        if(nextIndex >= limit) flushSync(() => setLimit(limit + countStep))
+        focusInput(inputId(results[nextIndex].id))
     }
 
     // A scanner types the code and presses Enter
