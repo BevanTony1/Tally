@@ -13,7 +13,8 @@ export const toCents = (amount: string) => toWhole(amount, 2)
 // Halves go up, like round() in Postgres
 export const divideRounded = (amount: bigint, by: bigint) => (amount * BigInt(2) + by) / (by * BigInt(2))
 
-export function formatCents(cents: bigint){
+export function formatCents(cents: bigint): string {
+    if(cents < BigInt(0)) return `-${formatCents(-cents)}`
     const text = String(cents).padStart(3, '0')
     return `${text.slice(0, -2)}.${text.slice(-2)}`
 }

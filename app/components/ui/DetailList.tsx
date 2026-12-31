@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
+
 // What was saved, for screens where it can't be edited
-export default function DetailList({ details }: { details: { label: string, text: string | null }[] }){
+export default function DetailList({ details }: { details: { label: string, text: ReactNode }[] }){
     return(
         <dl className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
             {details.map(({ label, text }) => (

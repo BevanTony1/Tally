@@ -3,6 +3,7 @@ import type { db } from '@/db/index'
 import type { Transaction } from './dal'
 import type { DocumentData, Field } from './field-types'
 import { readField, selectSettings } from './settings'
+import { shiftRequiredKey } from './shift-options'
 import { accountingRoute, checkTaxRate, noTax, taxFieldKeys, toTaxMode, type Tax } from './tax-options'
 
 // How sales are taxed. No tax until Accounting Settings was filled in.
@@ -16,6 +17,12 @@ export async function selectTax(tx: Transaction | typeof db): Promise<Tax> {
     // Saving checks this, so it only happens when the settings were changed around it. Selling without the tax would be worse.
     if(checkTaxRate(rate)) throw new Error('The tax rate in Accounting Settings is not usable')
     return { mode, rate, name: String(read(taxFieldKeys.name) ?? '') }
+}
+
+// Whether selling needs an open shift. It doesn't until someone turns it on in Accounting Settings.
+export async function selectNeedsShift(tx: Transaction | typeof db): Promise<boolean> {
+    const read = await selectSettings(tx, accountingRoute)
+    return read?.(shiftRequiredKey) === true
 }
 
 // What is wrong with new settings, by field id

@@ -64,6 +64,7 @@ export const helpFlows: HelpFlow[] = [
         title: 'Selling',
         steps: [
             { page: '/item', text: 'Has the price of each item. Items without one can\'t be sold.' },
+            { page: '/shift', text: 'A cashier can open a shift with the cash in the drawer, and close it by counting that cash.' },
             { page: '/pos', text: 'The cashier adds the items to the cart, takes the payment and completes the sale.' },
             { page: '/sale', text: 'Every completed sale is listed here.' },
             { page: '/return', text: 'Has what customers brought back, and how much money they got back.' },
@@ -180,6 +181,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'A new page on a role can only be viewed, until you turn on more.' },
             { text: 'Someone limited to their own items only sees those on most other pages too, like Stock Entries and Reports. That only works while the role has the Items page. Without it, they see every item there.' },
             { text: 'Receiving and Sales always show every item.' },
+            { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.' },
             { text: 'Reports shows what you pay suppliers, so think about who gets it.' },
             { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
             { text: 'The administrator role can\'t be changed. A role that someone has can\'t be deleted.' }
@@ -187,16 +189,18 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         related: ['/user', '/page']
     },
     '/accounting': {
-        summary: 'Sets the tax on sales: none, already included in your prices, or added on top.',
+        summary: 'Sets the tax on sales, and whether a cashier needs an open shift to sell.',
         usedBy: 'Owners and bookkeepers',
         tasks: [
-            { title: 'Set the tax', needs: 'canEdit', steps: ['Choose No tax, Included in prices or Added on top under Tax.', 'Fill in the rate, like 12, and a name, like VAT.', 'Press Save.'] }
+            { title: 'Set the tax', needs: 'canEdit', steps: ['Choose No tax, Included in prices or Added on top under Tax.', 'Fill in the rate, like 12, and a name, like VAT.', 'Press Save.'] },
+            { title: 'Make a shift needed to sell', needs: 'canEdit', pages: ['/shift'], steps: ['Check that the role of every cashier has Shifts, with the right to create.', 'Turn on Shift needed to sell and press Save.'] }
         ],
         notes: [
             { text: 'It counts for new sales. Each sale keeps the tax it was made with.' },
-            { text: 'Until this is filled in, sales have no tax.' }
+            { text: 'Until this is filled in, sales have no tax.' },
+            { text: 'While Shift needed to sell is off, someone can also sell without a shift. That cash isn\'t counted for a drawer.' }
         ],
-        related: ['/company', '/pos', '/sale']
+        related: ['/company', '/pos', '/sale', '/shift']
     },
     '/company': {
         summary: 'Has the details of your business: the name, logo, address, phone, email and tax number, the currency, and the text on receipts.',
@@ -232,12 +236,13 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Never more can come back than was sold. A sale can be returned in parts.' },
             { text: 'When only a part of the same item is damaged, make two returns: one with Back in stock and one without.', needs: 'canCreate' },
             { text: 'Card and e-wallet refunds are only written down. Pay the money back on your own device.', needs: 'canCreate' },
+            { text: 'A cash refund counts for the open shift of whoever records it, when that is at the same location. Without one it isn\'t counted for a drawer. The form says which it is.', needs: 'canCreate' },
             { text: 'Services have no stock, so nothing goes back for those.' },
             { text: 'With more than one location, you choose where it came back. It starts with where it was sold.', needs: 'canCreate' },
             { text: 'Reports take a return off the sales on the day it came back.', pages: ['/report'] },
             { text: 'The list shows the newest 500 returns.' }
         ],
-        related: ['/sale', '/pos', '/stock']
+        related: ['/sale', '/pos', '/stock', '/shift']
     },
     '/report': {
         summary: 'Adds up your sales, purchases and stock, for the period, item, category or location you choose.',
@@ -385,18 +390,22 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Print a receipt', steps: ['Press Print receipt in the window that shows the change.', 'Choose the receipt printer and print.', 'Press New sale for the next customer.'] },
             { title: 'Add the customer to a sale', steps: ['Search for them under Customer. Leave it empty for a walk-in.'] },
             { title: 'Add a new customer', pages: [['/customer', 'canCreate']], steps: ['Press the button next to the customer field.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
-            { title: 'Start over', steps: ['Press Clear above the cart.'] }
+            { title: 'Start over', steps: ['Press Clear above the cart.'] },
+            { title: 'Open your shift', pages: [['/shift', 'canCreate']], steps: ['Press Open shift above the items.', 'Fill in the cash that is in the drawer under Starting amount, and press Open shift.'] },
+            { title: 'Put cash in the drawer or take it out', pages: [['/shift', 'canCreate']], steps: ['Press Cash in or out.', 'Choose Taken out or Put in, fill in the Amount and the Reason, and press Save.'] },
+            { title: 'Close your shift', pages: [['/shift', 'canCreate']], steps: ['Finish or clear the sale, and press Close shift.', 'Count the cash, fill it in under Counted cash and press Next.', 'Check the amount and press Close shift. The difference is then shown.'] }
         ],
         notes: [
             { text: 'A completed sale can\'t be changed, so check the cart first.' },
             { text: 'To correct a sale, return the items and sell them again.', pages: [['/return', 'canCreate']] },
             { text: 'Card and e-wallet payments are only written down. Take the payment on your own device.' },
-            { text: 'With more than one location, choose where you are selling. This device remembers it.' },
+            { text: 'With more than one location, choose where you are selling. This device remembers it. During a shift you sell at the location of that shift.' },
+            { text: 'When it says that selling needs an open shift and there is no button to open one, an administrator has to add Shifts to your role.' },
             { text: 'Items without a price or without enough stock can\'t be sold.' },
             { text: 'If the connection is lost, press Try again. The sale is never made twice.' },
             { text: 'Reloading the page empties the cart. A sale that got no answer stays, so you can still press Try again.' }
         ],
-        related: ['/sale', '/return', '/customer', '/item']
+        related: ['/sale', '/return', '/shift', '/customer', '/item']
     },
     '/sale': {
         summary: 'Everything that was sold, with the items, the payment and who sold it.',
@@ -415,6 +424,28 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Use Reports for older ones, added up.', pages: ['/report'] }
         ],
         related: ['/pos', '/return', '/customer', '/report']
+    },
+    '/shift': {
+        summary: 'Tells whether the cash in the drawer is right. A shift starts with an amount, and ends with counting.',
+        usedBy: 'Cashiers and managers',
+        tasks: [
+            { title: 'Open a shift', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in the cash that is in the drawer under Starting amount.', 'Press Submit. Your sales count for this shift from now on.'] },
+            { title: 'Put cash in or take it out', needs: 'canCreate', steps: ['Open the shift.', 'Choose Taken out or Put in, and fill in the Amount and the Reason.', 'Press Submit.'] },
+            { title: 'Close a shift', needs: 'canCreate', steps: ['Open the shift and count all the cash in the drawer.', 'Fill it in under Counted cash and press Next.', 'Check the amount and press Close shift. Now you see what was expected, and the difference.'] },
+            { title: 'Explain a difference', needs: 'canCreate', steps: ['Open the closed shift, fill in the Note and press Save.'] },
+            { title: 'Look up a shift', steps: ['Search by number, cashier, date or difference.', 'Open it to see how the expected amount is made up.'] }
+        ],
+        notes: [
+            { text: 'Expected is the starting amount, with cash sales and cash put in added, and cash refunds and cash taken out subtracted.' },
+            { text: 'Short means there was less cash than expected, and over means there was more.' },
+            { text: 'Card and e-wallet payments don\'t count for the drawer. A closed shift shows them separately.' },
+            { text: 'While a shift is open, nobody sees here what should be in the drawer. That keeps the count honest.' },
+            { text: 'You can have one open shift at a time, at one location. Two people who share a drawer each need their own shift, one after the other.', needs: 'canCreate' },
+            { text: 'A closed shift can\'t be opened again, and cash in or out can\'t be changed. Correct a mistake with the same amount the other way, before closing.', needs: 'canCreate' },
+            { text: 'Sales without an open shift aren\'t in any shift. Accounting Settings can make a shift needed to sell.', pages: ['/accounting'] },
+            { text: 'The list shows the newest 500 shifts.' }
+        ],
+        related: ['/pos', '/return', '/sale', '/accounting']
     },
     '/customer': {
         summary: 'The people you sell to, so you know who bought something.',

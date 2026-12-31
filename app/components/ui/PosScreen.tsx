@@ -12,6 +12,7 @@ import PosCart, { changeQuantity, type CartLine } from './PosCart'
 import PosCustomer from './PosCustomer'
 import PosItems, { type PosItem } from './PosItems'
 import PosPayment from './PosPayment'
+import PosShift from './PosShift'
 import PrintReceiptButton from './PrintReceiptButton'
 import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
@@ -43,7 +44,7 @@ export default function PosScreen(){
     return <Suspense fallback={<PosSkeleton/>}><Register key={data.userId} {...data}/></Suspense>
 }
 
-function Register({ items: allItems, customers, locations, tax, userId, canOpenSales, canAddCustomer }: PosListData){
+function Register({ items: allItems, customers, locations, tax, userId, canOpenSales, canAddCustomer, shift, needsShift, canUseShifts }: PosListData){
     const showAmount = useAmounts()
     // Only there when the page was reloaded or left before the outcome was known
     const [unfinished] = useState(() => readUnfinishedSale(userId))
@@ -54,7 +55,9 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     }) ?? [])
     // An unfinished sale stays where it was
     const [chosenLocationId, setChosenLocationId] = useState(() => unfinished?.checkout.locationId ?? readPosLocation())
-    const location = hasSeveralLocations(locations) ? locations.find((location) => location.id === chosenLocationId) : locations[0]
+    // The cash goes in the drawer of the shift, so that decides where this sells
+    const locationId = shift ? shift.locationId : hasSeveralLocations(locations) ? chosenLocationId : locations[0]?.id
+    const location = locations.find((location) => location.id === locationId)
     const items = allItems.map((item) => ({ ...item, onHand: location ? item.stock[location.id] ?? '0' : '0' }))
     const [customerId, setCustomerId] = useState<number | null>(unfinished?.checkout.customerId ?? null)
     const [method, setMethod] = useState<PaymentMethod>(unfinished?.checkout.paymentMethod ?? 'cash')
@@ -89,7 +92,8 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     const receivedCents = toCents(received)
     const isPaid = method !== 'cash' || (receivedCents !== null && receivedCents >= total)
     const isLocked = isPending || unanswered !== null
-    const canComplete = location !== undefined && lines.length > 0 && lines.every((line) => line.problem === null) && isPaid && !isPending
+    const isShiftMissing = needsShift && !shift
+    const canComplete = location !== undefined && !isShiftMissing && lines.length > 0 && lines.every((line) => line.problem === null) && isPaid && !isPending
 
     const addItem = (item: PosItem) => {
         setMessage('')
@@ -126,6 +130,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
             key: checkoutKey.current,
             cashierId: userId,
             locationId: location?.id ?? null,
+            shiftId: shift?.id ?? null,
             customerId,
             date: today ?? '',
             lines: lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, price: item.price ?? '' })),
@@ -169,7 +174,11 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     return(
         // Beside each other when there is room, which also depends on the sidebar
         <div className='@container flex flex-col gap-4'>
-            {hasSeveralLocations(locations) && (
+            {/* What is being paid for goes in the drawer it was started with */}
+            <div inert={isLocked} className='contents'>
+                <PosShift shift={shift} isNeeded={needsShift} canUse={canUseShifts} location={location} showLocation={hasSeveralLocations(locations)} hasCart={cart.length > 0}/>
+            </div>
+            {hasSeveralLocations(locations) && !shift && (
                 <div inert={isLocked} className='max-w-md'>
                     <LocationField id='pos-location' label='Selling at' locations={locations} value={location ? String(location.id) : ''} onChange={changeLocation}>
                         {!location && <p className='text-sm text-muted-foreground'>Choose where you are selling first. This device remembers it.</p>}
@@ -200,6 +209,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
                         </div>
                         <div inert={isLocked} className='contents'><PosPayment total={total} method={method} onMethodChange={setMethod} received={received} onReceivedChange={setReceived}/></div>
                         {message && <p role='alert' className='text-sm text-red-500'>{message}</p>}
+                        {isShiftMissing && !unanswered && <p className='text-sm text-muted-foreground'>Selling needs an open shift.</p>}
                         <Button type='button' size='lg' disabled={unanswered ? isPending : !canComplete} onClick={handleComplete}>{isPending ? 'Completing...' : unanswered ? 'Try again' : 'Complete sale'}</Button>
                     </FormCard>
                 </section>

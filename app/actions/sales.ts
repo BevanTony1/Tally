@@ -5,11 +5,13 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db/index'
 import { customerTable, itemTable, saleLineTable, saleTable } from '@/db/schema'
-import { selectTax } from '@/app/lib/accounting'
+import { selectNeedsShift, selectTax } from '@/app/lib/accounting'
 import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import { verifyPageAccess } from '@/app/lib/dal'
 import { findLocation } from '@/app/lib/locations'
 import { customerGoneMessage, paymentMethodNames, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
+import { shiftChangedMessage } from '@/app/lib/shift-options'
+import { selectOpenShift } from '@/app/lib/shifts'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { pastDateSchema, quantitySchema } from '@/app/lib/stock-schemas'
 import { addTax } from '@/app/lib/tax-options'
@@ -22,6 +24,7 @@ const checkoutSchema = z.object({
     // These two aren't sent by a checkout that was kept in the browser from before there were locations and customers
     locationId: z.int().positive().max(2147483647).nullable().default(null),
     customerId: z.int().positive().max(2147483647).nullable().default(null),
+    shiftId: z.int().nullable().optional(),
     date: pastDateSchema,
     lines: z.array(z.object({ itemId: z.int().positive().max(2147483647), quantity: quantitySchema, price: amountSchema })).min(1, 'Add at least one item').max(500, 'Too many items for one sale')
         .refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length),
@@ -54,7 +57,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
         // Only these can go wrong on the screen
         return { success: false, message: path[0] === 'lines' && (path.length === 1 || path[2] === 'quantity') ? message : 'Could not complete the sale' }
     }
-    const { key, cashierId, locationId, customerId, date, lines, paymentMethod, ...shown } = parsedData.data
+    const { key, cashierId, locationId, customerId, shiftId, date, lines, paymentMethod, ...shown } = parsedData.data
     if(cashierId !== userId) return otherCashierResult
 
     try {
@@ -74,7 +77,14 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
                 return { id, total, received, change: formatCents(toCents(received)! - toCents(total)!), paymentMethod: earlier.paymentMethod, isEarlier: true }
             }
 
+            // Locked, so it can't be closed until this is saved
+            const shift = await selectOpenShift(tx, userId, true)
+            if(shiftId !== undefined && shiftId !== (shift?.id ?? null)) throw new SaleError(shiftChangedMessage)
+            if(!shift && await selectNeedsShift(tx)) throw new SaleError('Open a shift before you sell.')
+
             const location = await findLocation(tx, locationId)
+            // The money goes in the drawer of the shift
+            if(shift && shift.locationId !== location.id) throw new SaleError(`Shift #${shift.id} is at another location. Close it before you sell here.`)
             if(customerId !== null){
                 // Locked, so they can't be deleted until this is saved
                 const [customer] = await tx.select({ id: customerTable.id }).from(customerTable).where(eq(customerTable.id, customerId)).for('key share')
@@ -101,7 +111,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
 
             const [{ id }] = await tx.insert(saleTable).values({
                 checkoutKey: key, locationId: location.id, customerId, date, total: formatCents(total), taxMode: tax.mode, taxName: tax.name, taxRate: tax.rate, taxAmount: formatCents(taxAmount),
-                paymentMethod, received: formatCents(received), createdById: userId
+                paymentMethod, received: formatCents(received), shiftId: shift?.id, createdById: userId
             }).returning({ id: saleTable.id })
             await tx.insert(saleLineTable).values(sold.map((line, position) => ({ saleId: id, itemId: line.id, name: line.name, unit: line.unit, price: line.price, quantity: line.quantity, position })))
             // Services can be sold too, but have no stock

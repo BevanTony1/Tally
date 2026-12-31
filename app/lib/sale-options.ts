@@ -16,6 +16,8 @@ export type Checkout = {
     cashierId: number
     // Where the stock is taken from
     locationId: number | null
+    // The open shift the cashier saw, or null without one. Not there in a checkout that was kept from before there were shifts.
+    shiftId?: number | null
     // Null for a walk-in
     customerId: number | null
     date: string

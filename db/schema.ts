@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Unit } from '@/app/lib/item-options'
 import type { RecordScope } from '@/app/lib/page-access'
@@ -226,6 +226,43 @@ export const customerTable = pgTable('customers', {
     ...timestamps,
 }, (table) => [index().on(table.createdById)])
 
+// The time a cashier works with a cash drawer, from opening it until the cash in it was counted. Opened at createdAt.
+export const shiftTable = pgTable('shifts', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't open two
+    shiftKey: uuid('shift_key').notNull().unique(),
+    locationId: integer('location_id').notNull().references(() => locationTable.id),
+    // The cash that was in the drawer already
+    startingAmount: numeric('starting_amount', { precision: 14, scale: 2 }).notNull(),
+    // These are empty while it is open. After closing, only the note can change.
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closedById: integer('closed_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    countedAmount: numeric('counted_amount', { precision: 14, scale: 2 }),
+    // What should have been in the drawer. Below zero when more was taken out than came in.
+    expectedAmount: numeric('expected_amount', { precision: 30, scale: 2 }),
+    note: varchar({ length: 255 }).notNull().default(''),
+    // The cashier. Empty once that user was deleted.
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [
+    // A cashier has one open shift at most
+    uniqueIndex('shifts_one_open').on(table.createdById).where(sql`${table.closedAt} is null`),
+    index().on(table.createdById), index().on(table.locationId)
+])
+
+// Cash that was put in a drawer or taken out during a shift, for something else than a sale or a refund. History, so never changed.
+export const cashMovementTable = pgTable('cash_movements', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't count twice
+    movementKey: uuid('movement_key').notNull().unique(),
+    shiftId: integer('shift_id').notNull().references(() => shiftTable.id),
+    // Below zero when it was taken out
+    amount: numeric({ precision: 14, scale: 2 }).notNull(),
+    reason: varchar({ length: 255 }).notNull(),
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.shiftId), index().on(table.createdById)])
+
 // What was sold at one time. History, like the stock entries it adds.
 export const saleTable = pgTable('sales', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -248,10 +285,12 @@ export const saleTable = pgTable('sales', {
     paymentMethod: varchar('payment_method', { length: 50 }).$type<PaymentMethod>().notNull(),
     // More than the total when there was change
     received: numeric({ precision: 30, scale: 2 }).notNull(),
+    // The shift of the cashier, or empty when they had none open
+    shiftId: integer('shift_id').references(() => shiftTable.id),
     // The cashier. Empty once that user was deleted.
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.createdById), index().on(table.customerId), index().on(table.locationId)])
+}, (table) => [index().on(table.createdById), index().on(table.customerId), index().on(table.locationId), index().on(table.shiftId)])
 
 export const saleLineTable = pgTable('sale_lines', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -283,10 +322,12 @@ export const returnTable = pgTable('returns', {
     // The part of the total that is tax, by the tax of the sale
     taxAmount: numeric('tax_amount', { precision: 30, scale: 2 }).notNull().default('0'),
     note: varchar({ length: 255 }).notNull().default(''),
+    // The shift of who recorded it, or empty when they had none open at this location
+    shiftId: integer('shift_id').references(() => shiftTable.id),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.saleId), index().on(table.locationId), index().on(table.createdById)])
+}, (table) => [index().on(table.saleId), index().on(table.locationId), index().on(table.createdById), index().on(table.shiftId)])
 
 export const returnLineTable = pgTable('return_lines', {
     returnId: integer('return_id').notNull().references(() => returnTable.id, { onDelete: 'cascade' }),
