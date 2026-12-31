@@ -1,7 +1,10 @@
 export const companyRoute = '/company'
 
-// The fields of Company Settings that the app reads, by fields.key. Added by the migration add_company_page.
-export const companyFieldKeys = { name: 'company_name', currency: 'company_currency', email: 'company_email', logo: 'company_logo' }
+// The fields of Company Settings that the app reads, by fields.key. Added by the migrations add_company_page and add_receipt_text.
+export const companyFieldKeys = {
+    name: 'company_name', currency: 'company_currency', phone: 'company_phone', email: 'company_email', taxNumber: 'company_tax_number',
+    logo: 'company_logo', address: 'company_address', receiptText: 'company_receipt_text'
+}
 
 // The code and the name are an option of the field, and saved with the settings. Don't change either.
 // Only currencies with cents, because amounts have two decimals.

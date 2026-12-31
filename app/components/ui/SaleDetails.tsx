@@ -6,6 +6,7 @@ import { useAmounts } from './CurrencyProvider'
 import DetailList from './DetailList'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import PrintReceiptButton from './PrintReceiptButton'
 import ReturnStateBadge from './ReturnStateBadge'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { formatCents, lineCents, toCents } from '@/app/lib/amounts'
@@ -42,6 +43,7 @@ export default function SaleDetails({ sale, showLocation, canOpenReturns, canRet
     return(
         <FormCard>
             <FormHeader title={`Sale #${sale.id}`} description={hasReturns ? <ReturnStateBadge state={hasLeft ? 'partial' : 'full'}/> : 'What was sold can\'t be changed.'}>
+                <PrintReceiptButton type='sale' id={sale.id}/>
                 {canReturn && hasLeft && <Button variant='outline' nativeButton={false} render={<Link href={`/return/new?sale=${sale.id}`}/>}>Return items</Button>}
             </FormHeader>
             <DetailList details={[

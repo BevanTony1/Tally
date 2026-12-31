@@ -199,15 +199,19 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         related: ['/company', '/pos', '/sale']
     },
     '/company': {
-        summary: 'Has the details of your business: the name, logo, address, phone, email and tax number, and the currency.',
+        summary: 'Has the details of your business: the name, logo, address, phone, email and tax number, the currency, and the text on receipts.',
         usedBy: 'Owners',
         tasks: [
             { title: 'Fill in your business', needs: 'canCreate', steps: ['Fill in Business name, and check Currency.', 'Fill in the rest if you want.', 'Press Save. The name is then at the top of the sidebar.'] },
             { title: 'Add or replace the logo', needs: 'canEdit', steps: ['Press Choose picture, or Replace, under Logo.', 'Choose a PNG, JPG or WebP picture. A large one is made smaller by itself.', 'Press Save.'] },
+            { title: 'Choose what is on receipts', needs: 'canEdit', steps: ['Fill in Address, Phone, Email and Tax number. What is empty is left out.', 'Fill in Receipt text for the bottom, like a thank you or how long items can be returned.', 'Press Save.'] },
             { title: 'Take the logo away', needs: 'canEdit', steps: ['Press Remove under Logo, and press Save. The sidebar shows the first letter of the name instead.'] }
         ],
         notes: [
-            { text: 'Everyone who is signed in sees the name, the logo and the currency. The other details are only on this page.' },
+            { text: 'Everyone who is signed in sees the name, the logo and the currency. The other details are only on this page and on receipts, so whoever can print those sees them too.' },
+            { text: 'Receipts always have the details as they are now, also when an older sale is printed again.' },
+            { text: 'With more than one location, a receipt has the name of the location, and its address when that is filled in.', pages: ['/location'] },
+            { text: 'The receipts are for a printer with paper of 80 mm. They are not registered with a tax office, so ask your accountant whether you need something else.' },
             { text: 'Currency can only be changed as long as there are no items with a price, purchase orders or sales. Amounts are never converted.' },
             { text: 'Until this is filled in, amounts are in Philippine pesos.' }
         ],
@@ -220,6 +224,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Take something back', needs: 'canCreate', steps: ['Press the + at the top right, fill in the Sale number and press Next.', 'Fill in how many came back under Came back now, or press Return everything.', 'Turn off Back in stock for what can\'t be sold again, like something damaged.', 'Choose under Refunded by how the money is paid back.', 'Check the Refund and press Submit. It says once more how much to give back.'] },
             { title: 'Start from the sale', needs: 'canCreate', pages: ['/sale'], steps: ['Open the sale and press Return items.'] },
             { title: 'Correct a return', needs: 'canCreate', pages: ['/pos'], steps: ['Sell the same items again in the Point of Sale. Returns can\'t be changed or deleted.'] },
+            { title: 'Print a receipt for the customer', steps: ['Open the return and press Print receipt. It shows what came back and the refund, without the note.'] },
             { title: 'Look up a return', steps: ['Search by number, sale, customer or item.', 'Open it to see what came back, and whether it went back in stock.'] }
         ],
         notes: [
@@ -377,6 +382,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         usedBy: 'Cashiers',
         tasks: [
             { title: 'Sell something', steps: ['Tap the items, or scan their barcode when it is the same as the SKU.', 'Change the quantity in the cart if needed.', 'Choose Cash, Card or E-wallet.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
+            { title: 'Print a receipt', steps: ['Press Print receipt in the window that shows the change.', 'Choose the receipt printer and print.', 'Press New sale for the next customer.'] },
             { title: 'Add the customer to a sale', steps: ['Search for them under Customer. Leave it empty for a walk-in.'] },
             { title: 'Add a new customer', pages: [['/customer', 'canCreate']], steps: ['Press the button next to the customer field.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
             { title: 'Start over', steps: ['Press Clear above the cart.'] }
@@ -397,12 +403,14 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         usedBy: 'Cashiers and managers',
         tasks: [
             { title: 'Look up a sale', steps: ['Search by number, customer, item or cashier.', 'Open it to see what was sold, the tax, and the change that was given.'] },
+            { title: 'Print a receipt again', steps: ['Press the printer at the end of the row, or open the sale and press Print receipt.'] },
             { title: 'Take something back', pages: [['/return', 'canCreate']], steps: ['Open the sale and press Return items.'] }
         ],
         notes: [
             { text: 'Sales can\'t be changed or deleted.' },
             { text: 'Partly returned and Returned tell that something came back. The sale itself keeps its total, and shows for each item what came back and what is left.' },
             { text: 'Each sale keeps the prices and the tax of that moment.' },
+            { text: 'A receipt shows the sale as it was, also after something came back. The return has a receipt of its own.', pages: ['/return'] },
             { text: 'The list shows the newest 500 sales.' },
             { text: 'Use Reports for older ones, added up.', pages: ['/report'] }
         ],

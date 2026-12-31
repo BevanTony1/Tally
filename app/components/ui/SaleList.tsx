@@ -1,5 +1,7 @@
 'use client'
 import Link from 'next/link'
+import { RiPrinterLine } from '@remixicon/react'
+import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
 import { groupThousands } from '@/app/lib/amounts'
@@ -11,6 +13,7 @@ import TableSearch from './TableSearch'
 import type { SaleListData } from '@/app/lib/list-data'
 import { returnStates } from '@/app/lib/return-options'
 import { paymentMethods } from '@/app/lib/sale-options'
+import { useReceiptPrinter } from '@/hooks/use-receipt-printer'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
 const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<SaleListData['sales'][number]>[] => [
@@ -27,6 +30,7 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
 
 export default function SaleList({ sales, hasOlder, showLocation }: SaleListData){
     const showAmount = useAmounts()
+    const { print, isLoading, paper } = useReceiptPrinter()
     const { results, search } = useTableSearch(sales, getSearchColumns(showAmount).filter((column) => showLocation || column.key !== 'location'))
 
     return(
@@ -45,6 +49,7 @@ export default function SaleList({ sales, hasOlder, showLocation }: SaleListData
                             <TableHead>Payment</TableHead>
                             <TableHead className='text-right'>Total</TableHead>
                             <TableHead>Cashier</TableHead>
+                            <TableHead><span className='sr-only'>Receipt</span></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -61,12 +66,16 @@ export default function SaleList({ sales, hasOlder, showLocation }: SaleListData
                                 <TableCell>{paymentMethods[sale.paymentMethod].label}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{showAmount(sale.total)}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{sale.createdBy}</TableCell>
+                                <TableCell className='py-0 text-right'>
+                                    <Button type='button' size='icon-sm' variant='ghost' disabled={isLoading} focusableWhenDisabled onClick={() => print('sale', sale.id)} aria-label={`Print receipt of sale #${sale.id}`} title='Print receipt'><RiPrinterLine/></Button>
+                                </TableCell>
                             </TableRow>
                         ))}
-                        {results.length === 0 && <TableEmptyRow colSpan={showLocation ? 9 : 8}>{sales.length === 0 ? 'Nothing sold yet.' : hasOlder ? `None of the newest ${sales.length} sales match your search.` : 'No sales match your search.'}</TableEmptyRow>}
+                        {results.length === 0 && <TableEmptyRow colSpan={showLocation ? 10 : 9}>{sales.length === 0 ? 'Nothing sold yet.' : hasOlder ? `None of the newest ${sales.length} sales match your search.` : 'No sales match your search.'}</TableEmptyRow>}
                     </TableBody>
                 </Table>
             </TableCard>
+            {paper}
             {hasOlder && <p className='text-sm text-muted-foreground'>These are the newest {sales.length} sales.</p>}
         </div>
     )
