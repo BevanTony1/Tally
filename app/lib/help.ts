@@ -20,12 +20,15 @@ export async function getHelp(){
     const [pages, sections] = await Promise.all([getOpenPages(), getPagesBySection()])
     const openPages = new Map(pages.map((page) => [page.route, page]))
 
+    // The same as canSeeCosts in verifyPageAccess
+    const canSeeCosts = openPages.has('/purchase') || openPages.has('/report')
+
     const toLinks = (routes: MainRoute[]): Link[] => routes.flatMap((route) => {
         const page = openPages.get(route)
         return page ? [{ route, name: page.name }] : []
     })
     const toArticle = (text: HelpText, access?: PageAccess): HelpArticle => {
-        const applies = ({ needs, pages = [] }: HelpCondition) => (!needs || access?.[needs]) && pages.every((page) => {
+        const applies = ({ needs, needsCosts, pages = [] }: HelpCondition) => (!needs || access?.[needs]) && (!needsCosts || canSeeCosts) && pages.every((page) => {
             const [route, action] = typeof page === 'string' ? [page] : page
             const pageAccess = openPages.get(route)?.access
             return pageAccess && (!action || pageAccess[action])

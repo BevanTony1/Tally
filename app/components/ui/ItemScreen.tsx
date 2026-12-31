@@ -10,5 +10,5 @@ export default function ItemScreen(){
     const { data, hasFailed, isLoading, reload } = useList<ItemListData>(listKeys.items)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <ItemListSkeleton/>
-    return <Suspense fallback={<ItemListSkeleton/>}><ItemList items={data.items} canEdit={data.canEdit}/></Suspense>
+    return <Suspense fallback={<ItemListSkeleton/>}><ItemList {...data}/></Suspense>
 }

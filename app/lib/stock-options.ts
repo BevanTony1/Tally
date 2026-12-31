@@ -12,6 +12,11 @@ export const stockEntryTypes = {
     count_out: { label: 'Missing', isIn: false }
 }
 
+// These bring in something new, with a cost of its own. Stock that is moved or returned keeps the cost it had.
+const batchTypes: string[] = ['opening', 'in', 'receipt', 'count_in'] satisfies (keyof typeof stockEntryTypes)[]
+
+export const isNewBatch = (type: StockEntryType) => batchTypes.includes(type)
+
 export type StockEntryType = keyof typeof stockEntryTypes
 
 export const stockEntryTypeNames = Object.keys(stockEntryTypes) as StockEntryType[]

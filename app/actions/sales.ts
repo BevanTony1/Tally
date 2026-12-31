@@ -92,7 +92,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
             }
 
             // Locked in the same order as addStockEntries does, so prices and stock stay the same until this is saved
-            const items = await tx.select({ id: itemTable.id, name: itemTable.name, unit: itemTable.unit, price: itemTable.price, hasStock: itemTable.hasStock }).from(itemTable)
+            const items = await tx.select({ id: itemTable.id, name: itemTable.name, unit: itemTable.unit, price: itemTable.price, cost: itemTable.cost, hasStock: itemTable.hasStock }).from(itemTable)
                 .where(and(inArray(itemTable.id, lines.map((line) => line.itemId)), itemFilter)).orderBy(asc(itemTable.id)).for('update')
             const sold = lines.map((line) => {
                 const item = items.find((item) => item.id === line.itemId)
@@ -113,7 +113,7 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
                 checkoutKey: key, locationId: location.id, customerId, date, total: formatCents(total), taxMode: tax.mode, taxName: tax.name, taxRate: tax.rate, taxAmount: formatCents(taxAmount),
                 paymentMethod, received: formatCents(received), shiftId: shift?.id, createdById: userId
             }).returning({ id: saleTable.id })
-            await tx.insert(saleLineTable).values(sold.map((line, position) => ({ saleId: id, itemId: line.id, name: line.name, unit: line.unit, price: line.price, quantity: line.quantity, position })))
+            await tx.insert(saleLineTable).values(sold.map((line, position) => ({ saleId: id, itemId: line.id, name: line.name, unit: line.unit, price: line.price, cost: line.hasStock ? null : line.cost, quantity: line.quantity, position })))
             // Services can be sold too, but have no stock
             await addStockEntries(tx, sold.filter((line) => line.hasStock).map((line) => ({
                 itemId: line.id, locationId: location.id, type: 'sale' as const, quantity: `-${line.quantity}`, date, reason: `Sale #${id}`, saleId: id, createdById: userId

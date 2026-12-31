@@ -1,13 +1,14 @@
 'use server'
 
 import * as z from 'zod'
-import { eq } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
-import { purchaseOrderTable, receiptLineTable, receiptTable } from '@/db/schema'
+import { itemTable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable } from '@/db/schema'
 import { selectOrderLines, verifyPageAccess } from '@/app/lib/dal'
 import { toThousandths } from '@/app/lib/amounts'
+import { setItemCost } from '@/app/lib/costs'
 import { locationIdSchema } from '@/app/lib/location-options'
 import { findLocation } from '@/app/lib/locations'
 import { openOrderStatuses } from '@/app/lib/purchase-options'
@@ -72,9 +73,19 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
             const location = await findLocation(tx, locationId)
             const [receipt] = await tx.insert(receiptTable).values({ orderId, locationId: location.id, date, note, createdById: userId }).returning({ id: receiptTable.id })
             await tx.insert(receiptLineTable).values(checked.map(({ line, quantity }) => ({ receiptId: receipt.id, orderLineId: line.id, quantity })))
+
+            // All locked in the same order as addStockEntries does, because services change too. Whether they have stock is read here, because someone can turn that on just before.
+            const items = await tx.select({ id: itemTable.id, hasStock: itemTable.hasStock }).from(itemTable).where(inArray(itemTable.id, checked.map(({ line }) => line.itemId))).orderBy(asc(itemTable.id)).for('update')
+            // The newest delivery says what the items cost now. An older one that is recorded later doesn't change that.
+            const newer = await tx.selectDistinct({ itemId: purchaseOrderLineTable.itemId }).from(receiptLineTable)
+                .innerJoin(receiptTable, eq(receiptLineTable.receiptId, receiptTable.id)).innerJoin(purchaseOrderLineTable, eq(receiptLineTable.orderLineId, purchaseOrderLineTable.id))
+                .where(and(inArray(purchaseOrderLineTable.itemId, checked.map(({ line }) => line.itemId)), gt(receiptTable.date, date)))
+            for(const { line } of checked){
+                if(!newer.some(({ itemId }) => itemId === line.itemId)) await setItemCost(tx, line.itemId, line.cost)
+            }
             // Services can be ordered too, but have no stock
-            await addStockEntries(tx, checked.filter(({ line }) => line.hasStock).map(({ line, quantity }) => ({
-                itemId: line.itemId, locationId: location.id, type: 'receipt' as const, quantity, date, reason: `Purchase order #${orderId}`, receiptId: receipt.id, createdById: userId
+            await addStockEntries(tx, checked.filter(({ line }) => items.some((item) => item.id === line.itemId && item.hasStock)).map(({ line, quantity }) => ({
+                itemId: line.itemId, locationId: location.id, type: 'receipt' as const, quantity, date, reason: `Purchase order #${orderId}`, receiptId: receipt.id, createdById: userId, cost: line.cost
             })))
 
             const isComplete = (await selectOrderLines(tx, [orderId])).every((line) => !isPositive(line.remaining))

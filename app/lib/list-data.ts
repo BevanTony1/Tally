@@ -2,7 +2,7 @@ import 'server-only'
 import { db } from '@/db/index'
 import { selectNeedsShift, selectTax } from './accounting'
 import { hasSeveralLocations } from './location-options'
-import { getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
+import { getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import { isListPage } from './page-routes'
@@ -41,8 +41,8 @@ export async function getTodoList(){
 }
 
 export async function getItemList(){
-    const [items, access] = await Promise.all([getItems(), getPageAccess('/item')])
-    return { items, canEdit: access?.canEdit ?? false }
+    const [items, access, marginTax] = await Promise.all([getItems(), getPageAccess('/item'), getMarginTax()])
+    return { items, marginTax, canEdit: access?.canEdit ?? false }
 }
 
 export async function getLowStockList(){

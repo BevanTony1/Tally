@@ -139,6 +139,8 @@ export const itemTable = pgTable('items', {
     category: varchar({ length: 255 }).notNull().default(''),
     // For one unit
     price: numeric({ precision: 12, scale: 2 }),
+    // What one unit costs to buy, for what comes in from now on. What is in stock keeps its own cost, see stock_batches. Empty when nobody knows.
+    cost: numeric({ precision: 12, scale: 2 }),
     // Not for services, for example
     hasStock: boolean('has_stock').notNull().default(true),
     // Less than this, in all locations together, is low stock. Empty when nobody needs to know.
@@ -301,6 +303,8 @@ export const saleLineTable = pgTable('sale_lines', {
     name: varchar({ length: 255 }).notNull(),
     unit: varchar({ length: 50 }).$type<Unit>().notNull(),
     price: numeric({ precision: 12, scale: 2 }).notNull(),
+    // Only for what has no stock, like services. The cost of the others is in the batches they were taken from.
+    cost: numeric({ precision: 12, scale: 2 }),
     quantity: numeric({ precision: 14, scale: 3 }).notNull(),
     position: integer().notNull().default(0),
     ...timestamps,
@@ -420,3 +424,23 @@ export const stockEntryTable = pgTable('stock_entries', {
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
 }, (table) => [index().on(table.itemId), index().on(table.createdById), index().on(table.receiptId), index().on(table.saleId), index().on(table.locationId), index().on(table.transferId), index().on(table.returnId), index().on(table.countId)])
+
+// What came in at one time, at one cost. Stock goes out first in, first out, so every batch is followed until it is gone.
+export const stockBatchTable = pgTable('stock_batches', {
+    // The entry that brought it in. Moving or returning stock makes no new batch, it stays the same one.
+    entryId: integer('entry_id').primaryKey().references(() => stockEntryTable.id, { onDelete: 'cascade' }),
+    // The same as of the entry
+    itemId: integer('item_id').notNull().references(() => itemTable.id),
+    // For one unit. Empty when nobody knows. Correcting it also corrects what was sold from it.
+    cost: numeric({ precision: 12, scale: 2 }),
+    ...timestamps,
+}, (table) => [index().on(table.itemId)])
+
+// How much an entry put in a batch or took out of it. For each entry these add up to its quantity, and what is left of a batch is the sum of them.
+export const stockBatchLineTable = pgTable('stock_batch_lines', {
+    entryId: integer('entry_id').notNull().references(() => stockEntryTable.id, { onDelete: 'cascade' }),
+    batchId: integer('batch_id').notNull().references(() => stockBatchTable.entryId, { onDelete: 'cascade' }),
+    // Below zero when it was taken out
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    ...timestamps,
+}, (table) => [primaryKey({ columns: [table.entryId, table.batchId] }), index().on(table.batchId)])

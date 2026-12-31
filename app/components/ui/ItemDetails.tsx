@@ -4,24 +4,29 @@ import DeleteItemButton from './DeleteItemButton'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import ItemStock from './ItemStock'
+import { calculateMargin, marginText, type MarginTax } from '@/app/lib/cost-options'
 import { stockLabel, units, type SavedItem } from '@/app/lib/item-options'
 import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
 
 type ItemDetailsProps = {
     item: SavedItem & { stock: StockByLocation }
     locations: LocationOption[]
+    // Null for someone who can't see costs
+    marginTax: MarginTax
     canDelete: boolean
 }
 
 // A saved item for users who can't edit it
-export default function ItemDetails({ item, locations, canDelete }: ItemDetailsProps){
+export default function ItemDetails({ item, locations, marginTax, canDelete }: ItemDetailsProps){
     const showAmount = useAmounts()
+    const margin = calculateMargin(item.price, item.cost, marginTax)
     const details = [
         { label: 'Name', text: item.name },
         { label: 'SKU', text: item.sku },
         { label: 'Unit', text: units[item.unit].label },
         { label: 'Category', text: item.category },
         { label: 'Price', text: item.price && showAmount(item.price) },
+        ...(marginTax ? [{ label: 'Cost', text: item.cost && showAmount(item.cost) }, { label: 'Margin', text: margin && marginText(margin, showAmount) }] : []),
         { label: 'Stock', text: stockLabel(item.hasStock) },
         ...(item.hasStock ? [{ label: 'On hand', text: item.onHand }, { label: 'Minimum stock', text: item.minimumStock }] : []),
         { label: 'Added by', text: item.createdBy }

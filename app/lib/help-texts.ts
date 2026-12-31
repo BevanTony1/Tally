@@ -10,6 +10,8 @@ export type HelpCondition = {
     needs?: PageAction
     // Only for those who can open all of these, or can do something there, like ['/item', 'canEdit']. Needed for everything that names another page.
     pages?: (MainRoute | [MainRoute, PageAction])[]
+    // Only for those who can see what things cost
+    needsCosts?: boolean
 }
 
 export type HelpTask = HelpCondition & { title: string, steps: string[] }
@@ -190,7 +192,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Receiving and Sales always show every item.' },
             { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.', pages: ['/shift'] },
             { text: 'For Stock Counts, Create is for starting and filling in, Edit for finishing and Delete for removing an open one. Finishing changes the stock.', pages: ['/count'] },
-            { text: 'Reports shows what you pay suppliers, so think about who gets it.' },
+            { text: 'A role with Purchase Orders or Reports sees what things cost and what you earn, also on Items. Other roles don\'t.' },
             { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
             { text: 'The administrator role can\'t be changed. A role that someone has can\'t be deleted.' }
         ],
@@ -248,6 +250,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Services have no stock, so nothing goes back for those.' },
             { text: 'With more than one location, you choose where it came back. It starts with where it was sold.', needs: 'canCreate' },
             { text: 'Reports take a return off the sales on the day it came back.', pages: ['/report'] },
+            { text: 'What goes back in stock gets the cost it was sold for.', needsCosts: true },
             { text: 'The list shows the newest 500 returns.' }
         ],
         related: ['/sale', '/pos', '/stock', '/shift']
@@ -258,13 +261,18 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         tasks: [
             { title: 'See how much was sold or bought', steps: ['Choose the tab Sales or Purchases.', 'Choose a Period, or Custom to pick the days yourself.', 'Choose with Group by whether a row is an item, a category, a day or a month.'] },
             { title: 'See what the stock is worth', steps: ['Choose the tab Stock value.', 'Pick another day under At the end of to see what it was worth then.'] },
+            { title: 'See how much you earned', steps: ['Choose the tab Sales and a Period.', 'Look at Profit. It is the amount without tax, minus what those items cost.'] },
             { title: 'Find out what happened to an item', steps: ['Choose the tab Stock history and pick the item.', 'Choose Every entry under Group by to see each change.'] },
             { title: 'Open a report in Excel or Google Sheets', steps: ['Set the filters.', 'Press Export CSV, and open the file.'] }
         ],
         notes: [
             { text: 'Returns are taken off the sales on the day they came back, also when the sale was earlier. So a period can be below zero. Sold and Returned then show both parts.' },
             { text: 'Purchases count once they arrived, not when they were ordered.' },
-            { text: 'The value at cost uses the newest delivery of each item. Items that never came in through a purchase order have no cost, and are left out of that total.' },
+            { text: 'Every delivery keeps its own cost, and what came in first goes out first. The value at cost adds up what is left of them, and Cost is the average.' },
+            { text: 'Items without a cost are left out of the value at cost. Fill in Cost per unit on the item to include them.', pages: [['/item', 'canEdit']] },
+            { text: 'Sales of items without a cost are left out of Cost and Profit. Without a known cost shows how much that is.' },
+            { text: 'Something that came back and went in stock again takes its cost off too. Something damaged doesn\'t, so it lowers the profit.' },
+            { text: 'Filling in or correcting a cost also changes the profit of earlier sales.' },
             { text: 'The value at price always uses today\'s price.' },
             { text: 'The screen shows at most 500 rows. The totals and the export have all of them.' },
             { text: 'The filters are in the address, so you can bookmark a report.' }
@@ -278,10 +286,16 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Add an item', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in a name, a SKU, which is your own code for it, and a unit.', 'Fill in Price per unit if you sell it.', 'Leave Has stock off for things you don\'t keep, like services.', 'Fill in Opening stock with how many you have now, and press Submit.'] },
             { title: 'Get a warning before it runs out', needs: 'canEdit', pages: ['/low-stock'], steps: ['Open the item.', 'Fill in Minimum stock and press Save. With less than that, it is on the Low Stock page.'] },
             { title: 'Change a price', needs: 'canEdit', steps: ['Open the item.', 'Change Price per unit and press Save. Earlier sales keep the price they were made with.'] },
+            { title: 'Fill in what an item costs you', needs: 'canEdit', needsCosts: true, steps: ['Open the item.', 'Fill in Cost per unit. The margin is below it.', 'Press Save. It counts for what comes in from then on, and for stock that had no cost yet.'] },
+            { title: 'Correct the cost of stock you have', needs: 'canEdit', needsCosts: true, steps: ['Open the item, and find it in Cost of the stock.', 'Press the pencil, fill in the right cost and press Save. The profit of what was sold from it changes too.'] },
             { title: 'Delete an item', needs: 'canDelete', steps: ['Open the item and press Delete.'] }
         ],
         notes: [
             { text: 'How many you have can\'t be changed here. Add a stock entry instead.', pages: [['/stock', 'canCreate']] },
+            { text: 'What came in first goes out first, at each location. So the stock can have several costs, and Cost of the stock on the item shows them.', needsCosts: true },
+            { text: 'The newest delivery changes Cost per unit by itself. The cost of a purchase order can\'t be corrected here.', needsCosts: true },
+            { text: 'Leave Cost per unit empty when you don\'t know it. 0 means it was free.', needsCosts: true },
+            { text: 'The margin is what is left of the price without tax, after taking off Cost per unit. It is red when the price is below the cost.', needsCosts: true },
             { text: 'Two items can\'t have the same SKU.' },
             { text: 'An item that was bought, sold, moved or corrected can\'t be deleted, because the history needs it.' },
             { text: 'Depending on your role, you see every item or only the ones you added.' }
@@ -300,6 +314,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'Buying, selling, returning, moving and counting stock add their own entries, so don\'t add those again.' },
             { text: 'Stock can\'t go below zero, in any location.' },
+            { text: 'What you add by hand gets the Cost per unit of the item. Stock out takes what came in first.', needsCosts: true },
             { text: 'With more than one location, you also choose where the stock is.' },
             { text: 'The list shows the newest 500 entries.' }
         ],
@@ -351,6 +366,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Items that nobody filled in keep their stock.' },
             { text: 'Don\'t also correct a difference with a stock entry. Finishing the count would correct it again.', pages: [['/stock', 'canCreate']] },
             { text: 'An item can only be in one open count for each location. An item that is added after the start isn\'t in it.' },
+            { text: 'What is found gets the Cost per unit of the item. What is missing is taken from what came in first.', needsCosts: true },
             { text: 'A finished count can\'t be changed.' }
         ],
         related: ['/stock', '/item', '/location']
@@ -408,6 +424,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'Only orders that were placed can be received, not drafts.' },
             { text: 'You can\'t receive more than was ordered.' },
+            { text: 'The stock gets the cost of the purchase order. It also becomes the Cost per unit of the item, unless a newer delivery was recorded already.', needsCosts: true },
             { text: 'A delivery can\'t be changed later.' },
             { text: 'Fix a mistake with a stock entry.', pages: [['/stock', 'canCreate']] }
         ],
