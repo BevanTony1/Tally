@@ -141,7 +141,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
             shiftId: shift?.id ?? null,
             customerId,
             date: today ?? '',
-            lines: lines.map(({ item, unit, option, quantity }) => ({ itemId: item.id, unit, quantity, price: option?.price ?? '' })),
+            lines: lines.map(({ item, unit, option, quantity }) => ({ itemId: item.id, unit, size: option?.size, quantity, price: option?.price ?? '' })),
             total: formatCents(total),
             taxAmount: formatCents(taxAmount),
             paymentMethod: method,

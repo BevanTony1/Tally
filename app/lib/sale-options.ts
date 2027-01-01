@@ -11,7 +11,7 @@ export type PaymentMethod = keyof typeof paymentMethods
 
 export const paymentMethodNames = Object.keys(paymentMethods) as PaymentMethod[]
 
-// What the POS sends. The prices, tax and total are what the cashier saw, to check that they still apply.
+// What the POS sends. The sizes, prices, tax and total are what the cashier saw, to check that they still apply.
 export type Checkout = {
     key: string
     // Who made it, because someone else can sign in from another tab before it is sent
@@ -23,8 +23,8 @@ export type Checkout = {
     // Null for a walk-in
     customerId: number | null
     date: string
-    // The unit isn't there in a checkout that was kept from before an item could have several
-    lines: { itemId: number, unit?: Unit, quantity: string, price: string }[]
+    // The unit and its size aren't there in a checkout that was kept from before an item could have several
+    lines: { itemId: number, unit?: Unit, size?: string, quantity: string, price: string }[]
     total: string
     taxAmount: string
     paymentMethod: PaymentMethod

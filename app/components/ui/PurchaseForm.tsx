@@ -20,7 +20,7 @@ import UnitSelect from './UnitSelect'
 import type { OrderFormState } from '@/app/actions/purchases'
 import { units, type Unit } from '@/app/lib/item-options'
 import { lineAmount, orderTotal, type OrderLineValues, type OrderValues } from '@/app/lib/purchase-options'
-import { sizeText } from '@/app/lib/unit-options'
+import { ownSize, sizeText } from '@/app/lib/unit-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 import { useOrderStatus } from '@/hooks/use-order-status'
@@ -34,7 +34,8 @@ type PurchaseFormProps = {
     suppliers: { id: number, name: string }[]
     items: { id: number, name: string, sku: string, unit: Unit, units: { unit: Unit, size: string }[] }[]
     // The saved draft, or nothing when creating one
-    order?: OrderValues & { id: number, supplier: string }
+    // savedSizes is how many were in each unit when it was saved, which is what receiving uses
+    order?: OrderValues & { id: number, supplier: string, savedSizes: { itemId: string, unit: string, size: string }[] }
     canDelete?: boolean
 }
 
@@ -67,6 +68,15 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
     const changeLine = (index: number, changes: Partial<OrderLineValues>, typingIn?: string) => (
         change({ lines: value.lines.map((line, other) => other === index ? { ...line, ...changes } : line) }, typingIn && `${typingIn}-${index}`)
     )
+    const getSizes = (line: OrderLineValues) => {
+        const item = items.find((item) => String(item.id) === line.itemId)
+        const unit = line.unit || item?.unit
+        const current = item && (unit === item.unit ? ownSize : item.units.find((other) => other.unit === unit)?.size)
+        const saved = order?.savedSizes.find((other) => other.itemId === line.itemId && other.unit === line.unit)?.size
+        return { current, saved, isOutdated: current !== undefined && saved !== undefined && current !== saved }
+    }
+    // Saving takes the sizes of today, so that is useful without changing anything in the form
+    const hasOutdatedSize = value.lines.some((line) => getSizes(line).isOutdated)
     const errorText = (key: keyof OrderValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key]}</p>
 
     // The values live in state, so skip the reset React does after a form is submitted
@@ -88,8 +98,8 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                                 <Button type='button' variant='outline' disabled={isBusy || isChanged} onClick={() => changeStatus('ordered')}>Place order</Button>
                             </>
                         )}
-                        {/* A saved order can only be saved again once something changed */}
-                        <Button type='submit' disabled={isBusy || (Boolean(order) && !isChanged)}>{order ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
+                        {/* A saved order can only be saved again once something changed, here or in the units of its items */}
+                        <Button type='submit' disabled={isBusy || (Boolean(order) && !isChanged && !hasOutdatedSize)}>{order ? (isPending ? 'Saving...' : 'Save') : (isPending ? 'Submitting...' : 'Submit')}</Button>
                     </ButtonGroup>
                 </FormHeader>
                 {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
@@ -136,14 +146,16 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                                     const unit = (line.unit || item?.unit) as Unit | undefined
                                     // The one of the line stays when it was removed from the item meanwhile
                                     const options = item && unit ? [...new Set([item.unit, ...item.units.map((other) => other.unit), unit])] : []
-                                    const size = item?.units.find((other) => other.unit === unit)?.size
+                                    const { current, saved, isOutdated } = getSizes(line)
+                                    const size = saved ?? current
                                     return(
                                         <TableRow key={index}>
                                             <TableIndexCell index={index}/>
                                             <TableCell className='min-w-64'><ItemPicker aria-label={`Item on line ${index + 1}`} items={items} value={line.itemId} onChange={(itemId) => changeLine(index, { itemId, unit: '' })}/></TableCell>
                                             <TableCell className='min-w-32'>
                                                 {item && unit && (options.length > 1 ? <UnitSelect aria-label={`Unit on line ${index + 1}`} options={options} value={unit} onChange={(unit) => changeLine(index, { unit: unit === item.unit ? '' : unit })}/> : units[unit].label)}
-                                                {item && size && unit !== item.unit && <span className='mt-1 block text-xs text-muted-foreground'>{sizeText(size, item.unit)}</span>}
+                                                {item && size && sizeText(size, item.unit) && <span className='mt-1 block text-xs text-muted-foreground'>{sizeText(size, item.unit)}</span>}
+                                                {item && current && isOutdated && <span className='mt-1 block text-xs whitespace-normal text-red-500'>Now {current} {units[item.unit].label}. Press Save to use that.</span>}
                                             </TableCell>
                                             <TableCell><Input aria-label={`Quantity on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0' value={line.quantity} onChange={(event) => changeLine(index, { quantity: event.target.value }, 'quantity')} autoComplete='off' maxLength={14} className='min-w-20'/></TableCell>
                                             <TableCell><Input aria-label={`Cost per unit on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0.00' value={line.cost} onChange={(event) => changeLine(index, { cost: event.target.value }, 'cost')} autoComplete='off' maxLength={13} className='min-w-24'/></TableCell>

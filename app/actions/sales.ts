@@ -28,7 +28,7 @@ const checkoutSchema = z.object({
     customerId: z.int().positive().max(2147483647).nullable().default(null),
     shiftId: z.int().nullable().optional(),
     date: pastDateSchema,
-    lines: z.array(z.object({ itemId: z.int().positive().max(2147483647), unit: z.enum(unitNames).optional(), quantity: quantitySchema, price: amountSchema })).min(1, 'Add at least one item').max(500, 'Too many items for one sale')
+    lines: z.array(z.object({ itemId: z.int().positive().max(2147483647), unit: z.enum(unitNames).optional(), size: z.string().max(20).optional(), quantity: quantitySchema, price: amountSchema })).min(1, 'Add at least one item').max(500, 'Too many items for one sale')
         .refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length),
     total: amountSchema,
     taxAmount: amountSchema,
@@ -102,6 +102,8 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
                 const item = items.find((item) => item.id === line.itemId)
                 const option = !item || line.unit === undefined || line.unit === item.unit ? item && { unit: item.unit, size: ownSize, price: item.price } : itemUnits.find((other) => other.itemId === item.id && other.unit === line.unit)
                 if(!item || !option || option.price === null || toCents(option.price) !== toCents(line.price)) throw new SaleError(changedMessage)
+                // A box that holds more or less than the cashier saw takes something else from the stock, also for the same price
+                if(line.size !== undefined && toThousandths(option.size) !== toThousandths(line.size)) throw new SaleError(changedMessage)
                 const ownQuantity = toOwnQuantity(line.quantity, option.size)
                 if(ownQuantity === null) throw new SaleError(`${item.name}: ${inexactMessage(line.quantity, option.unit, item.unit)}`)
                 return { ...item, unit: option.unit, unitSize: option.size, price: option.price, quantity: line.quantity, ownQuantity, cents: lineCents(line.quantity, option.price)! }

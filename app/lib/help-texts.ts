@@ -313,7 +313,8 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Leave Cost per unit empty when you don\'t know it. 0 means it was free.', needsCosts: true },
             { text: 'The margin is what is left of the price without tax, after taking off Cost per unit. It is red when the price is below the cost.', needsCosts: true },
             { text: 'Stock is always counted in the Unit of the item, also when you buy or sell it in another one. So 2 boxes of 12 are 24 pieces.' },
-            { text: 'Changing how many are in one only counts for new orders and sales. Save a draft order again to use the new number.', needs: 'canEdit' },
+            { text: 'Changing how many are in one only counts for new orders and sales.', needs: 'canEdit' },
+            { text: 'A draft order keeps the number it was saved with. Open it and press Save to use the new one.', pages: [['/purchase', 'canEdit']] },
             { text: 'To change the Unit of an item that has other units, remove those first.', needs: 'canEdit' },
             { text: 'Two items can\'t have the same SKU.' },
             { text: 'An import only adds new items. A row with a SKU that is already there is skipped, and that item stays as it is.', needs: 'canCreate' },
@@ -433,6 +434,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'An order doesn\'t add stock. Only receiving it does.' },
             { text: 'Each item can be in an order once, so in one unit.' },
             { text: 'Draft can still be changed, Ordered is on its way, Partly received still misses something, and Received is complete.' },
+            { text: 'A draft keeps how many are in a unit, like a box of 12, from when it was saved. If that changed on the item, the line shows the new number, and Save uses it.', needs: 'canEdit' },
             { text: 'Only a draft can be deleted.', needs: 'canDelete' },
             { text: 'The dashboard can show the open orders and what they still cost. An administrator adds that with Edit dashboard.' }
         ],
