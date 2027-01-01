@@ -25,8 +25,8 @@ type PaymentFormProps = {
 }
 
 type NewPaymentFormProps = PaymentFormProps & {
-    // Of the last payment this user added to the bill
-    latestKey: string | undefined
+    // Of the payments this user added to the bill
+    usedKeys: string[]
 }
 
 // The amount is null while it wasn't typed. Then it is what is left.
@@ -35,8 +35,8 @@ type Draft = Omit<PaymentValues, 'amount'> & { amount: string | null }
 const methodItems = billPaymentMethodNames.map((name) => ({ value: name, label: billPaymentMethods[name].label }))
 
 // Only records a payment, the app doesn't send any money
-export default function NewPaymentForm({ paymentKey, latestKey, ...props }: NewPaymentFormProps){
-    const { key, round } = useFormRound(paymentKey, latestKey)
+export default function NewPaymentForm({ paymentKey, usedKeys, ...props }: NewPaymentFormProps){
+    const { key, round } = useFormRound(paymentKey, usedKeys)
     return <PaymentForm key={round} paymentKey={key} {...props}/>
 }
 

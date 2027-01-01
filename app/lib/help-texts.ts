@@ -119,7 +119,8 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'Everyone has the same sections in the same order, but only sees those of pages their role can open.' },
             { text: 'Lists that can be shown are Todo, Items, Low Stock and the lists you made yourself.', pages: ['/page', '/todo', '/item', '/low-stock'] },
-            { text: 'Figures that can be shown are Today\'s sales, Best sellers, Stock value, Open purchase orders and Bills to pay. The first three are for roles with Reports, Open purchase orders for roles with Purchase Orders, and Bills to pay for roles with Supplier Bills.', pages: ['/page', '/report', '/purchase', '/bill'] },
+            { text: 'Figures that can be shown are Today\'s sales, Best sellers, Stock value and Open purchase orders. The first three are for roles with Reports, and the last one for roles with Purchase Orders.', pages: ['/page', '/report', '/purchase'] },
+            { text: 'Bills to pay can be shown too, for roles with Supplier Bills.', pages: ['/page', '/bill'] },
             { text: 'Today\'s sales, Best sellers and Stock value are the same numbers as in Reports. So returns are taken off on the day they came back, and tax that is added on top isn\'t in them.', pages: ['/report'] },
             { text: 'Best sellers are the 10 items that brought in the most money. The period you choose is only for you, and is remembered on this device.', pages: ['/report'] },
             { text: 'Today\'s sales has bars for the last 7 days. In the lowest size it only has the numbers.', pages: ['/report'] },
@@ -460,13 +461,14 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'A bill is overdue from the day after its due date, until all of it is paid. The date is red then.' },
             { text: 'Above the list it says how many deliveries have no bill yet.' },
             { text: 'A delivery can be on one bill only. All deliveries on a bill are from the same supplier.' },
-            { text: 'The supplier and the deliveries of a bill can\'t be changed. Delete it and add it again for that.', needs: 'canDelete' },
+            { text: 'The supplier and the deliveries of a bill can\'t be changed.' },
+            { text: 'To change those, delete the bill and add it again. That only works without payments on it.', needs: 'canDelete', pages: [['/bill', 'canCreate']] },
             { text: 'You can\'t pay more than what is left, and the amount of a bill can\'t be less than what was paid.', needs: 'canEdit' },
             { text: 'The amount of a bill doesn\'t change what your stock cost. That comes from the purchase order.' },
             { text: 'Cash from a drawer isn\'t taken off the shift by itself. Add it there with Cash in or out.', pages: [['/shift', 'canCreate']] },
             { text: 'With payment terms on the supplier, the due date is filled in.', pages: ['/supplier'] },
             { text: 'The dashboard can show what is left to pay. An administrator adds that with Edit dashboard.' },
-            { text: 'The list shows 500 bills: first the ones to pay, and then the newest paid ones.' }
+            { text: 'The list has all bills to pay, and after that the 500 newest paid ones.' }
         ],
         related: ['/receiving', '/supplier', '/purchase']
     },

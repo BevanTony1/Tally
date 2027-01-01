@@ -48,7 +48,7 @@ export default function BillList({ bills, hasMore, unbilledCount, canCreate }: B
     const [filter, setFilter] = useState<Filter>('all')
     const filteredBills = filter === 'all' ? bills : bills.filter((bill) => filter === 'overdue' ? isOverdue(bill, today) : billStatus(bill) === filter)
     const { results, search } = useTableSearch(filteredBills, getSearchColumns(showAmount, today))
-    // The search and the filter only see the loaded bills, so another one can still match
+    // The search and the filter only see the loaded bills, so an older paid one can still match
     const scope = hasMore ? `None of these ${bills.length} bills` : 'No bills'
 
     return(
@@ -111,7 +111,7 @@ export default function BillList({ bills, hasMore, unbilledCount, canCreate }: B
                     </TableBody>
                 </Table>
             </TableCard>
-            {hasMore && <p className='text-sm text-muted-foreground'>These are {bills.length} bills. The ones to pay go first, by due date, and then the newest paid ones.</p>}
+            {hasMore && <p className='text-sm text-muted-foreground'>These are all bills to pay, by due date, and after that the newest paid ones.</p>}
         </div>
     )
 }

@@ -32,7 +32,7 @@ export type NewBillValues = BillValues & {
 
 type FormErrors<T> = { [Key in keyof T]?: string }
 
-export type BillFormState = { message?: string, errors?: FormErrors<BillValues>, inputs: BillValues } | null
+export type BillFormState = { success?: boolean, message?: string, errors?: FormErrors<BillValues>, inputs: BillValues } | null
 export type NewBillFormState = { message?: string, errors?: FormErrors<NewBillValues>, inputs: NewBillValues } | null
 
 const billFields = {
@@ -166,7 +166,7 @@ export async function saveBill(billId: number, prevState: BillFormState, formDat
     revalidatePath('/', 'layout')
     if(problem) return { ...problem, inputs }
     await setToast('Bill saved')
-    redirect(`${billRoute}/${parsedId.data}`)
+    return { success: true, inputs }
 }
 
 // Its deliveries have no bill again after this

@@ -568,12 +568,17 @@ const billColumns = {
     amount: billTable.amount, paid: sql<string>`${billPaid}::text`, createdBy: userTable.name
 }
 
-// The ones that still have to be paid go first, by when they are due. After that the newest ones.
-export const getBills = cache(async(limit: number) => {
+// All that still have to be paid, by when they are due, so none of them is ever missing. After that the newest paid ones, up to the limit.
+export const getBills = cache(async(paidLimit: number) => {
     await verifyPageAccess(billRoute)
     const isOpen = sql`${billTable.amount} > ${billPaid}`
-    return db.select(billColumns).from(billTable).innerJoin(supplierTable, eq(billTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(billTable.createdById, userTable.id))
-        .orderBy(sql`${isOpen} desc`, sql`case when ${isOpen} then ${billTable.dueDate} end`, sql`case when ${isOpen} then ${billTable.id} end`, desc(billTable.id)).limit(limit)
+    // Both from the same moment, so a payment in between can't leave a bill out
+    return db.transaction(async (tx) => {
+        const select = () => tx.select(billColumns).from(billTable).innerJoin(supplierTable, eq(billTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(billTable.createdById, userTable.id))
+        const open = await select().where(isOpen).orderBy(asc(billTable.dueDate), asc(billTable.id))
+        const paid = await select().where(sql`not ${isOpen}`).orderBy(desc(billTable.id)).limit(paidLimit)
+        return { open, paid }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 })
 
 // The bills that still have to be paid, the ones that are due first at the top. today is the day of the user.
@@ -598,15 +603,16 @@ const billReceiptColumns = { id: receiptTable.id, orderId: receiptTable.orderId,
 
 export const getBill = cache(async(billId: number) => {
     await verifyPageAccess(billRoute)
-    const [bill] = await db.select({ ...billColumns, note: billTable.note, updatedAt: billTable.updatedAt }).from(billTable)
-        .innerJoin(supplierTable, eq(billTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(billTable.createdById, userTable.id)).where(eq(billTable.id, billId)).limit(1)
-    if(!bill) return undefined
-    const [receipts, payments] = await Promise.all([
-        db.select(billReceiptColumns).from(billReceiptTable).innerJoin(receiptTable, eq(billReceiptTable.receiptId, receiptTable.id)).where(eq(billReceiptTable.billId, billId)).orderBy(asc(receiptTable.id)),
-        db.select({ id: billPaymentTable.id, date: billPaymentTable.date, amount: billPaymentTable.amount, method: billPaymentTable.method, note: billPaymentTable.note, createdBy: userTable.name })
+    // All from the same moment, so what was paid always matches the payments
+    return db.transaction(async (tx) => {
+        const [bill] = await tx.select({ ...billColumns, note: billTable.note, updatedAt: billTable.updatedAt }).from(billTable)
+            .innerJoin(supplierTable, eq(billTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(billTable.createdById, userTable.id)).where(eq(billTable.id, billId)).limit(1)
+        if(!bill) return undefined
+        const receipts = await tx.select(billReceiptColumns).from(billReceiptTable).innerJoin(receiptTable, eq(billReceiptTable.receiptId, receiptTable.id)).where(eq(billReceiptTable.billId, billId)).orderBy(asc(receiptTable.id))
+        const payments = await tx.select({ id: billPaymentTable.id, date: billPaymentTable.date, amount: billPaymentTable.amount, method: billPaymentTable.method, note: billPaymentTable.note, createdBy: userTable.name })
             .from(billPaymentTable).leftJoin(userTable, eq(billPaymentTable.createdById, userTable.id)).where(eq(billPaymentTable.billId, billId)).orderBy(asc(billPaymentTable.id))
-    ])
-    return { ...bill, receipts, payments }
+        return { ...bill, receipts, payments }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 })
 
 const isUnbilled = sql`not exists (select 1 from ${billReceiptTable} b where b.receipt_id = "receipts"."id")`
@@ -631,18 +637,17 @@ export const getUnbilledReceipts = cache(async() => {
     return [...suppliers.values()]
 })
 
-// The keys of what this user added last, so a form knows that it was saved
-export const getLatestBillKey = cache(async() => {
+// The keys of what this user added, so a form knows that it was saved
+export const getRecentBillKeys = cache(async() => {
     const { userId } = await verifyPageAccess(billRoute)
-    const [bill] = await db.select({ key: billTable.billKey }).from(billTable).where(eq(billTable.createdById, userId)).orderBy(desc(billTable.id)).limit(1)
-    return bill?.key
+    const bills = await db.select({ key: billTable.billKey }).from(billTable).where(eq(billTable.createdById, userId)).orderBy(desc(billTable.id)).limit(50)
+    return bills.map(({ key }) => key)
 })
 
-export const getLatestPaymentKey = cache(async(billId: number) => {
+export const getPaymentKeys = cache(async(billId: number) => {
     const { userId } = await verifyPageAccess(billRoute)
-    const [payment] = await db.select({ key: billPaymentTable.paymentKey }).from(billPaymentTable)
-        .where(and(eq(billPaymentTable.billId, billId), eq(billPaymentTable.createdById, userId))).orderBy(desc(billPaymentTable.id)).limit(1)
-    return payment?.key
+    const payments = await db.select({ key: billPaymentTable.paymentKey }).from(billPaymentTable).where(and(eq(billPaymentTable.billId, billId), eq(billPaymentTable.createdById, userId)))
+    return payments.map(({ key }) => key)
 })
 
 // Everything the POS can sell, by name. Also the items without a price, so it is clear why those are missing.

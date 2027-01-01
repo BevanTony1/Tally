@@ -99,8 +99,8 @@ export async function getReceiptList(){
 }
 
 export async function getBillList(){
-    const [bills, unbilledCount, access] = await Promise.all([getBills(historyLimit + 1), getUnbilledCount(), getPageAccess(billRoute)])
-    return { bills: bills.slice(0, historyLimit), hasMore: bills.length > historyLimit, unbilledCount, canCreate: access?.canCreate ?? false }
+    const [{ open, paid }, unbilledCount, access] = await Promise.all([getBills(historyLimit + 1), getUnbilledCount(), getPageAccess(billRoute)])
+    return { bills: [...open, ...paid.slice(0, historyLimit)], hasMore: paid.length > historyLimit, unbilledCount, canCreate: access?.canCreate ?? false }
 }
 
 export async function getCustomerList(){

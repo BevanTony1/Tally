@@ -21,18 +21,25 @@ type BillEditFormProps = {
         id: number, supplier: string, paid: string, createdBy: string | null
         receipts: { id: number, orderId: number, date: string, note: string, amount: string }[]
     }
+    // Another one after every save, also by someone else
+    version: number
     // Not while it has payments
     canDelete: boolean
     canOpenReceipts: boolean
 }
 
-export default function BillEditForm({ action: saveAction, bill, canDelete, canOpenReceipts }: BillEditFormProps){
+export default function BillEditForm({ action: saveAction, bill, version, canDelete, canOpenReceipts }: BillEditFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
+    // What the form started with
+    const [start, setStart] = useState<{ round: number, version: number, data: BillFormState }>({ round: 0, version, data: null })
     const { value, previous, isChanged, change, undo, reset } = useFormHistory<BillValues>({
         saved: { number: bill.number, billDate: bill.billDate, dueDate: bill.dueDate, amount: bill.amount, note: bill.note },
         // Without JavaScript the page reloads, so what was typed comes back from the server
-        initial: data?.inputs
+        initial: data?.success ? undefined : data?.inputs,
+        version: start.round
     })
+    // Starts over once this form was saved. What someone else saved only shows when nothing was changed here, so nobody loses what they typed.
+    if((data?.success && data !== start.data) || (!isChanged && version !== start.version)) setStart({ round: start.round + 1, version, data })
 
     // The errors are about what was submitted, so they go too
     const [dismissedData, setDismissedData] = useState<typeof data>(null)

@@ -33,8 +33,8 @@ type BillFormProps = {
 }
 
 type NewBillFormProps = BillFormProps & {
-    // Of the last bill this user added
-    latestKey: string | undefined
+    // Of the bills this user added. Several, because another tab can add one at the same moment.
+    usedKeys: string[]
 }
 
 // Null while it wasn't typed or picked. Then it follows from the supplier and the deliveries.
@@ -43,8 +43,8 @@ type Draft = Omit<NewBillValues, 'amount' | 'dueDate'> & { amount: string | null
 const countText = (count: number) => count === 1 ? '1 delivery' : `${count} deliveries`
 
 // Adds a bill. What can be changed later is in BillEditForm.
-export default function NewBillForm({ billKey, latestKey, ...props }: NewBillFormProps){
-    const { key, round } = useFormRound(billKey, latestKey)
+export default function NewBillForm({ billKey, usedKeys, ...props }: NewBillFormProps){
+    const { key, round } = useFormRound(billKey, usedKeys)
     return <BillForm key={`${round}-${props.receiptId}`} billKey={key} {...props}/>
 }
 
