@@ -29,6 +29,9 @@ export const maxImportBytes = 900_000
 // What a cell with a date becomes. Excel makes dates of codes like 1-2, and then the code is gone.
 export const dateMark = '#DATE!'
 
+// Like #N/A, when a formula in the spreadsheet didn't work
+export const formulaError = /^#(N\/A|REF!|VALUE!|DIV\/0!|NAME\?|NUM!|NULL!|SPILL!|CALC!|GETTING_DATA|FIELD!|BLOCKED!|CONNECT!|UNKNOWN!|EXTERNAL!|BUSY!|PYTHON!)$/
+
 // The cells are in the order of the columns. The row is its number in the spreadsheet.
 export type ImportData = { columns: ImportColumn[], rows: { row: number, cells: string[] }[] }
 
@@ -43,18 +46,23 @@ export const importStatuses = {
 // In the same order as the rows, with what is wrong
 export type ImportResult = { status: ImportStatus, problems: string[] }
 
-// Small letters without anything between brackets, so "Price (PHP)" is also the price
-const simplify = (text: string) => text.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+// Small letters without anything between brackets, so "Price (PHP)" is also the price. Stops at every bracket, or a text with
+// thousands of them would take seconds.
+const simplify = (text: string) => text.toLowerCase().replace(/\([^()]*\)/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
-export const findImportColumn = (heading: string) => importColumnNames.find((name) => [importColumns[name].label, ...importColumns[name].others].some((label) => simplify(label) === simplify(heading)))
+const columnsByLabel = new Map(importColumnNames.flatMap((name) => [importColumns[name].label, ...importColumns[name].others].map((label) => [simplify(label), name] as const)))
+
+export const findImportColumn = (heading: string) => columnsByLabel.get(simplify(heading))
 
 const otherUnits: Record<Unit, string[]> = {
     piece: ['pieces', 'pc', 'pcs'], box: ['boxes'], pack: ['packs'], kg: ['kilograms', 'kilo', 'kilos'], g: ['grams'],
     liter: ['liters', 'litre', 'litres', 'l'], ml: ['milliliters', 'millilitre', 'millilitres'], meter: ['meters', 'metre', 'metres', 'm'], hour: ['hours', 'hr', 'hrs']
 }
 
+const unitsByLabel = new Map(unitNames.flatMap((name) => [name, units[name].label, ...otherUnits[name]].map((label) => [simplify(label), name] as const)))
+
 // Takes what is saved, like kg, and what the screens show, like Kilogram (kg)
-export const findUnit = (text: string) => unitNames.find((name) => [name, units[name].label, ...otherUnits[name]].some((unit) => simplify(unit) === simplify(text)))
+export const findUnit = (text: string) => unitsByLabel.get(simplify(text))
 
 // Undefined when it is neither
 export function parseYesNo(text: string){

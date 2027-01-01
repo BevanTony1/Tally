@@ -1,4 +1,4 @@
-import { dateMark, findImportColumn, importColumns, maxImportBytes, maxImportRows, type ImportColumn, type ImportData } from './import-options'
+import { dateMark, findImportColumn, formulaError, importColumns, maxImportBytes, maxImportRows, type ImportColumn, type ImportData } from './import-options'
 
 // Turns a CSV or Excel file into rows of text, in the browser
 
@@ -98,7 +98,9 @@ function showFormulaErrors(sheet: string){
         const type = /\st=["'](\w+)["']/.exec(attributes)?.[1] ?? 'n'
         const isUncalculated = type === 'n' && /<(?:\w+:)?f[\s/>]/.test(content) && !/<(?:\w+:)?v[^>]*>[^<]/.test(content)
         if(type !== 'e' && !isUncalculated) return cell
-        const error = type === 'e' ? /<(?:\w+:)?v[^>]*>([^<]*)/.exec(content)?.[1] || '#VALUE!' : '#VALUE!'
+        const saved = /<(?:\w+:)?v[^>]*>([^<]*)/.exec(content)?.[1] ?? ''
+        // Any other error gets a name that is recognized later
+        const error = formulaError.test(saved) ? saved : '#VALUE!'
         return `<${tag}${attributes.replace(/\st=["']\w+["']/, '')} t="inlineStr"><is><t>${error}</t></is></${tag}>`
     })
 }

@@ -7,7 +7,7 @@ import { inArray } from 'drizzle-orm'
 import { db } from '@/db/index'
 import { itemTable } from '@/db/schema'
 import { verifyPageAccess } from '@/app/lib/dal'
-import { dateMark, findUnit, importColumnNames, importColumns, maxImportRows, parseYesNo, type ImportColumn, type ImportData, type ImportResult } from '@/app/lib/import-options'
+import { dateMark, findUnit, formulaError, importColumnNames, importColumns, maxImportRows, parseYesNo, type ImportColumn, type ImportData, type ImportResult } from '@/app/lib/import-options'
 import { defaultUnit, unitNames, units } from '@/app/lib/item-options'
 import { itemSchema } from '@/app/lib/item-schema'
 import { locationIdSchema } from '@/app/lib/location-options'
@@ -22,8 +22,6 @@ const importSchema = z.object({
     rows: z.array(z.object({ row: z.int().positive(), cells: z.array(z.string().refine((cell) => !cell.includes('\0'))).max(importColumnNames.length) })).min(1).max(maxImportRows)
 })
 
-// Like #N/A, when a formula in the spreadsheet didn't work
-const formulaError = /^#(N\/A|REF!|VALUE!|DIV\/0!|NAME\?|NUM!|NULL!|SPILL!|CALC!)$/
 // Like 4.80001E+12, what is left of a long number. The plus keeps a code like 12E3 out of it.
 const brokenCode = /^\d(\.\d+)?E\+\d+$/i
 
@@ -35,7 +33,7 @@ function readRow(columns: ImportColumn[], cells: string[], canSeeCosts: boolean)
     const get = (name: ImportColumn) => {
         const cell = (cells[columns.indexOf(name)] ?? '').trim()
         // Only a description has more than one line
-        return name === 'description' ? cell.replaceAll('\r\n', '\n') : cell.replace(/\s*[\r\n\t]\s*/g, ' ')
+        return name === 'description' ? cell.replaceAll('\r\n', '\n') : cell.replace(/\s+/g, (space) => /[\r\n\t]/.test(space) ? ' ' : space)
     }
     const used = columns.filter((name) => name !== 'cost' || canSeeCosts)
     const broken = used.filter((name) => {
@@ -141,7 +139,7 @@ export async function importItems(data: ImportData, locationId: string, today: s
         if(!(error instanceof StockError)) throw error
         // The locations on the screen can be out of date
         revalidatePath('/', 'layout')
-        return { message: error.message }
+        return { message: error.message, results }
     }
     if(added === 0) return { message: 'Nothing was imported, because all these items are already there.', results: (await checkRows(parsedData.data, canSeeCosts)).results }
 
