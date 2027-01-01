@@ -6,7 +6,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { cashMovementTable, shiftTable } from '@/db/schema'
-import { formatAmount, formatCents, toCents } from '@/app/lib/amounts'
+import { amountSchema, positiveAmountSchema } from '@/app/lib/amount-schema'
+import { formatAmount } from '@/app/lib/amounts'
 import { getCompany } from '@/app/lib/company'
 import { verifyPageAccess, visibleShift } from '@/app/lib/dal'
 import { locationIdSchema } from '@/app/lib/location-options'
@@ -17,9 +18,6 @@ import { StockError } from '@/app/lib/stock'
 import { setToast } from '@/app/lib/toast'
 
 const idSchema = z.int().positive().max(2147483647)
-
-// Saved with two decimals, however it was typed
-const amountSchema = (emptyMessage: string) => z.string().trim().min(1, emptyMessage).regex(/^\d{1,12}(\.\d{1,2})?$/, 'Must be a number like 500 or 500.50').transform((amount) => formatCents(toCents(amount)!))
 
 const goneMessage = 'This shift no longer exists'
 const outdatedMessage = 'Could not save. Reload the page and try again.'
@@ -103,7 +101,7 @@ export type CashFormState = {
 const cashSchema = z.object({
     movementKey: z.uuid(),
     direction: z.enum(['in', 'out']),
-    amount: amountSchema('Amount is required').refine((amount) => Number(amount) > 0, 'Amount must be more than 0'),
+    amount: positiveAmountSchema,
     reason: z.string().trim().min(1, 'Reason is required').max(255, 'Reason is too long')
 })
 

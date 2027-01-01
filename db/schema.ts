@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import type { BillPaymentMethod } from '@/app/lib/bill-options'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Unit } from '@/app/lib/item-options'
 import type { RecordScope } from '@/app/lib/page-access'
@@ -161,6 +162,8 @@ export const supplierTable = pgTable('suppliers', {
     phone: varchar({ length: 50 }).notNull().default(''),
     email: varchar({ length: 255 }).notNull().default(''),
     address: text().notNull().default(''),
+    // How many days after the date of a bill it has to be paid, to fill in the due date. Empty without an agreement.
+    paymentTerms: integer('payment_terms'),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
@@ -208,6 +211,49 @@ export const receiptLineTable = pgTable('receipt_lines', {
     quantity: numeric({ precision: 14, scale: 3 }).notNull(),
     ...timestamps,
 }, (table) => [primaryKey({ columns: [table.receiptId, table.orderLineId] }), index().on(table.orderLineId)])
+
+// What a supplier wants to be paid for one or more deliveries. What is left and whether it is paid follow from the payments.
+export const billTable = pgTable('supplier_bills', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't add two
+    billKey: uuid('bill_key').notNull().unique(),
+    supplierId: integer('supplier_id').notNull().references(() => supplierTable.id),
+    // The number the supplier gave it, can be empty
+    number: varchar({ length: 100 }).notNull().default(''),
+    billDate: date('bill_date', { mode: 'string' }).notNull(),
+    dueDate: date('due_date', { mode: 'string' }).notNull(),
+    // What is on the bill. Can differ from what the deliveries cost, for example for shipping.
+    amount: numeric({ precision: 14, scale: 2 }).notNull(),
+    note: text().notNull().default(''),
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [
+    // So the same bill isn't added twice
+    uniqueIndex('supplier_bills_number').on(table.supplierId, sql`lower(${table.number})`).where(sql`${table.number} <> ''`),
+    index().on(table.createdById)
+])
+
+// The deliveries a bill is for. Each one can be on one bill.
+export const billReceiptTable = pgTable('bill_receipts', {
+    receiptId: integer('receipt_id').primaryKey().references(() => receiptTable.id),
+    billId: integer('bill_id').notNull().references(() => billTable.id, { onDelete: 'cascade' }),
+    ...timestamps,
+}, (table) => [index().on(table.billId)])
+
+// A bill with payments can't be deleted
+export const billPaymentTable = pgTable('bill_payments', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't pay twice
+    paymentKey: uuid('payment_key').notNull().unique(),
+    billId: integer('bill_id').notNull().references(() => billTable.id),
+    date: date({ mode: 'string' }).notNull(),
+    amount: numeric({ precision: 14, scale: 2 }).notNull(),
+    method: varchar({ length: 50 }).$type<BillPaymentMethod>().notNull(),
+    // Like the number of the check
+    note: varchar({ length: 255 }).notNull().default(''),
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.billId), index().on(table.createdById)])
 
 // Where stock is, like a store or a warehouse. There is always at least one, the migration adds the first.
 export const locationTable = pgTable('locations', {

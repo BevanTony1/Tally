@@ -14,7 +14,7 @@ async function EditSupplierContent({ params }: { params: Promise<{ id: string }>
     const { id } = await params
     const saved = /^[1-9]\d{0,8}$/.test(id) ? await getSupplier(Number(id)) : undefined
     if(!saved) notFound()
-    const { updatedAt, ...supplier } = saved
+    const { updatedAt, paymentTerms, ...supplier } = saved
     if(!access.canEdit){
         return(
             <FormCard>
@@ -24,6 +24,7 @@ async function EditSupplierContent({ params }: { params: Promise<{ id: string }>
                     { label: 'Contact person', text: supplier.contactPerson },
                     { label: 'Phone', text: supplier.phone },
                     { label: 'Email', text: supplier.email },
+                    { label: 'Payment terms in days', text: paymentTerms === null ? '' : String(paymentTerms) },
                     { label: 'Address', text: supplier.address },
                     { label: 'Added by', text: supplier.createdBy }
                 ]}/>
@@ -31,7 +32,7 @@ async function EditSupplierContent({ params }: { params: Promise<{ id: string }>
         )
     }
     // The key starts a fresh form once something was saved
-    return <SupplierForm key={`${supplier.id}-${updatedAt.getTime()}`} action={saveSupplier.bind(null, supplier.id)} supplier={supplier} canDelete={access.canDelete}/>
+    return <SupplierForm key={`${supplier.id}-${updatedAt.getTime()}`} action={saveSupplier.bind(null, supplier.id)} supplier={{ ...supplier, paymentTerms: paymentTerms === null ? '' : String(paymentTerms) }} canDelete={access.canDelete}/>
 }
 
 export default function EditSupplier({ params }: PageProps<'/supplier/[id]'>){

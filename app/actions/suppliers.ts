@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { supplierTable } from '@/db/schema'
+import { maxPaymentTerms } from '@/app/lib/bill-options'
 import { verifyPageAccess } from '@/app/lib/dal'
 import { isForeignKeyViolation } from '@/app/lib/db-errors'
 import { setToast } from '@/app/lib/toast'
@@ -17,10 +18,12 @@ const supplierSchema = z.object({
     contactPerson: z.string().trim().max(255, 'Contact person is too long'),
     phone: z.string().trim().max(50, 'Phone is too long'),
     email: z.string().trim().max(255, 'Email is too long').refine((email) => email === '' || z.email().safeParse(email).success, 'Email must look like name@example.com'),
-    address: z.string().trim().max(1000, 'Address is too long')
+    address: z.string().trim().max(1000, 'Address is too long'),
+    paymentTerms: z.string().trim().regex(/^\d{0,3}$/, 'Payment terms must be a whole number of days, like 30').transform((days) => days === '' ? null : Number(days))
+        .refine((days) => days === null || days <= maxPaymentTerms, `Payment terms can be ${maxPaymentTerms} days at most`)
 })
 
-export type SupplierValues = { name: string, contactPerson: string, phone: string, email: string, address: string }
+export type SupplierValues = { name: string, contactPerson: string, phone: string, email: string, address: string, paymentTerms: string }
 
 export type SupplierFormState = {
     message?: string
@@ -38,7 +41,8 @@ export async function saveSupplier(supplierId: number | null, prevState: Supplie
         phone: String(formData.get('phone') ?? ''),
         email: String(formData.get('email') ?? ''),
         // Forms send line breaks as \r\n
-        address: String(formData.get('address') ?? '').replaceAll('\r\n', '\n')
+        address: String(formData.get('address') ?? '').replaceAll('\r\n', '\n'),
+        paymentTerms: String(formData.get('paymentTerms') ?? '')
     }
     const parsedId = idSchema.nullable().safeParse(supplierId)
     if(!parsedId.success){

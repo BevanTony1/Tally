@@ -1,0 +1,1098 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1500695b-5f37-4b85-bf8a-58b57fe4c8dd",
+  "prevIds": [
+    "6017fd71-541d-4490-9173-a42eeed486c8"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill_payments"
+      ],
+      "writes": [
+        "s|tbl|public.bill_payments",
+        "n|tbl|public.bill_payments",
+        "e|tbl|public.bill_payments",
+        "n|rel|public.bill_payments",
+        "n|type|public.bill_payments",
+        "n|rel|public.bill_payments_pkey",
+        "n|rel|public.bill_payments_payment_key_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill_receipts"
+      ],
+      "writes": [
+        "s|tbl|public.bill_receipts",
+        "n|tbl|public.bill_receipts",
+        "e|tbl|public.bill_receipts",
+        "n|rel|public.bill_receipts",
+        "n|type|public.bill_receipts",
+        "n|rel|public.bill_receipts_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "supplier_bills"
+      ],
+      "writes": [
+        "s|tbl|public.supplier_bills",
+        "n|tbl|public.supplier_bills",
+        "e|tbl|public.supplier_bills",
+        "n|rel|public.supplier_bills",
+        "n|type|public.supplier_bills",
+        "n|rel|public.supplier_bills_pkey",
+        "n|rel|public.supplier_bills_bill_key_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "suppliers",
+        "payment_terms"
+      ],
+      "writes": [
+        "s|col|public.suppliers.payment_terms",
+        "n|col|public.suppliers.payment_terms",
+        "e|col|public.suppliers.payment_terms"
+      ],
+      "reads": [
+        "n|tbl|public.suppliers",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bill_payments",
+        "bill_payments_bill_id_index"
+      ],
+      "writes": [
+        "s|idx|public.bill_payments_bill_id_index",
+        "n|idx|public.bill_payments_bill_id_index",
+        "e|idx|public.bill_payments_bill_id_index",
+        "n|rel|public.bill_payments_bill_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.bill_payments",
+        "n|sch|public",
+        "n|col|public.bill_payments.bill_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bill_payments",
+        "bill_payments_created_by_id_index"
+      ],
+      "writes": [
+        "s|idx|public.bill_payments_created_by_id_index",
+        "n|idx|public.bill_payments_created_by_id_index",
+        "e|idx|public.bill_payments_created_by_id_index",
+        "n|rel|public.bill_payments_created_by_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.bill_payments",
+        "n|sch|public",
+        "n|col|public.bill_payments.created_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bill_receipts",
+        "bill_receipts_bill_id_index"
+      ],
+      "writes": [
+        "s|idx|public.bill_receipts_bill_id_index",
+        "n|idx|public.bill_receipts_bill_id_index",
+        "e|idx|public.bill_receipts_bill_id_index",
+        "n|rel|public.bill_receipts_bill_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.bill_receipts",
+        "n|sch|public",
+        "n|col|public.bill_receipts.bill_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "supplier_bills",
+        "supplier_bills_number"
+      ],
+      "writes": [
+        "s|idx|public.supplier_bills_number",
+        "n|idx|public.supplier_bills_number",
+        "e|idx|public.supplier_bills_number",
+        "n|rel|public.supplier_bills_number"
+      ],
+      "reads": [
+        "n|tbl|public.supplier_bills",
+        "n|sch|public",
+        "n|col|public.supplier_bills.supplier_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "supplier_bills",
+        "supplier_bills_created_by_id_index"
+      ],
+      "writes": [
+        "s|idx|public.supplier_bills_created_by_id_index",
+        "n|idx|public.supplier_bills_created_by_id_index",
+        "e|idx|public.supplier_bills_created_by_id_index",
+        "n|rel|public.supplier_bills_created_by_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.supplier_bills",
+        "n|sch|public",
+        "n|col|public.supplier_bills.created_by_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill_payments"
+      ],
+      "writes": [
+        "s|fk|public.bill_payments.bill_payments_bill_id_supplier_bills_id_fkey",
+        "n|fk|public.bill_payments.bill_payments_bill_id_supplier_bills_id_fkey",
+        "e|fk|public.bill_payments.bill_payments_bill_id_supplier_bills_id_fkey",
+        "n|con|public.bill_payments.bill_payments_bill_id_supplier_bills_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill_payments",
+        "n|sch|public",
+        "n|tbl|public.supplier_bills",
+        "n|sch|public",
+        "n|col|public.bill_payments.bill_id",
+        "n|col|public.supplier_bills.id",
+        "e|uniqueness|public.supplier_bills.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill_payments"
+      ],
+      "writes": [
+        "s|fk|public.bill_payments.bill_payments_created_by_id_users_id_fkey",
+        "n|fk|public.bill_payments.bill_payments_created_by_id_users_id_fkey",
+        "e|fk|public.bill_payments.bill_payments_created_by_id_users_id_fkey",
+        "n|con|public.bill_payments.bill_payments_created_by_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill_payments",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.bill_payments.created_by_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill_receipts"
+      ],
+      "writes": [
+        "s|fk|public.bill_receipts.bill_receipts_receipt_id_receipts_id_fkey",
+        "n|fk|public.bill_receipts.bill_receipts_receipt_id_receipts_id_fkey",
+        "e|fk|public.bill_receipts.bill_receipts_receipt_id_receipts_id_fkey",
+        "n|con|public.bill_receipts.bill_receipts_receipt_id_receipts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill_receipts",
+        "n|sch|public",
+        "n|tbl|public.receipts",
+        "n|sch|public",
+        "n|col|public.bill_receipts.receipt_id",
+        "n|col|public.receipts.id",
+        "e|uniqueness|public.receipts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill_receipts"
+      ],
+      "writes": [
+        "s|fk|public.bill_receipts.bill_receipts_bill_id_supplier_bills_id_fkey",
+        "n|fk|public.bill_receipts.bill_receipts_bill_id_supplier_bills_id_fkey",
+        "e|fk|public.bill_receipts.bill_receipts_bill_id_supplier_bills_id_fkey",
+        "n|con|public.bill_receipts.bill_receipts_bill_id_supplier_bills_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill_receipts",
+        "n|sch|public",
+        "n|tbl|public.supplier_bills",
+        "n|sch|public",
+        "n|col|public.bill_receipts.bill_id",
+        "n|col|public.supplier_bills.id",
+        "e|uniqueness|public.supplier_bills.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "supplier_bills"
+      ],
+      "writes": [
+        "s|fk|public.supplier_bills.supplier_bills_supplier_id_suppliers_id_fkey",
+        "n|fk|public.supplier_bills.supplier_bills_supplier_id_suppliers_id_fkey",
+        "e|fk|public.supplier_bills.supplier_bills_supplier_id_suppliers_id_fkey",
+        "n|con|public.supplier_bills.supplier_bills_supplier_id_suppliers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.supplier_bills",
+        "n|sch|public",
+        "n|tbl|public.suppliers",
+        "n|sch|public",
+        "n|col|public.supplier_bills.supplier_id",
+        "n|col|public.suppliers.id",
+        "e|uniqueness|public.suppliers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "supplier_bills"
+      ],
+      "writes": [
+        "s|fk|public.supplier_bills.supplier_bills_created_by_id_users_id_fkey",
+        "n|fk|public.supplier_bills.supplier_bills_created_by_id_users_id_fkey",
+        "e|fk|public.supplier_bills.supplier_bills_created_by_id_users_id_fkey",
+        "n|con|public.supplier_bills.supplier_bills_created_by_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.supplier_bills",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.supplier_bills.created_by_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bill_payments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bill_receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "supplier_bills",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "bill_payments_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "payment_key",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "amount",
+        "type": "numeric(14,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "method",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "note",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "created_by_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_receipts",
+        "name": "receipt_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_receipts",
+        "name": "bill_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_receipts",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_receipts",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "supplier_bills_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "bill_key",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "supplier_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "number",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "bill_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "due_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "amount",
+        "type": "numeric(14,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "created_by_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "suppliers",
+        "name": "payment_terms",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_payments_bill_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "bill_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_payments_created_by_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_receipts",
+        "name": "bill_receipts_bill_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "bill_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "supplier_bills_number",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "supplier_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"number\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"number\" <> ''",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "supplier_bills_created_by_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_payments_bill_id_supplier_bills_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "bill_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "supplier_bills",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_payments_created_by_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_receipts",
+        "name": "bill_receipts_receipt_id_receipts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "receipt_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "receipts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_receipts",
+        "name": "bill_receipts_bill_id_supplier_bills_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "bill_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "supplier_bills",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "supplier_bills_supplier_id_suppliers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "supplier_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "suppliers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "supplier_bills_created_by_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_payments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_receipts",
+        "name": "bill_receipts_pkey",
+        "columns": [
+          "receipt_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "supplier_bills_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_payments_payment_key_key",
+        "nameExplicit": false,
+        "columns": [
+          "payment_key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "supplier_bills",
+        "name": "supplier_bills_bill_key_key",
+        "nameExplicit": false,
+        "columns": [
+          "bill_key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}
