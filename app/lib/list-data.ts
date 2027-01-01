@@ -3,7 +3,7 @@ import { db } from '@/db/index'
 import { selectNeedsShift, selectTax } from './accounting'
 import { billRoute } from './bill-options'
 import { hasSeveralLocations } from './location-options'
-import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData } from './dal'
+import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import { canShowOnDashboard, isListPage } from './page-routes'
@@ -40,16 +40,17 @@ export async function getDashboardSection(pageId: number){
 }
 
 export async function getTodoList(){
-    const [todos, order] = await Promise.all([getTodos(), getTodoOrder()])
+    const [todos, order, { userId }] = await Promise.all([getTodos(), getTodoOrder(), verifySession()])
     return {
         todos: todos.map(({ id, subject, description, status, dueDate, priority }) => ({ id, subject, description, status, dueDate, priority })),
-        order
+        order,
+        userId
     }
 }
 
 export async function getItemList(){
-    const [items, access, marginTax] = await Promise.all([getItems(), getPageAccess('/item'), getMarginTax()])
-    return { items, marginTax, canCreate: access?.canCreate ?? false, canEdit: access?.canEdit ?? false }
+    const [items, access, marginTax, { userId }] = await Promise.all([getItems(), getPageAccess('/item'), getMarginTax(), verifySession()])
+    return { userId, items, marginTax, canCreate: access?.canCreate ?? false, canEdit: access?.canEdit ?? false }
 }
 
 export async function getLowStockList(){
@@ -79,8 +80,8 @@ export async function getTransferList(){
 
 export async function getStockList(){
     // One more than fits tells whether there are older ones
-    const [entries, showLocation] = await Promise.all([getStockEntries(historyLimit + 1), getShowLocation()])
-    return { entries: entries.slice(0, historyLimit), hasOlder: entries.length > historyLimit, showLocation }
+    const [entries, showLocation, { userId }] = await Promise.all([getStockEntries(historyLimit + 1), getShowLocation(), verifySession()])
+    return { userId, entries: entries.slice(0, historyLimit), hasOlder: entries.length > historyLimit, showLocation }
 }
 
 export async function getSupplierList(){
@@ -89,8 +90,8 @@ export async function getSupplierList(){
 }
 
 export async function getPurchaseList(){
-    const orders = await getPurchaseOrders(historyLimit + 1)
-    return { orders: orders.slice(0, historyLimit), hasOlder: orders.length > historyLimit }
+    const [orders, { userId }] = await Promise.all([getPurchaseOrders(historyLimit + 1), verifySession()])
+    return { userId, orders: orders.slice(0, historyLimit), hasOlder: orders.length > historyLimit }
 }
 
 export async function getReceiptList(){
@@ -99,8 +100,8 @@ export async function getReceiptList(){
 }
 
 export async function getBillList(){
-    const [{ open, paid }, unbilledCount, access] = await Promise.all([getBills(historyLimit + 1), getUnbilledCount(), getPageAccess(billRoute)])
-    return { bills: [...open, ...paid.slice(0, historyLimit)], hasMore: paid.length > historyLimit, unbilledCount, canCreate: access?.canCreate ?? false }
+    const [{ open, paid }, unbilledCount, access, { userId }] = await Promise.all([getBills(historyLimit + 1), getUnbilledCount(), getPageAccess(billRoute), verifySession()])
+    return { userId, bills: [...open, ...paid.slice(0, historyLimit)], hasMore: paid.length > historyLimit, unbilledCount, canCreate: access?.canCreate ?? false }
 }
 
 export async function getCustomerList(){
@@ -142,8 +143,8 @@ export async function getCountList(){
 
 // One stock count, for the screen where it is filled in
 export async function getCountSheet(countId: number){
-    const [count, showLocation] = await Promise.all([getCount(countId), getShowLocation()])
-    return count && { ...count, startedAt: count.startedAt.toISOString(), finishedAt: count.finishedAt?.toISOString() ?? null, showLocation }
+    const [count, showLocation, { userId }] = await Promise.all([getCount(countId), getShowLocation(), verifySession()])
+    return count && { ...count, userId, startedAt: count.startedAt.toISOString(), finishedAt: count.finishedAt?.toISOString() ?? null, showLocation }
 }
 
 export async function getShiftList(){
@@ -156,8 +157,8 @@ export async function getShiftList(){
 }
 
 export async function getPageList(){
-    const [pages, sections] = await Promise.all([getPages(), getSections()])
-    return { pages, sections }
+    const [pages, sections, { userId }] = await Promise.all([getPages(), getSections(), verifySession()])
+    return { userId, pages, sections }
 }
 
 // Null when there is no list with fields at this path, or the user can't open it

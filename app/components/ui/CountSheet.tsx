@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState, useTransition, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { unstable_rethrow } from 'next/navigation'
 import { RiSearchLine } from '@remixicon/react'
@@ -15,10 +15,11 @@ import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexHead } from './TableIndex'
 import { saveCounted } from '@/app/actions/counts'
-import { countStep, matchesCountFilter, scopeLabel, summarizeLines, type CountFilterName } from '@/app/lib/count-options'
+import { countFilterNames, countStep, matchesCountFilter, scopeLabel, summarizeLines } from '@/app/lib/count-options'
 import type { CountSheetData } from '@/app/lib/list-data'
 import type { PageAccess } from '@/app/lib/page-access'
 import { changeList, listKeys, useList } from '@/hooks/use-list'
+import { useSavedFilter } from '@/hooks/use-saved-filter'
 import { toSearchText } from '@/hooks/use-table-search'
 
 type Line = CountSheetData['lines'][number]
@@ -40,7 +41,7 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
     const [drafts, setDrafts] = useState<Record<number, CountDraft>>({})
     const [query, setQuery] = useState('')
     const [searchMessage, setSearchMessage] = useState('')
-    const [filter, setFilter] = useState<CountFilterName>('all')
+    const [filter, setFilter] = useSavedFilter(count.userId, `count-${count.id}`, countFilterNames, 'all')
     // Filled in since the filter was chosen. They stay on screen, so the difference can be read.
     const [touched, setTouched] = useState<ReadonlySet<number>>(new Set())
     const [limit, setLimit] = useState(countStep)
@@ -49,6 +50,12 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
     const saving = useRef(new Set<number>())
     // Whether the field was reached by scanning. Then Enter goes back to scan the next one.
     const hasScanned = useRef(false)
+
+    // Next.js keeps a page for a while after leaving it. Coming back starts without a search, like in the lists.
+    useLayoutEffect(() => () => {
+        setQuery('')
+        setSearchMessage('')
+    }, [])
 
     const { counted, differences } = summarizeLines(count.lines)
     const unsaved = Object.keys(drafts).length

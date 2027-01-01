@@ -16,6 +16,7 @@ import { updateTodoOrder, updateTodoStatus } from '@/app/actions/todos'
 import type { TodoListData } from '@/app/lib/list-data'
 import { priorities, todoOrderNames, todoOrders, todoStatuses, todoStatusNames, type Priority, type TodoOrder, type TodoStatus } from '@/app/lib/todo-options'
 import { listKeys, refreshList } from '@/hooks/use-list'
+import { useSavedFilter } from '@/hooks/use-saved-filter'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 import { useToday } from '@/hooks/use-today'
 
@@ -53,6 +54,12 @@ const sortValues = {
 
 type SortColumn = keyof typeof sortValues
 type Sort = { column: SortColumn, isDescending: boolean } | null
+
+// How a sort is saved: the column, with a minus in front when it is descending
+const noSort = 'none'
+const sortNames = [noSort, ...Object.keys(sortValues).flatMap((column) => [column, `-${column}`])]
+const toSortName = (sort: Sort) => sort ? `${sort.isDescending ? '-' : ''}${sort.column}` : noSort
+const toSort = (name: string): Sort => name === noSort ? null : { column: name.replace('-', '') as SortColumn, isDescending: name.startsWith('-') }
 
 function sortTodos(todos: Todo[], sort: Sort){
     if(!sort) return todos
@@ -145,10 +152,12 @@ function TodoRow({ todo, index, today }: { todo: Todo, index: number, today: str
 }
 
 // The todos come in the saved order
-export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], order: TodoOrder }){
+export default function TodoList({ userId, todos, order: savedOrder }: { userId: number, todos: Todo[], order: TodoOrder }){
     const today = useToday()
-    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-    const [sort, setSort] = useState<Sort>(null)
+    const [statusFilter, setStatusFilter] = useSavedFilter(userId, 'todo-status', filterItems.map((item) => item.value), 'all')
+    const [sortName, setSortName] = useSavedFilter(userId, 'todo-sort', sortNames, noSort)
+    const sort = toSort(sortName)
+    const setSort = (sort: Sort) => setSortName(toSortName(sort))
     const [order, setOrder] = useOptimistic(savedOrder)
     const [error, setError] = useState<string | null>(null)
     const [isPending, startTransition] = useTransition()
@@ -181,7 +190,7 @@ export default function TodoList({ todos, order: savedOrder }: { todos: Todo[], 
                 <TableSearch search={search} label='Search todos'/>
                 <div className='flex items-center gap-2'>
                     <Label htmlFor='status-filter'>Status</Label>
-                    <Select items={filterItems} value={statusFilter} onValueChange={(value) => setStatusFilter(value ?? 'all')}>
+                    <Select items={filterItems} value={statusFilter} onValueChange={setStatusFilter}>
                         <SelectTrigger id='status-filter' className='w-36'>
                             <SelectValue/>
                         </SelectTrigger>

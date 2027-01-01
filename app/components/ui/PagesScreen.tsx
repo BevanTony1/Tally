@@ -9,5 +9,5 @@ export default function PagesScreen(){
     const { data, hasFailed, isLoading, reload } = useList<PageListData>(listKeys.pages)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <PageListSkeleton/>
-    return <PageList pages={data.pages} sections={data.sections}/>
+    return <PageList userId={data.userId} pages={data.pages} sections={data.sections}/>
 }

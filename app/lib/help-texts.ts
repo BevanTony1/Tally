@@ -39,6 +39,7 @@ export const startText: HelpText = {
         { title: 'Get help on a page', steps: ['Press the ? at the top right. The explanation opens next to the page, so what you were doing stays there.'] },
         { title: 'Add something to a list', steps: ['Open the list.', 'Press the + at the top right.', 'Fill in the form and press Submit.'] },
         { title: 'Search in a list', steps: ['Type in the search field above the list.', 'Use the button in that field to search in one column only, or to choose how it has to match.'] },
+        { title: 'Filter a list', steps: ['Some lists have a field next to the search, like Status or Type. Choose what you want to see.', 'Your choice is only for you, and is remembered on this device. Choose All, or All sections, to see everything again.'] },
         { title: 'Change your name or password', steps: ['Click your name at the top of the sidebar.', 'Choose Profile.', 'Change your name and press Save, or fill in Change password and press Submit.'] },
         { title: 'Switch between light and dark', steps: ['Click your name at the top of the sidebar.', 'Choose Theme, then Light, Dark or System.'] },
         { title: 'Sign out', steps: ['Click your name at the top of the sidebar.', 'Choose Signout.'] }
@@ -147,7 +148,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Add a todo', steps: ['Press the + at the top right.', 'Fill in the subject. The due date and the rest are optional.', 'Press Submit.'] },
             { title: 'Change the status', steps: ['Choose another one in the Status column. It is saved right away.'] },
             { title: 'Change or delete a todo', steps: ['Click its subject.', 'Change it and press Save, or press Delete.'] },
-            { title: 'Change the order', steps: ['Choose what comes first with Show first, which is remembered. Or click the name of a column to sort by it for now.'] }
+            { title: 'Change the order', steps: ['Choose what comes first with Show first. Or click the name of a column to sort by it, and click until the arrow is gone to stop that.', 'Both are remembered, the column only on this device.'] }
         ],
         notes: [
             { text: 'Nobody else sees your todos, and you don\'t see theirs.' },
@@ -371,7 +372,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Start a count', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose All items or one category.', 'Press Submit. The stock doesn\'t change yet.'] },
             { title: 'Fill in what you count', needs: 'canCreate', steps: ['Open the count.', 'Fill in how many there are and press Enter. That saves it, and goes to the next item.', 'Fill in 0 when there is none. Leave empty what you didn\'t count.', 'Look at Difference. If it is a surprise, count again and fill in the right number.'] },
             { title: 'Count with a scanner', needs: 'canCreate', steps: ['Click the search field and scan the SKU.', 'Fill in how many there are and press Enter. Then scan the next one.'] },
-            { title: 'See what is left to count', steps: ['Open the count, and choose Not counted under Show.'] },
+            { title: 'See what is left to count', steps: ['Open the count, and choose Not counted under Show. This device remembers it for each count.'] },
             { title: 'Finish a count', needs: 'canEdit', steps: ['Open the count and check the differences.', 'Press Finish count, read what will change, and press Finish count again.'] },
             { title: 'Delete a count', needs: 'canDelete', steps: ['Open the count and press Delete. Only an open one can be deleted, and the stock doesn\'t change.'] }
         ],

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
 export const searchMatches = {
     contains: { label: 'Contains', test: (text: string, query: string) => text.includes(query) },
@@ -27,6 +27,13 @@ export function useTableSearch<T>(rows: T[], columns: SearchColumn<T>[]){
     const [query, setQuery] = useState('')
     const [chosenColumn, setColumn] = useState(allColumns)
     const [match, setMatch] = useState<SearchMatch>('contains')
+
+    // Next.js keeps a page for a while after leaving it. Coming back starts without a search, so an old one never hides rows.
+    useLayoutEffect(() => () => {
+        setQuery('')
+        setColumn(allColumns)
+        setMatch('contains')
+    }, [])
 
     // The chosen column can disappear, for example when a field is removed from a page
     const column = columns.some(({ key }) => key === chosenColumn) ? chosenColumn : allColumns

@@ -1,6 +1,5 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -14,6 +13,7 @@ import TableSearch from './TableSearch'
 import { groupThousands } from '@/app/lib/amounts'
 import { billLeft, billRoute, billStatus, billStatuses, billStatusNames, isOverdue, type BillStatus } from '@/app/lib/bill-options'
 import type { BillListData } from '@/app/lib/list-data'
+import { useSavedFilter } from '@/hooks/use-saved-filter'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 import { useToday } from '@/hooks/use-today'
 
@@ -42,10 +42,10 @@ const filterItems: { value: Filter, label: string }[] = [
     ...billStatusNames.map((name) => ({ value: name, label: billStatuses[name].label }))
 ]
 
-export default function BillList({ bills, hasMore, unbilledCount, canCreate }: BillListData){
+export default function BillList({ userId, bills, hasMore, unbilledCount, canCreate }: BillListData){
     const showAmount = useAmounts()
     const today = useToday()
-    const [filter, setFilter] = useState<Filter>('all')
+    const [filter, setFilter] = useSavedFilter(userId, 'bill-status', filterItems.map((item) => item.value), 'all')
     const filteredBills = filter === 'all' ? bills : bills.filter((bill) => filter === 'overdue' ? isOverdue(bill, today) : billStatus(bill) === filter)
     const { results, search } = useTableSearch(filteredBills, getSearchColumns(showAmount, today))
     // The search and the filter only see the loaded bills, so an older paid one can still match
@@ -63,7 +63,7 @@ export default function BillList({ bills, hasMore, unbilledCount, canCreate }: B
                 <TableSearch search={search} label='Search bills'/>
                 <div className='flex items-center gap-2'>
                     <Label htmlFor='bill-status-filter'>Status</Label>
-                    <Select items={filterItems} value={filter} onValueChange={(value) => setFilter(value ?? 'all')}>
+                    <Select items={filterItems} value={filter} onValueChange={setFilter}>
                         <SelectTrigger id='bill-status-filter' className='w-40'>
                             <SelectValue/>
                         </SelectTrigger>

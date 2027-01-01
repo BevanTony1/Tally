@@ -1,6 +1,5 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -13,6 +12,7 @@ import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import type { PurchaseListData } from '@/app/lib/list-data'
 import { orderStatuses, orderStatusNames, type OrderStatus } from '@/app/lib/purchase-options'
+import { useSavedFilter } from '@/hooks/use-saved-filter'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
 const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<PurchaseListData['orders'][number]>[] => [
@@ -27,9 +27,9 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
 
 const filterItems: { value: OrderStatus | 'all', label: string }[] = [{ value: 'all', label: 'All' }, ...orderStatusNames.map((name) => ({ value: name, label: orderStatuses[name].label }))]
 
-export default function PurchaseList({ orders, hasOlder }: PurchaseListData){
+export default function PurchaseList({ userId, orders, hasOlder }: PurchaseListData){
     const showAmount = useAmounts()
-    const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all')
+    const [statusFilter, setStatusFilter] = useSavedFilter(userId, 'purchase-status', filterItems.map((item) => item.value), 'all')
     const filteredOrders = statusFilter === 'all' ? orders : orders.filter((order) => order.status === statusFilter)
     const { results, search } = useTableSearch(filteredOrders, getSearchColumns(showAmount))
     // The search and the filter only see the loaded orders, so an older one can still match
@@ -41,7 +41,7 @@ export default function PurchaseList({ orders, hasOlder }: PurchaseListData){
                 <TableSearch search={search} label='Search purchase orders'/>
                 <div className='flex items-center gap-2'>
                     <Label htmlFor='status-filter'>Status</Label>
-                    <Select items={filterItems} value={statusFilter} onValueChange={(value) => setStatusFilter(value ?? 'all')}>
+                    <Select items={filterItems} value={statusFilter} onValueChange={setStatusFilter}>
                         <SelectTrigger id='status-filter' className='w-40'>
                             <SelectValue/>
                         </SelectTrigger>

@@ -1,5 +1,4 @@
 'use client'
-import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -11,6 +10,7 @@ import TableSearch from './TableSearch'
 import { units } from '@/app/lib/item-options'
 import type { StockListData } from '@/app/lib/list-data'
 import { stockEntryTypeNames, stockEntryTypes, type StockEntryType } from '@/app/lib/stock-options'
+import { useSavedFilter } from '@/hooks/use-saved-filter'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
 type StockEntry = StockListData['entries'][number]
@@ -34,8 +34,8 @@ const filterItems: { value: StockEntryType | 'all', label: string }[] = [{ value
 
 const columnsWithoutLocation = searchColumns.filter((column) => column.key !== 'location')
 
-export default function StockList({ entries, hasOlder, showLocation }: StockListData){
-    const [typeFilter, setTypeFilter] = useState<StockEntryType | 'all'>('all')
+export default function StockList({ userId, entries, hasOlder, showLocation }: StockListData){
+    const [typeFilter, setTypeFilter] = useSavedFilter(userId, 'stock-type', filterItems.map((item) => item.value), 'all')
     const filteredEntries = typeFilter === 'all' ? entries : entries.filter((entry) => entry.type === typeFilter)
     const { results, search } = useTableSearch(filteredEntries, showLocation ? searchColumns : columnsWithoutLocation)
     // The search and the filter only see the loaded entries, so an older one can still match
@@ -48,7 +48,7 @@ export default function StockList({ entries, hasOlder, showLocation }: StockList
                 <TableSearch search={search} label='Search stock entries'/>
                 <div className='flex items-center gap-2'>
                     <Label htmlFor='type-filter'>Type</Label>
-                    <Select items={filterItems} value={typeFilter} onValueChange={(value) => setTypeFilter(value ?? 'all')}>
+                    <Select items={filterItems} value={typeFilter} onValueChange={setTypeFilter}>
                         <SelectTrigger id='type-filter' className='w-32'>
                             <SelectValue/>
                         </SelectTrigger>

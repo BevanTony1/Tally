@@ -12,5 +12,5 @@ export default function PurchaseScreen(){
     const { data, hasFailed, isLoading, reload } = useList<PurchaseListData>(listKeys.purchases)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return skeleton
-    return <Suspense fallback={skeleton}><PurchaseList orders={data.orders} hasOlder={data.hasOlder}/></Suspense>
+    return <Suspense fallback={skeleton}><PurchaseList userId={data.userId} orders={data.orders} hasOlder={data.hasOlder}/></Suspense>
 }
