@@ -114,10 +114,10 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         tasks: [
             { title: 'Open a whole list', steps: ['Press Open on its section. On a figure it opens the report or the list that it comes from.'] },
             { title: 'Change the period of the best sellers', pages: ['/report'], steps: ['Choose another one in the section Best sellers, like Last 7 days or This year.'] },
-            { title: 'Choose what is on the dashboard', pages: ['/page'], steps: ['Press Edit dashboard.', 'Use Add section to show another list or figure, or the button on a section to remove it.', 'Drag a section to move it, and drag its edges to make it larger or smaller.', 'Press Save.'] }
+            { title: 'Choose what is on the dashboard', pages: ['/page'], steps: ['Press Edit dashboard.', 'Use Add section to show another list or figure, or the button on a section to remove it.', 'Drag a section onto another one to take its place, or to an empty spot with a dashed border. Every column can have its own number of sections.', 'Drag the edges of a section to make it higher or wider. A wide section covers more than one column.', 'Press Save.'] }
         ],
         notes: [
-            { text: 'Everyone has the same sections in the same order, but only sees those of pages their role can open.' },
+            { text: 'Everyone has the same sections in the same columns, but only sees those of pages their role can open.' },
             { text: 'Lists that can be shown are Todo, Items, Low Stock and the lists you made yourself.', pages: ['/page', '/todo', '/item', '/low-stock'] },
             { text: 'Figures that can be shown are Today\'s sales, Best sellers, Stock value and Open purchase orders. The first three are for roles with Reports, and the last one for roles with Purchase Orders.', pages: ['/page', '/report', '/purchase'] },
             { text: 'Bills to pay can be shown too, for roles with Supplier Bills.', pages: ['/page', '/bill'] },

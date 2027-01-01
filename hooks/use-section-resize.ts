@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
+import type { SectionPlace } from '@/app/lib/dashboard-grid'
 
-export type SectionSize = { width: number, height: number }
 export type Edge = 'left' | 'right' | 'bottom'
 
 // How close to a size, in pixels, the edge sticks to it
@@ -28,6 +28,8 @@ type Drag = {
     // The size in columns or rows, before dragging and now
     initial: number
     value: number
+    // The last column it covers, which stays when the left edge moves
+    lastColumn: number
     // Whether the pointer asks for more or less than there can be, so scrolling has no use
     isAtLimit: boolean
     frame: number
@@ -37,9 +39,9 @@ type Drag = {
 type SectionResizeOptions = {
     maxHeight: number
     disabled: boolean
-    // The size to make room for while dragging, or null for the saved size
-    onPreview: (size: Partial<SectionSize> | null) => void
-    onResize: (size: Partial<SectionSize>) => void
+    // The size to make room for while dragging, or null for the saved size. The left edge changes the column too.
+    onPreview: (size: Partial<SectionPlace> | null) => void
+    onResize: (size: Partial<SectionPlace>) => void
 }
 
 // Resizes a section of a grid by its edges. The tile follows the pointer, and takes the closest size when let go.
@@ -56,9 +58,12 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
         dragRef.current = null
     }, [])
 
-    const toSize = (edge: Edge, value: number): Partial<SectionSize> => edge === 'bottom' ? { height: value } : { width: value }
+    const toSize = ({ edge, lastColumn }: Drag, value: number): Partial<SectionPlace> => {
+        if(edge === 'bottom') return { height: value }
+        return edge === 'left' ? { column: lastColumn - value + 1, width: value } : { width: value }
+    }
 
-    // The size of a column or row, and how many there can be. Small screens show fewer columns.
+    // The size of a column or row, and how many there can be
     const measure = (grid: HTMLElement, edge: Edge) => {
         const style = getComputedStyle(grid)
         const columns = style.gridTemplateColumns.split(' ')
@@ -88,7 +93,7 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
         if(value !== drag.value){
             drag.value = value
             // Right away, because the item can move to another row and the tile is placed from there
-            flushSync(() => onPreview(value === drag.initial ? null : toSize(edge, value)))
+            flushSync(() => onPreview(value === drag.initial ? null : toSize(drag, value)))
         }
 
         const width = edge === 'bottom' ? start.width : length
@@ -110,6 +115,8 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
 
+        // It can still be sliding to its place, and then it would be measured somewhere else
+        item.getAnimations().forEach((animation) => animation.finish())
         const corner = grid.getBoundingClientRect()
         const place = item.getBoundingClientRect()
         const { track, gap } = measure(grid, edge)
@@ -117,6 +124,7 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
         const drag: Drag = {
             edge, grid, item, tile, initial,
             value: initial,
+            lastColumn: edge === 'bottom' ? 0 : Math.round((place.right - corner.left + gap) / (track + gap)),
             start: { left: place.left - corner.left, top: place.top - corner.top, width: place.width, height: place.height },
             pointer: { x: event.clientX, y: event.clientY },
             grabbedAt: edge === 'bottom' ? event.clientY - place.bottom : event.clientX - place[edge],
@@ -152,13 +160,13 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
         if(isSaved) update(drag)
         dragRef.current = null
 
-        const { edge, tile, value, initial } = drag
+        const { tile, value, initial } = drag
         const from = tile.getBoundingClientRect()
         flushSync(() => {
             setIsResizing(false)
             onPreview(null)
             // Only counts as one change, so undo goes back to the size before dragging
-            if(isSaved && value !== initial) onResize(toSize(edge, value))
+            if(isSaved && value !== initial) onResize(toSize(drag, value))
         })
         tile.style.width = tile.style.height = tile.style.transform = ''
         document.body.style.paddingBottom = ''

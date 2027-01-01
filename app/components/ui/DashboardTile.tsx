@@ -1,17 +1,17 @@
 'use client'
-import { useCallback, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import { useCallback, useLayoutEffect, useRef, type ComponentProps, type CSSProperties, type KeyboardEvent } from 'react'
+import { useDroppable } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
 import { RiDeleteBinLine, RiDraggable } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { sectionKey, type SectionSource } from '@/app/lib/dashboard-figures'
-import { maxSectionHeight, sectionClass } from '@/app/lib/dashboard-grid'
+import { getEditArea, maxSectionHeight, type FreeSpot, type SectionPlace } from '@/app/lib/dashboard-grid'
 import { pageIcons, toPageIconName } from '@/app/lib/page-icons'
-import { reducesMotion, slide, useSectionResize, type SectionSize } from '@/hooks/use-section-resize'
+import { reducesMotion, slide, useSectionResize } from '@/hooks/use-section-resize'
 import { cn } from '@/lib/utils'
 
-export type Section = SectionSource & { title: string } & SectionSize
+export type Section = SectionSource & { title: string } & SectionPlace
 
 export function PageIcon({ name }: { name: string }){
     const { Icon } = pageIcons[toPageIconName(name)]
@@ -21,6 +21,7 @@ export function PageIcon({ name }: { name: string }){
 // Slides an item to its new place when the grid around it changes. It moves by itself while isMoving.
 function useSlide(isMoving: boolean){
     const itemRef = useRef<HTMLLIElement>(null)
+    const slideRef = useRef<Animation>(null)
     const lastRef = useRef<{ left: number, top: number, gridWidth: number, isMoving: boolean } | null>(null)
 
     useLayoutEffect(() => {
@@ -33,7 +34,10 @@ function useSlide(isMoving: boolean){
         // Not when the window was resized
         if(!last || last.isMoving || isMoving || last.gridWidth !== next.gridWidth || reducesMotion()) return
         if(last.left === next.left && last.top === next.top) return
-        item.animate([{ transform: `translate(${last.left - next.left}px, ${last.top - next.top}px)` }, { transform: 'none' }], slide)
+        // From where it is now, because it can still be on its way to the last place
+        const { e: x, f: y } = new DOMMatrix(getComputedStyle(item).transform)
+        slideRef.current?.cancel()
+        slideRef.current = item.animate([{ transform: `translate(${last.left - next.left + x}px, ${last.top - next.top + y}px)` }, { transform: 'none' }], slide)
     })
 
     return itemRef
@@ -43,23 +47,76 @@ const handleClass = 'absolute z-10 touch-none items-center justify-center outlin
 
 type DashboardTileProps = {
     section: Section
-    // The size to make room for while it is being resized
-    preview: Partial<SectionSize> | null
+    // Its place in the grid, from getEditArea
+    area: CSSProperties
     // The page or figure it shows
     choice: { name: string, icon: string }
     columns: number
     disabled: boolean
     onTitleChange: (title: string) => void
-    onPreview: (size: Partial<SectionSize> | null) => void
-    onResize: (size: Partial<SectionSize>) => void
+    onPreview: (size: Partial<SectionPlace> | null) => void
+    onResize: (size: Partial<SectionPlace>) => void
     onRemove: () => void
 }
 
+// An empty place in a column
+export function DashboardSpot({ spot }: { spot: FreeSpot }){
+    return <li aria-hidden style={getEditArea({ ...spot, width: 1 })} className='rounded-2xl border-2 border-dashed'/>
+}
+
+// What makes an empty place something to drop a section in
+export function SpotTarget({ id, spot }: { id: string, spot: FreeSpot }){
+    const { setNodeRef } = useDroppable({ id })
+    return <li ref={setNodeRef} aria-hidden style={getEditArea({ ...spot, width: 1 })} className='invisible'/>
+}
+
+const cardClass = 'relative flex size-full flex-col gap-2 rounded-2xl bg-card px-4 py-3 ring-1 ring-foreground/10'
+
+type TileContentProps = {
+    section: Section
+    choice: { name: string, icon: string }
+    disabled?: boolean
+    handleProps?: ComponentProps<typeof Button>
+    onTitleChange?: (title: string) => void
+    onRemove?: () => void
+}
+
+function TileContent({ section, choice, disabled, handleProps, onTitleChange, onRemove }: TileContentProps){
+    return(
+        <>
+            <div className='flex min-w-0 items-center gap-2 text-sm'>
+                <Button size='icon-sm' variant='ghost' className='cursor-grab touch-none active:cursor-grabbing' {...handleProps} aria-label={`Move ${choice.name}`}>
+                    <RiDraggable/>
+                </Button>
+                <PageIcon name={choice.icon}/>
+                <span className='min-w-0 flex-1 truncate'>{choice.name}</span>
+                <Button size='icon-sm' variant='ghost' onClick={onRemove} disabled={disabled} aria-label={`Remove ${choice.name}`}>
+                    <RiDeleteBinLine/>
+                </Button>
+            </div>
+            <Input
+              type='text'
+              aria-label={`Title for ${choice.name}`}
+              placeholder={choice.name}
+              value={section.title}
+              onChange={(event) => onTitleChange?.(event.target.value)}
+              maxLength={255}
+              readOnly={disabled}
+            />
+        </>
+    )
+}
+
+// The copy of a section that follows the pointer
+export function DraggedTile({ section, choice }: Pick<TileContentProps, 'section' | 'choice'>){
+    return <div inert className={cn(cardClass, 'shadow-lg')}><TileContent section={section} choice={choice}/></div>
+}
+
 // A section while editing, as large as it will be on the dashboard
-export default function DashboardTile({ section, preview, choice, columns, disabled, onTitleChange, onPreview, onResize, onRemove }: DashboardTileProps){
-    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging, isOver } = useSortable({ id: sectionKey(section), disabled })
+export default function DashboardTile({ section, area, choice, columns, disabled, onTitleChange, onPreview, onResize, onRemove }: DashboardTileProps){
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({ id: sectionKey(section), disabled })
     const { isResizing, getHandleProps } = useSectionResize({ maxHeight: maxSectionHeight, disabled, onPreview, onResize })
-    const itemRef = useSlide(isDragging || isResizing)
+    const itemRef = useSlide(isResizing)
     const setItemRef = useCallback((node: HTMLLIElement | null) => {
         itemRef.current = node
         setNodeRef(node)
@@ -67,7 +124,6 @@ export default function DashboardTile({ section, preview, choice, columns, disab
 
     // It keeps its width when there are fewer columns, so it is back once there are more
     const width = Math.min(section.width, columns)
-    const size = { width, height: section.height, ...preview }
 
     // The edges work with the arrow keys too
     const getSliderProps = (label: string, value: number, max: number, keys: [string, string], onChange: (value: number) => void) => ({
@@ -90,42 +146,32 @@ export default function DashboardTile({ section, preview, choice, columns, disab
     return(
         <li
           ref={setItemRef}
-          style={{ transform: CSS.Translate.toString(transform) }}
-          className={cn('relative min-w-0', sectionClass(size.width, size.height, columns), (isDragging || isResizing) && 'z-10')}
+          style={area}
+          className={cn('relative min-w-0', isResizing && 'z-10')}
         >
             <div
               className={cn(
-                  'relative flex size-full flex-col gap-2 rounded-2xl bg-card px-4 py-3 ring-1 ring-foreground/10',
-                  (isDragging || isResizing) && 'opacity-80 shadow-md',
-                  isOver && !isDragging && 'ring-2 ring-ring'
+                  cardClass,
+                  isResizing && 'opacity-80 shadow-md',
+                  // The copy is what moves. This one stays for the keyboard, which needs the focus.
+                  isDragging && 'opacity-0'
               )}
             >
-                <div className='flex min-w-0 items-center gap-2 text-sm'>
-                    <Button ref={setActivatorNodeRef} size='icon-sm' variant='ghost' className='cursor-grab touch-none active:cursor-grabbing' {...attributes} {...listeners} aria-label={`Move ${choice.name}`}>
-                        <RiDraggable/>
-                    </Button>
-                    <PageIcon name={choice.icon}/>
-                    <span className='min-w-0 flex-1 truncate'>{choice.name}</span>
-                    <Button size='icon-sm' variant='ghost' onClick={onRemove} disabled={disabled} aria-label={`Remove ${choice.name}`}>
-                        <RiDeleteBinLine/>
-                    </Button>
-                </div>
-                <Input
-                  type='text'
-                  aria-label={`Title for ${choice.name}`}
-                  placeholder={choice.name}
-                  value={section.title}
-                  onChange={(event) => onTitleChange(event.target.value)}
-                  maxLength={255}
-                  readOnly={disabled}
+                <TileContent
+                  section={section}
+                  choice={choice}
+                  disabled={disabled}
+                  handleProps={{ ref: setActivatorNodeRef, ...attributes, ...listeners }}
+                  onTitleChange={onTitleChange}
+                  onRemove={onRemove}
                 />
                 {columns > 1 && (
                     <>
                         {/* For sections at the right side of the screen, where there is no space to drag the other edge */}
-                        <div {...getHandleProps('left')} aria-hidden className={cn(handleClass, 'inset-y-3 left-0 hidden w-3 cursor-ew-resize rounded-l-2xl @xl:flex')}>
+                        <div {...getHandleProps('left')} aria-hidden className={cn(handleClass, 'inset-y-3 left-0 flex w-3 cursor-ew-resize rounded-l-2xl')}>
                             <div className='h-8 w-1 rounded-full bg-border'/>
                         </div>
-                        <div {...getHandleProps('right')} {...getSliderProps('Width', width, columns, ['ArrowLeft', 'ArrowRight'], (width) => onResize({ width }))} className={cn(handleClass, 'inset-y-3 right-0 hidden w-3 cursor-ew-resize rounded-r-2xl @xl:flex')}>
+                        <div {...getHandleProps('right')} {...getSliderProps('Width', width, columns, ['ArrowLeft', 'ArrowRight'], (width) => onResize({ width }))} className={cn(handleClass, 'inset-y-3 right-0 flex w-3 cursor-ew-resize rounded-r-2xl')}>
                             <div className='h-8 w-1 rounded-full bg-border'/>
                         </div>
                     </>
@@ -135,7 +181,7 @@ export default function DashboardTile({ section, preview, choice, columns, disab
                 </div>
             </div>
             {/* Where the section will be when it is let go */}
-            {isResizing && <div aria-hidden data-snap-outline className='pointer-events-none absolute inset-0 rounded-2xl border-2 border-dashed border-primary bg-primary/5'/>}
+            {(isDragging || isResizing) && <div aria-hidden data-snap-outline className='pointer-events-none absolute inset-0 rounded-2xl border-2 border-dashed border-primary bg-primary/5'/>}
         </li>
     )
 }

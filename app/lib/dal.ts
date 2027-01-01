@@ -12,7 +12,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import { selectTax } from './accounting'
 import { billRoute } from './bill-options'
 import type { MarginTax } from './cost-options'
-import { defaultDashboardColumns } from './dashboard-grid'
+import { defaultDashboardColumns, withColumns } from './dashboard-grid'
 import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction } from './page-access'
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
 import { roleKeys } from './roles'
@@ -857,15 +857,16 @@ export const getDashboard = cache(async() => {
     // Both from the same moment, so a save in between can't mix old columns with new sections
     const { settings, sections } = await db.transaction(async (tx) => {
         const [settings] = await tx.select({ columns: dashboardSettingsTable.columns }).from(dashboardSettingsTable).limit(1)
-        const sections = await tx.select({ figure: dashboardSectionTable.figure, title: dashboardSectionTable.title, width: dashboardSectionTable.width, height: dashboardSectionTable.height, page: { id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type } })
+        const sections = await tx.select({ figure: dashboardSectionTable.figure, title: dashboardSectionTable.title, column: dashboardSectionTable.startColumn, width: dashboardSectionTable.width, height: dashboardSectionTable.height, page: { id: pagetable.id, name: pagetable.name, route: pagetable.route, icon: pagetable.icon, type: pagetable.type } })
             .from(dashboardSectionTable)
             .innerJoin(pagetable, eq(dashboardSectionTable.pageId, pagetable.id))
             .orderBy(asc(dashboardSectionTable.position), asc(dashboardSectionTable.id))
         return { settings, sections }
     }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+    const columns = settings?.columns ?? defaultDashboardColumns
     return {
-        columns: settings?.columns ?? defaultDashboardColumns,
-        sections: sections.filter((section) => canShowOnDashboard(section.page, section.figure))
+        columns,
+        sections: withColumns(sections.filter((section) => canShowOnDashboard(section.page, section.figure)), columns)
     }
 })
 

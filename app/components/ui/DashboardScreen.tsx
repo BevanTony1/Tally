@@ -8,7 +8,7 @@ import FormHeader from './FormHeader'
 import ListError from './ListError'
 import { DashboardSkeleton } from './Skeletons'
 import { sectionKey } from '@/app/lib/dashboard-figures'
-import { gridClass } from '@/app/lib/dashboard-grid'
+import { getSectionAreas, gridClass } from '@/app/lib/dashboard-grid'
 import type { DashboardListData } from '@/app/lib/list-data'
 import { listKeys, useList } from '@/hooks/use-list'
 
@@ -17,6 +17,7 @@ export default function DashboardScreen(){
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <DashboardSkeleton/>
     const { userName, canEdit, columns, sections } = data
+    const areas = getSectionAreas(sections, columns)
 
     return(
         <div className='flex flex-col gap-6'>
@@ -32,8 +33,8 @@ export default function DashboardScreen(){
                 : (
                     <div className='@container'>
                         <div className={gridClass(columns)}>
-                            {sections.map(({ page, ...section }) => (
-                                <DashboardSection key={sectionKey({ pageId: page.id, figure: section.figure })} section={section} page={page} columns={columns}/>
+                            {sections.map(({ page, ...section }, index) => (
+                                <DashboardSection key={sectionKey({ pageId: page.id, figure: section.figure })} section={section} page={page} area={areas[index]}/>
                             ))}
                         </div>
                     </div>

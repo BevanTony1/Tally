@@ -102,6 +102,8 @@ export const dashboardSectionTable = pgTable('dashboard_sections', {
     figure: varchar({ length: 50 }).notNull().default(''),
     // Empty to use the name of the page or the figure
     title: varchar({ length: 255 }).notNull().default(''),
+    // The first column it is in, counted from 1. Empty for sections from before columns could be chosen, see withColumns in dashboard-grid.ts.
+    startColumn: integer('start_column'),
     // How many columns it takes up
     width: integer().notNull().default(1),
     // How many rows of the grid it takes up

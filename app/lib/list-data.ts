@@ -26,8 +26,8 @@ export async function getDashboardList(){
         canEdit: managesPages !== null,
         columns,
         // Without what they show. Each one loads that by itself, so a slow one doesn't hold up the others.
-        sections: sections.filter(({ page }) => openIds.has(page.id)).map(({ figure, title, width, height, page }) => ({
-            figure, title, width, height,
+        sections: sections.filter(({ page }) => openIds.has(page.id)).map(({ figure, title, column, width, height, page }) => ({
+            figure, title, column, width, height,
             page: { id: page.id, name: page.name, route: page.route }
         }))
     }

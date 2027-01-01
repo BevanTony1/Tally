@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f3febb0e-39b2-45cf-aab0-d4e9b17ed195",
+  "prevIds": [
+    "ece55e10-410a-484d-9d56-af85cb3f0681"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dashboard_sections",
+        "start_column"
+      ],
+      "writes": [
+        "s|col|public.dashboard_sections.start_column",
+        "n|col|public.dashboard_sections.start_column",
+        "e|col|public.dashboard_sections.start_column"
+      ],
+      "reads": [
+        "n|tbl|public.dashboard_sections",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dashboard_sections",
+        "name": "start_column",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

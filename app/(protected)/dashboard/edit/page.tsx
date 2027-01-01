@@ -11,7 +11,7 @@ async function EditDashboardContent(){
     const openIds = new Set(openPages.map((page) => page.id))
     return(
         <DashboardForm
-          dashboard={{ columns, sections: sections.map(({ figure, title, width, height, page }) => ({ pageId: page.id, figure, title, width, height })) }}
+          dashboard={{ columns, sections: sections.map(({ figure, title, column, width, height, page }) => ({ pageId: page.id, figure, title, column, width, height })) }}
           choices={[
               ...pages.filter((page) => canShowOnDashboard(page, '')).map(({ id, name, route, icon }) => ({ pageId: id, figure: '', name, icon, canOpen: openIds.has(id), page: { id, name, route } })),
               // A figure can only be there while its page is
