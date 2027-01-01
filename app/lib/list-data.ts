@@ -1,8 +1,9 @@
 import 'server-only'
 import { db } from '@/db/index'
 import { selectNeedsShift, selectTax } from './accounting'
+import { billRoute } from './bill-options'
 import { hasSeveralLocations } from './location-options'
-import { getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUserData } from './dal'
+import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import { canShowOnDashboard, isListPage } from './page-routes'
@@ -97,6 +98,11 @@ export async function getReceiptList(){
     return { receipts: receipts.slice(0, historyLimit), hasOlder: receipts.length > historyLimit, showLocation }
 }
 
+export async function getBillList(){
+    const [bills, unbilledCount, access] = await Promise.all([getBills(historyLimit + 1), getUnbilledCount(), getPageAccess(billRoute)])
+    return { bills: bills.slice(0, historyLimit), hasMore: bills.length > historyLimit, unbilledCount, canCreate: access?.canCreate ?? false }
+}
+
 export async function getCustomerList(){
     const [customers, access] = await Promise.all([getCustomers(), getPageAccess('/customer')])
     return { customers, canEdit: access?.canEdit ?? false }
@@ -186,6 +192,7 @@ export type TransferListData = Awaited<ReturnType<typeof getTransferList>>
 export type SupplierListData = Awaited<ReturnType<typeof getSupplierList>>
 export type PurchaseListData = Awaited<ReturnType<typeof getPurchaseList>>
 export type ReceiptListData = Awaited<ReturnType<typeof getReceiptList>>
+export type BillListData = Awaited<ReturnType<typeof getBillList>>
 export type CustomerListData = Awaited<ReturnType<typeof getCustomerList>>
 export type PosListData = Awaited<ReturnType<typeof getPosList>>
 export type SaleListData = Awaited<ReturnType<typeof getSaleList>>

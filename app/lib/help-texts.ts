@@ -59,7 +59,8 @@ export const helpFlows: HelpFlow[] = [
             { page: '/supplier', text: 'Who you buy from.' },
             { page: '/purchase', text: 'An order has the items, quantities and costs. Once it is placed, it can arrive.' },
             { page: '/receiving', text: 'Has what arrived, all at once or in parts.' },
-            { page: '/stock', text: 'What arrived is added here by itself, with the type Received.' }
+            { page: '/stock', text: 'What arrived is added here by itself, with the type Received.' },
+            { page: '/bill', text: 'Has what the supplier wants to be paid for the deliveries, by when, and what was paid.' }
         ]
     },
     {
@@ -118,13 +119,14 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'Everyone has the same sections in the same order, but only sees those of pages their role can open.' },
             { text: 'Lists that can be shown are Todo, Items, Low Stock and the lists you made yourself.', pages: ['/page', '/todo', '/item', '/low-stock'] },
-            { text: 'Figures that can be shown are Today\'s sales, Best sellers, Stock value and Open purchase orders. The first three are for roles with Reports, and the last one for roles with Purchase Orders.', pages: ['/page', '/report', '/purchase'] },
+            { text: 'Figures that can be shown are Today\'s sales, Best sellers, Stock value, Open purchase orders and Bills to pay. The first three are for roles with Reports, Open purchase orders for roles with Purchase Orders, and Bills to pay for roles with Supplier Bills.', pages: ['/page', '/report', '/purchase', '/bill'] },
             { text: 'Today\'s sales, Best sellers and Stock value are the same numbers as in Reports. So returns are taken off on the day they came back, and tax that is added on top isn\'t in them.', pages: ['/report'] },
             { text: 'Best sellers are the 10 items that brought in the most money. The period you choose is only for you, and is remembered on this device.', pages: ['/report'] },
             { text: 'Today\'s sales has bars for the last 7 days. In the lowest size it only has the numbers.', pages: ['/report'] },
-            { text: 'Open purchase orders has the orders that were placed and didn\'t arrive completely. Still to come is what the missing part costs. An expected date that has passed is red.', pages: ['/purchase'] }
+            { text: 'Open purchase orders has the orders that were placed and didn\'t arrive completely. Still to come is what the missing part costs. An expected date that has passed is red.', pages: ['/purchase'] },
+            { text: 'Bills to pay has what is left to pay to suppliers, and how much of that is overdue. The bills that are due first are at the top, and a due date that has passed is red.', pages: ['/bill'] }
         ],
-        related: ['/todo', '/item', '/low-stock', '/report', '/purchase']
+        related: ['/todo', '/item', '/low-stock', '/report', '/purchase', '/bill']
     },
     '/knowledge-base': {
         summary: 'Explains what every page is for and how to use it.',
@@ -198,8 +200,9 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Receiving and Sales always show every item.' },
             { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.', pages: ['/shift'] },
             { text: 'For Stock Counts, Create is for starting and filling in, Edit for finishing and Delete for removing an open one. Finishing changes the stock.', pages: ['/count'] },
+            { text: 'For Supplier Bills, Create is for adding bills, Edit for changing them and adding payments, and Delete for removing bills and payments. Whoever can open it sees what the deliveries cost.', pages: ['/bill'] },
             { text: 'A role with Purchase Orders or Reports sees what things cost and what you earn, also on Items. Other roles don\'t.' },
-            { text: 'The figures on the dashboard go by the role too. Today\'s sales, Best sellers and Stock value need Reports, and Open purchase orders needs Purchase Orders.' },
+            { text: 'The figures on the dashboard go by the role too. Today\'s sales, Best sellers and Stock value need Reports, Open purchase orders needs Purchase Orders, and Bills to pay needs Supplier Bills.' },
             { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
             { text: 'The administrator role can\'t be changed. A role that someone has can\'t be deleted.' }
         ],
@@ -397,12 +400,13 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'The companies and people you buy from.',
         usedBy: 'Whoever does the buying',
         tasks: [
-            { title: 'Add a supplier', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in the name. The contact person, phone, email and address are optional.', 'Press Submit.'] },
+            { title: 'Add a supplier', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in the name. The contact person, phone, email, payment terms and address are optional.', 'Press Submit.'] },
             { title: 'Change a supplier', needs: 'canEdit', steps: ['Open it, change it and press Save.'] },
+            { title: 'Fill in the due date of bills by itself', needs: 'canEdit', pages: ['/bill'], steps: ['Open the supplier.', 'Fill in Payment terms in days, like 30, and press Save. New bills are then due that many days after the bill date.'] },
             { title: 'Delete a supplier', needs: 'canDelete', steps: ['Open it and press Delete.'] }
         ],
         notes: [{ text: 'A supplier with purchase orders can\'t be deleted.' }],
-        related: ['/purchase']
+        related: ['/purchase', '/bill']
     },
     '/purchase': {
         summary: 'What you ordered from suppliers, what it costs, and how much of it arrived.',
@@ -428,7 +432,8 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         tasks: [
             { title: 'Receive a delivery', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the purchase order.', 'Fill in under Arrived now what is really there.', 'Fill in the number of the delivery note if you have one, and press Submit.'] },
             { title: 'Receive the rest later', needs: 'canCreate', steps: ['Do the same again when it arrives. Still open shows what is missing.'] },
-            { title: 'See an earlier delivery', steps: ['Open it from the list.'] }
+            { title: 'See an earlier delivery', steps: ['Open it from the list.'] },
+            { title: 'Add the bill of a delivery', pages: [['/bill', 'canCreate']], steps: ['Open the delivery from the list and press Add bill. When it has a bill already, its number is under Bill.'] }
         ],
         notes: [
             { text: 'Only orders that were placed can be received, not drafts.' },
@@ -437,7 +442,33 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'A delivery can\'t be changed later.' },
             { text: 'Fix a mistake with a stock entry.', pages: [['/stock', 'canCreate']] }
         ],
-        related: ['/purchase', '/stock']
+        related: ['/purchase', '/stock', '/bill']
+    },
+    '/bill': {
+        summary: 'What you still have to pay your suppliers, and by when. Each bill is for one or more deliveries.',
+        usedBy: 'Whoever pays the suppliers, and bookkeepers',
+        tasks: [
+            { title: 'Add a bill', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the supplier, and tick the deliveries that are on the bill.', 'Check the Amount. It starts with what those deliveries cost, so change it when there is something else on the bill, like shipping or tax.', 'Fill in the Bill number, and check the Bill date and the Due date.', 'Press Submit.'] },
+            { title: 'Add a payment', needs: 'canEdit', steps: ['Open the bill.', 'Fill in the Amount paid under Add a payment. It starts with everything that is left.', 'Choose the date and the Method, and press Submit.'] },
+            { title: 'See what has to be paid first', steps: ['Open the list. The bills that are due first are at the top.', 'Choose Overdue under Status for the ones that are late.'] },
+            { title: 'Change a bill', needs: 'canEdit', steps: ['Open it, change it and press Save.'] },
+            { title: 'Remove a payment that was a mistake', needs: 'canDelete', steps: ['Open the bill and press Remove next to the payment.'] },
+            { title: 'Delete a bill', needs: 'canDelete', steps: ['Remove its payments first.', 'Open it and press Delete. Its deliveries have no bill again after that.'] }
+        ],
+        notes: [
+            { text: 'The app only records payments. Send the money yourself.' },
+            { text: 'A bill is overdue from the day after its due date, until all of it is paid. The date is red then.' },
+            { text: 'Above the list it says how many deliveries have no bill yet.' },
+            { text: 'A delivery can be on one bill only. All deliveries on a bill are from the same supplier.' },
+            { text: 'The supplier and the deliveries of a bill can\'t be changed. Delete it and add it again for that.', needs: 'canDelete' },
+            { text: 'You can\'t pay more than what is left, and the amount of a bill can\'t be less than what was paid.', needs: 'canEdit' },
+            { text: 'The amount of a bill doesn\'t change what your stock cost. That comes from the purchase order.' },
+            { text: 'Cash from a drawer isn\'t taken off the shift by itself. Add it there with Cash in or out.', pages: [['/shift', 'canCreate']] },
+            { text: 'With payment terms on the supplier, the due date is filled in.', pages: ['/supplier'] },
+            { text: 'The dashboard can show what is left to pay. An administrator adds that with Edit dashboard.' },
+            { text: 'The list shows 500 bills: first the ones to pay, and then the newest paid ones.' }
+        ],
+        related: ['/receiving', '/supplier', '/purchase']
     },
     '/pos': {
         summary: 'The checkout. Sells items at the counter and takes them off the stock.',

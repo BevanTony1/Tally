@@ -4,12 +4,13 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { StockByLocation } from './location-options'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { selectTax } from './accounting'
+import { billRoute } from './bill-options'
 import type { MarginTax } from './cost-options'
 import { defaultDashboardColumns } from './dashboard-grid'
 import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction } from './page-access'
@@ -407,7 +408,7 @@ export const getLatestTransferId = cache(async() => {
 
 const supplierColumns = {
     id: supplierTable.id, name: supplierTable.name, contactPerson: supplierTable.contactPerson, phone: supplierTable.phone,
-    email: supplierTable.email, address: supplierTable.address, createdBy: userTable.name
+    email: supplierTable.email, address: supplierTable.address, paymentTerms: supplierTable.paymentTerms, createdBy: userTable.name
 }
 
 // By name
@@ -548,6 +549,100 @@ export const getLatestReceiptId = cache(async() => {
     const { userId } = await verifyPageAccess('/receiving')
     const [receipt] = await db.select({ id: receiptTable.id }).from(receiptTable).where(eq(receiptTable.createdById, userId)).orderBy(desc(receiptTable.id)).limit(1)
     return receipt?.id
+})
+
+// Which bill a receipt is on, or null when it has none yet. Undefined for who can't open the bills.
+export const getReceiptBill = cache(async(receiptId: number) => {
+    if(!await getPageAccess(billRoute)) return undefined
+    const [found] = await db.select({ billId: billReceiptTable.billId }).from(billReceiptTable).where(eq(billReceiptTable.receiptId, receiptId)).limit(1)
+    return found?.billId ?? null
+})
+
+// What a receipt costs on the purchase order. Rounded for each line, like the total of an order.
+const receiptAmount = sql<string>`(select coalesce(sum(round(r.quantity * l.cost, 2)), 0.00)::text from ${receiptLineTable} r join ${purchaseOrderLineTable} l on l.id = r.order_line_id where r.receipt_id = "receipts"."id")`
+
+const billPaid = sql`(select coalesce(sum(p.amount), 0.00) from ${billPaymentTable} p where p.bill_id = "supplier_bills"."id")`
+
+const billColumns = {
+    id: billTable.id, supplierId: billTable.supplierId, supplier: supplierTable.name, number: billTable.number, billDate: billTable.billDate, dueDate: billTable.dueDate,
+    amount: billTable.amount, paid: sql<string>`${billPaid}::text`, createdBy: userTable.name
+}
+
+// The ones that still have to be paid go first, by when they are due. After that the newest ones.
+export const getBills = cache(async(limit: number) => {
+    await verifyPageAccess(billRoute)
+    const isOpen = sql`${billTable.amount} > ${billPaid}`
+    return db.select(billColumns).from(billTable).innerJoin(supplierTable, eq(billTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(billTable.createdById, userTable.id))
+        .orderBy(sql`${isOpen} desc`, sql`case when ${isOpen} then ${billTable.dueDate} end`, sql`case when ${isOpen} then ${billTable.id} end`, desc(billTable.id)).limit(limit)
+})
+
+// The bills that still have to be paid, the ones that are due first at the top. today is the day of the user.
+export const getBillsToPay = cache(async(today: string, limit: number) => {
+    await verifyPageAccess(billRoute)
+    const left = sql`(${billTable.amount} - ${billPaid})`
+    const rows = await db.select({
+        id: billTable.id, supplier: supplierTable.name, dueDate: billTable.dueDate, left: sql<string>`${left}::text`,
+        // Of all of them, also the ones past the limit
+        billCount: sql<number>`(count(*) over ())::int`, total: sql<string>`(sum(${left}) over ())::text`,
+        overdue: sql<string>`(coalesce(sum(${left}) filter (where ${billTable.dueDate} < ${today}) over (), 0.00))::text`
+    }).from(billTable).innerJoin(supplierTable, eq(billTable.supplierId, supplierTable.id)).where(sql`${left} > 0`).orderBy(asc(billTable.dueDate), asc(billTable.id)).limit(limit)
+    return {
+        bills: rows.map(({ id, supplier, dueDate, left }) => ({ id, supplier, dueDate, left })),
+        billCount: rows[0]?.billCount ?? 0,
+        total: rows[0]?.total ?? '0.00',
+        overdue: rows[0]?.overdue ?? '0.00'
+    }
+})
+
+const billReceiptColumns = { id: receiptTable.id, orderId: receiptTable.orderId, date: receiptTable.date, note: receiptTable.note, amount: receiptAmount }
+
+export const getBill = cache(async(billId: number) => {
+    await verifyPageAccess(billRoute)
+    const [bill] = await db.select({ ...billColumns, note: billTable.note, updatedAt: billTable.updatedAt }).from(billTable)
+        .innerJoin(supplierTable, eq(billTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(billTable.createdById, userTable.id)).where(eq(billTable.id, billId)).limit(1)
+    if(!bill) return undefined
+    const [receipts, payments] = await Promise.all([
+        db.select(billReceiptColumns).from(billReceiptTable).innerJoin(receiptTable, eq(billReceiptTable.receiptId, receiptTable.id)).where(eq(billReceiptTable.billId, billId)).orderBy(asc(receiptTable.id)),
+        db.select({ id: billPaymentTable.id, date: billPaymentTable.date, amount: billPaymentTable.amount, method: billPaymentTable.method, note: billPaymentTable.note, createdBy: userTable.name })
+            .from(billPaymentTable).leftJoin(userTable, eq(billPaymentTable.createdById, userTable.id)).where(eq(billPaymentTable.billId, billId)).orderBy(asc(billPaymentTable.id))
+    ])
+    return { ...bill, receipts, payments }
+})
+
+const isUnbilled = sql`not exists (select 1 from ${billReceiptTable} b where b.receipt_id = "receipts"."id")`
+
+export const getUnbilledCount = cache(async() => {
+    await verifyPageAccess(billRoute)
+    return db.$count(receiptTable, isUnbilled)
+})
+
+// The suppliers with deliveries that have no bill yet, and those deliveries with the newest first
+export const getUnbilledReceipts = cache(async() => {
+    await verifyPageAccess(billRoute, 'canCreate')
+    const receipts = await db.select({ ...billReceiptColumns, supplierId: supplierTable.id, supplier: supplierTable.name, paymentTerms: supplierTable.paymentTerms }).from(receiptTable)
+        .innerJoin(purchaseOrderTable, eq(receiptTable.orderId, purchaseOrderTable.id)).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
+        .where(isUnbilled).orderBy(asc(supplierTable.name), asc(supplierTable.id), desc(receiptTable.id))
+    const suppliers = new Map<number, { id: number, name: string, paymentTerms: number | null, receipts: { id: number, orderId: number, date: string, note: string, amount: string }[] }>()
+    for(const { supplierId, supplier, paymentTerms, ...receipt } of receipts){
+        const found = suppliers.get(supplierId) ?? { id: supplierId, name: supplier, paymentTerms, receipts: [] }
+        found.receipts.push(receipt)
+        suppliers.set(supplierId, found)
+    }
+    return [...suppliers.values()]
+})
+
+// The keys of what this user added last, so a form knows that it was saved
+export const getLatestBillKey = cache(async() => {
+    const { userId } = await verifyPageAccess(billRoute)
+    const [bill] = await db.select({ key: billTable.billKey }).from(billTable).where(eq(billTable.createdById, userId)).orderBy(desc(billTable.id)).limit(1)
+    return bill?.key
+})
+
+export const getLatestPaymentKey = cache(async(billId: number) => {
+    const { userId } = await verifyPageAccess(billRoute)
+    const [payment] = await db.select({ key: billPaymentTable.paymentKey }).from(billPaymentTable)
+        .where(and(eq(billPaymentTable.billId, billId), eq(billPaymentTable.createdById, userId))).orderBy(desc(billPaymentTable.id)).limit(1)
+    return payment?.key
 })
 
 // Everything the POS can sell, by name. Also the items without a price, so it is clear why those are missing.

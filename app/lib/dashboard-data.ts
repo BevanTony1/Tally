@@ -1,5 +1,5 @@
 import 'server-only'
-import { getDocuments, getFields, getItems, getLowStock, getOpenPurchaseOrders, getPageAccess, getTodos } from './dal'
+import { getBillsToPay, getDocuments, getFields, getItems, getLowStock, getOpenPurchaseOrders, getPageAccess, getTodos } from './dal'
 import type { SectionData } from './dashboard-grid'
 import { formatValue } from './field-types'
 import { priorities, priorityNames, todoStatuses } from './todo-options'
@@ -18,6 +18,18 @@ export async function getOpenOrders(): Promise<SectionData> {
         rows: orders.map((order) => ({ id: order.id, cells: [`#${order.id}`, order.supplier, order.expectedDate ?? '', order.amount] })),
         hasMore: orderCount > orders.length,
         emptyMessage: 'No open purchase orders.'
+    }
+}
+
+// For the figure with the bills of suppliers. today is the day of the user, for what is overdue.
+export async function getBillsToPaySection(today: string): Promise<SectionData> {
+    const { bills, billCount, total, overdue } = await getBillsToPay(today, rowLimit)
+    return {
+        totals: [{ label: 'To pay', value: total, isAmount: true }, { label: 'Overdue', value: overdue, isAmount: true }],
+        columns: [{ key: 'bill', label: 'Bill' }, { key: 'supplier', label: 'Supplier' }, { key: 'due', label: 'Due', isDeadline: true }, { key: 'left', label: 'Left to pay', isNumber: true, isAmount: true }],
+        rows: bills.map((bill) => ({ id: bill.id, cells: [`#${bill.id}`, bill.supplier, bill.dueDate, bill.left] })),
+        hasMore: billCount > bills.length,
+        emptyMessage: 'No bills to pay.'
     }
 }
 

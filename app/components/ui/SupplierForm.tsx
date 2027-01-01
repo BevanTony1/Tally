@@ -29,7 +29,8 @@ export default function SupplierForm({ action: saveAction, supplier, canDelete }
             contactPerson: supplier?.contactPerson ?? '',
             phone: supplier?.phone ?? '',
             email: supplier?.email ?? '',
-            address: supplier?.address ?? ''
+            address: supplier?.address ?? '',
+            paymentTerms: supplier?.paymentTerms ?? ''
         },
         // Without JavaScript the page reloads, so what was typed comes back from the server
         initial: data?.inputs
@@ -86,6 +87,12 @@ export default function SupplierForm({ action: saveAction, supplier, canDelete }
                         <Label htmlFor='supplier-email'>Email</Label>
                         <Input id='supplier-email' name='email' type='email' placeholder='orders@example.com' value={value.email} onChange={(event) => change({ email: event.target.value }, 'email')} autoComplete='off' maxLength={255}/>
                         {errorText('email')}
+                    </div>
+                    <div className='grid content-start gap-2'>
+                        <Label htmlFor='supplier-payment-terms'>Payment terms in days</Label>
+                        <Input id='supplier-payment-terms' name='paymentTerms' type='text' inputMode='numeric' placeholder='30' value={value.paymentTerms} onChange={(event) => change({ paymentTerms: event.target.value }, 'paymentTerms')} autoComplete='off' maxLength={3} aria-describedby='supplier-payment-terms-help'/>
+                        {errorText('paymentTerms')}
+                        <p id='supplier-payment-terms-help' className='text-sm text-muted-foreground'>Fills in the due date of new bills. Leave it empty without an agreement.</p>
                     </div>
                     <div className='col-span-full grid content-start gap-2'>
                         <Label htmlFor='supplier-address'>Address</Label>
