@@ -368,6 +368,24 @@ export function AccountSkeleton({ passwordFields }: { passwordFields: number }){
   )
 }
 
+export function ImportSkeleton(){
+  return (
+    <div role="status" aria-label="Loading import">
+      <FormCard>
+        <FormHeaderSkeleton/>
+        <div className="grid max-w-prose gap-2">
+          <Skeleton className="h-4 w-full"/>
+          <Skeleton className="h-4 w-2/3"/>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-9 w-32"/>
+          <Skeleton className="h-9 w-44"/>
+        </div>
+      </FormCard>
+    </div>
+  )
+}
+
 export function PageSettingsSkeleton(){
   return (
     <div role="status" aria-label="Loading settings">

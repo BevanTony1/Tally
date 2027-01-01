@@ -49,7 +49,7 @@ export async function getTodoList(){
 
 export async function getItemList(){
     const [items, access, marginTax] = await Promise.all([getItems(), getPageAccess('/item'), getMarginTax()])
-    return { items, marginTax, canEdit: access?.canEdit ?? false }
+    return { items, marginTax, canCreate: access?.canCreate ?? false, canEdit: access?.canEdit ?? false }
 }
 
 export async function getLowStockList(){
