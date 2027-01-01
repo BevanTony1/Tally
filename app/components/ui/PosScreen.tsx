@@ -18,20 +18,25 @@ import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
 import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
 import type { PosListData } from '@/app/lib/list-data'
+import { unitWord, type Unit } from '@/app/lib/item-options'
 import { hasSeveralLocations } from '@/app/lib/location-options'
 import { readPosLocation, savePosLocation } from '@/app/lib/pos-location'
 import { customerGoneMessage, paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
 import { addTax, taxLabel } from '@/app/lib/tax-options'
+import { getSellUnits, sizeText, toOwnQuantity, type SellUnit } from '@/app/lib/unit-options'
 import { readUnfinishedSale, saveUnfinishedSale } from '@/app/lib/unfinished-sale'
 import { listKeys, refreshList, useList } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
 
-function findProblem(item: PosItem, quantity: string, isMissing: boolean){
+function findProblem(item: PosItem, unit: Unit, option: SellUnit | undefined, quantity: string, isMissing: boolean){
     if(isMissing) return 'This item no longer exists'
-    if(item.price === null) return 'This item has no price anymore'
+    if(!option) return unit === item.unit ? 'This item has no price anymore' : `This item isn't sold per ${unitWord(unit)} anymore`
     const thousandths = toThousandths(quantity)
     if(thousandths === null || thousandths <= BigInt(0)) return 'Quantity must be a number like 12 or 2.5'
-    return item.hasStock && thousandths > (toThousandths(item.onHand) ?? BigInt(0)) ? `Only ${item.onHand} on hand` : null
+    const ownQuantity = toOwnQuantity(quantity, option.size)
+    if(ownQuantity === null) return 'This quantity doesn\'t fit the unit'
+    if(!item.hasStock || toThousandths(ownQuantity)! <= (toThousandths(item.onHand) ?? BigInt(0))) return null
+    return `Only ${item.onHand} on hand${sizeText(option.size, item.unit) ? `, and this takes ${ownQuantity}` : ''}`
 }
 
 const unansweredMessage = 'No answer from the server, so this may already be sold. Try again to find out, it won\'t be sold twice.'
@@ -49,9 +54,10 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     // Only there when the page was reloaded or left before the outcome was known
     const [unfinished] = useState(() => readUnfinishedSale(userId))
     // The items as they were when they were added. The prices and stock on screen come from the list, so they stay up to date.
-    const [cart, setCart] = useState<{ item: PosItem, quantity: string }[]>(() => unfinished?.checkout.lines.flatMap(({ itemId, quantity }) => {
+    const [cart, setCart] = useState<{ item: PosItem, unit: Unit, quantity: string }[]>(() => unfinished?.checkout.lines.flatMap(({ itemId, unit, quantity }) => {
         const item = unfinished.items.find((item) => item.id === itemId)
-        return item ? [{ item, quantity }] : []
+        // One that was kept from before an item could have several units has none
+        return item ? [{ item: { ...item, units: item.units ?? [] }, unit: unit ?? item.unit, quantity }] : []
     }) ?? [])
     // An unfinished sale stays where it was
     const [chosenLocationId, setChosenLocationId] = useState(() => unfinished?.checkout.locationId ?? readPosLocation())
@@ -78,16 +84,17 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
         if(completed) saveUnfinishedSale(userId, null)
     }, [completed, userId])
 
-    const lines: CartLine[] = cart.map(({ item: added, quantity }) => {
+    const lines: CartLine[] = cart.map(({ item: added, unit, quantity }) => {
         const current = items.find((item) => item.id === added.id)
         const item = current ?? added
         // The stock can already be without what this sale took
-        return { item, quantity, problem: unanswered ? null : findProblem(item, quantity, !current) }
+        const option = getSellUnits(item).find((other) => other.unit === unit)
+        return { item, unit, option, quantity, problem: unanswered ? null : findProblem(item, unit, option, quantity, !current) }
     })
     // Someone can delete the customer while the cart is open
     const customer = customers.find((customer) => customer.id === customerId)
     const isCustomerGone = customerId !== null && !customer && !unanswered
-    const subtotal = lines.reduce((sum, { item, quantity }) => sum + (lineCents(quantity, item.price ?? '') ?? BigInt(0)), BigInt(0))
+    const subtotal = lines.reduce((sum, { option, quantity }) => sum + (lineCents(quantity, option?.price ?? '') ?? BigInt(0)), BigInt(0))
     const { total, taxAmount } = addTax(subtotal, tax)
     const receivedCents = toCents(received)
     const isPaid = method !== 'cash' || (receivedCents !== null && receivedCents >= total)
@@ -99,7 +106,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
         setMessage('')
         setCart((cart) => cart.some((line) => line.item.id === item.id)
             ? cart.map((line) => line.item.id === item.id ? { ...line, quantity: changeQuantity(line.quantity, 1) } : line)
-            : [...cart, { item, quantity: '1' }])
+            : [...cart, { item, unit: getSellUnits(item).at(0)?.unit ?? item.unit, quantity: '1' }])
     }
     const changeLocation = (id: string) => {
         if(id === '') return
@@ -108,6 +115,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
         savePosLocation(Number(id))
     }
     const setQuantity = (itemId: number, quantity: string) => setCart((cart) => cart.map((line) => line.item.id === itemId ? { ...line, quantity } : line))
+    const setUnit = (itemId: number, unit: Unit) => setCart((cart) => cart.map((line) => line.item.id === itemId ? { ...line, unit } : line))
     const removeItem = (itemId: number) => setCart((cart) => cart.filter((line) => line.item.id !== itemId))
     const clearCart = () => {
         checkoutKey.current = null
@@ -133,7 +141,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
             shiftId: shift?.id ?? null,
             customerId,
             date: today ?? '',
-            lines: lines.map(({ item, quantity }) => ({ itemId: item.id, quantity, price: item.price ?? '' })),
+            lines: lines.map(({ item, unit, option, quantity }) => ({ itemId: item.id, unit, size: option?.size, quantity, price: option?.price ?? '' })),
             total: formatCents(total),
             taxAmount: formatCents(taxAmount),
             paymentMethod: method,
@@ -193,7 +201,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
                         <FormHeader title='New sale'>
                             <Button type='button' size='sm' variant='ghost' disabled={(cart.length === 0 && customerId === null) || isLocked} onClick={clearCart}>Clear</Button>
                         </FormHeader>
-                        <div inert={isLocked} className='contents'><PosCart lines={lines} onQuantityChange={setQuantity} onRemove={removeItem}/></div>
+                        <div inert={isLocked} className='contents'><PosCart lines={lines} onQuantityChange={setQuantity} onUnitChange={setUnit} onRemove={removeItem}/></div>
                         <dl className='grid gap-1 border-t pt-4 tabular-nums'>
                             {tax.mode === 'added' && (
                                 <>

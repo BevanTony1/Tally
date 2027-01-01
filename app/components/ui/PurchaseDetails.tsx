@@ -12,13 +12,14 @@ import FormHeader from './FormHeader'
 import OrderStatusBadge from './OrderStatusBadge'
 import OrderStatusButton from './OrderStatusButton'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
-import { units, type Unit } from '@/app/lib/item-options'
+import UnitCell from './UnitCell'
+import type { Unit } from '@/app/lib/item-options'
 import { lineAmount, openOrderStatuses, orderTotal, type OrderStatus } from '@/app/lib/purchase-options'
 
 type PurchaseDetailsProps = {
     order: {
         id: number, supplier: string, orderDate: string, expectedDate: string | null, status: OrderStatus, notes: string, createdBy: string | null
-        lines: { id: number, item: string, sku: string, unit: Unit, quantity: string, cost: string, received: string }[]
+        lines: { id: number, item: string, sku: string, unit: Unit, ownUnit: Unit, unitSize: string, quantity: string, cost: string, received: string }[]
     }
     canEdit: boolean
     canDelete: boolean
@@ -66,7 +67,7 @@ export default function PurchaseDetails({ order, canEdit, canDelete, canReceive 
                             <TableIndexCell index={index}/>
                             <TableCell className='min-w-40 font-medium whitespace-normal wrap-anywhere'>{line.item}</TableCell>
                             <TableCell className='text-muted-foreground'>{line.sku}</TableCell>
-                            <TableCell>{units[line.unit].label}</TableCell>
+                            <UnitCell line={line}/>
                             <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
                             <TableCell className='text-right tabular-nums'>{line.received}</TableCell>
                             <TableCell className='text-right tabular-nums'>{showAmount(line.cost)}</TableCell>

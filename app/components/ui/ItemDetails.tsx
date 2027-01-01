@@ -6,10 +6,11 @@ import FormHeader from './FormHeader'
 import ItemStock from './ItemStock'
 import { calculateMargin, marginText, type MarginTax } from '@/app/lib/cost-options'
 import { stockLabel, units, type SavedItem } from '@/app/lib/item-options'
+import { sizeText, type ItemUnit } from '@/app/lib/unit-options'
 import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
 
 type ItemDetailsProps = {
-    item: SavedItem & { stock: StockByLocation }
+    item: SavedItem & { units: ItemUnit[], stock: StockByLocation }
     locations: LocationOption[]
     // Null for someone who can't see costs
     marginTax: MarginTax
@@ -24,6 +25,7 @@ export default function ItemDetails({ item, locations, marginTax, canDelete }: I
         { label: 'Name', text: item.name },
         { label: 'SKU', text: item.sku },
         { label: 'Unit', text: units[item.unit].label },
+        ...item.units.map(({ unit, size, price }) => ({ label: units[unit].label, text: [sizeText(size, item.unit) ?? `1 ${units[item.unit].label}`, price && showAmount(price)].filter(Boolean).join(', ') })),
         { label: 'Category', text: item.category },
         { label: 'Price', text: item.price && showAmount(item.price) },
         ...(marginTax ? [{ label: 'Cost', text: item.cost && showAmount(item.cost) }, { label: 'Margin', text: margin && marginText(margin, showAmount) }] : []),

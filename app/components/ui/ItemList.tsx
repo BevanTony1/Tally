@@ -1,6 +1,5 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
 import { RiPencilLine, RiUploadLine } from '@remixicon/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,6 +16,7 @@ import { calculateMargin, marginText } from '@/app/lib/cost-options'
 import { importRoute } from '@/app/lib/import-options'
 import { lowStockLabel, stockLabel, units } from '@/app/lib/item-options'
 import type { ItemListData } from '@/app/lib/list-data'
+import { useSavedFilter } from '@/hooks/use-saved-filter'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 import { cn } from '@/lib/utils'
 
@@ -48,11 +48,11 @@ type StockFilter = keyof typeof stockFilters
 
 const filterItems = (Object.keys(stockFilters) as StockFilter[]).map((name) => ({ value: name, label: stockFilters[name].label }))
 
-export default function ItemList({ items: savedItems, marginTax, canCreate, canEdit }: ItemListData){
+export default function ItemList({ userId, items: savedItems, marginTax, canCreate, canEdit }: ItemListData){
     const showAmount = useAmounts()
     const showCosts = marginTax !== null
     const items = savedItems.map((item) => ({ ...item, margin: calculateMargin(item.price, item.cost, marginTax) }))
-    const [stockFilter, setStockFilter] = useState<StockFilter>('all')
+    const [stockFilter, setStockFilter] = useSavedFilter(userId, 'item-stock', filterItems.map((item) => item.value), 'all')
     const filter = stockFilters[stockFilter]
     const filteredItems = items.filter(filter.test)
     const { results, search } = useTableSearch(filteredItems, getSearchColumns(showAmount, showCosts))
@@ -63,7 +63,7 @@ export default function ItemList({ items: savedItems, marginTax, canCreate, canE
                 <TableSearch search={search} label='Search items'/>
                 <div className='flex items-center gap-2'>
                     <Label htmlFor='stock-filter'>Stock</Label>
-                    <Select items={filterItems} value={stockFilter} onValueChange={(value) => setStockFilter(value ?? 'all')}>
+                    <Select items={filterItems} value={stockFilter} onValueChange={setStockFilter}>
                         <SelectTrigger id='stock-filter' className='w-32'>
                             <SelectValue/>
                         </SelectTrigger>

@@ -17,6 +17,7 @@ import type { PageListData } from '@/app/lib/list-data'
 import { toPageIconName, type PageIconName } from '@/app/lib/page-icons'
 import { pageTypes, toPageType } from '@/app/lib/page-types'
 import { listKeys, refreshList } from '@/hooks/use-list'
+import { useSavedFilter } from '@/hooks/use-saved-filter'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
 type PageItem = { id: number, name: string, route: string, icon: string, type: string, sectionId: number, section: string }
@@ -31,6 +32,7 @@ const searchColumns: SearchColumn<PageItem>[] = [
 ]
 
 type PageListProps = {
+    userId: number
     pages: PageItem[]
     sections: { id: number, name: string }[]
 }
@@ -89,8 +91,12 @@ function PageRow({ page, index }: { page: PageItem, index: number }){
     )
 }
 
-export default function PageList({ pages, sections }: PageListProps){
-    const [sectionFilter, setSectionFilter] = useState(allSections)
+export default function PageList({ userId, pages, sections }: PageListProps){
+    const filterItems = [
+        { value: allSections, label: 'All sections' },
+        ...sections.map((section) => ({ value: String(section.id), label: section.name }))
+    ]
+    const [sectionFilter, setSectionFilter] = useSavedFilter(userId, 'page-section', filterItems.map((item) => item.value), allSections)
     const sectionPages = sectionFilter === allSections
         ? pages
         : pages.filter((page) => String(page.sectionId) === sectionFilter)
@@ -98,18 +104,13 @@ export default function PageList({ pages, sections }: PageListProps){
 
     const emptyMessage = pages.length === 0 ? 'No pages yet.' : sectionPages.length === 0 ? 'No pages in this section.' : 'No pages match your search.'
 
-    const filterItems = [
-        { value: allSections, label: 'All sections' },
-        ...sections.map((section) => ({ value: String(section.id), label: section.name }))
-    ]
-
     return(
         <div className='flex flex-col gap-3'>
             <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
                 <TableSearch search={search} label='Search pages'/>
                 <div className='flex items-center gap-2'>
                     <Label htmlFor='section-filter'>Section</Label>
-                    <Select items={filterItems} value={sectionFilter} onValueChange={(value) => setSectionFilter(value ?? allSections)}>
+                    <Select items={filterItems} value={sectionFilter} onValueChange={setSectionFilter}>
                         <SelectTrigger id='section-filter' className='w-48'>
                             <SelectValue/>
                         </SelectTrigger>

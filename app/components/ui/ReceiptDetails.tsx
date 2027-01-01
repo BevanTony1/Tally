@@ -5,8 +5,9 @@ import DetailList from './DetailList'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
+import UnitCell from './UnitCell'
 import { billRoute } from '@/app/lib/bill-options'
-import { units, type Unit } from '@/app/lib/item-options'
+import type { Unit } from '@/app/lib/item-options'
 
 type ReceiptDetailsProps = {
     // Left out when there is only one
@@ -16,7 +17,7 @@ type ReceiptDetailsProps = {
     canAddBill: boolean
     receipt: {
         id: number, orderId: number, supplier: string, date: string, location: string, note: string, createdBy: string | null
-        lines: { id: number, item: string, sku: string, unit: Unit, quantity: string }[]
+        lines: { id: number, item: string, sku: string, unit: Unit, ownUnit: Unit, unitSize: string, quantity: string }[]
     }
 }
 
@@ -49,7 +50,7 @@ export default function ReceiptDetails({ receipt, showLocation, billId, canAddBi
                             <TableIndexCell index={index}/>
                             <TableCell className='min-w-40 font-medium whitespace-normal wrap-anywhere'>{line.item}</TableCell>
                             <TableCell className='text-muted-foreground'>{line.sku}</TableCell>
-                            <TableCell>{units[line.unit].label}</TableCell>
+                            <UnitCell line={line}/>
                             <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
                         </TableRow>
                     ))}

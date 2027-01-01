@@ -15,6 +15,7 @@ import { openOrderStatuses } from '@/app/lib/purchase-options'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { isPositive, parseQuantityInputs, pastDateSchema, someQuantitySchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
+import { inexactMessage, toOwnCost, toOwnQuantity } from '@/app/lib/unit-options'
 
 const receiptSchema = z.object({
     orderId: z.string().regex(/^[1-9]\d{0,8}$/, 'Choose a purchase order').transform(Number),
@@ -70,6 +71,11 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
             const tooMuch = checked.find(isTooMuch)
             if(tooMuch) return `Only ${tooMuch.line.remaining} of ${tooMuch.line.item} is still open on this order`
 
+            // The stock is kept in the unit of the item
+            const converted = checked.map(({ line, quantity }) => ({ line, quantity, ownQuantity: toOwnQuantity(quantity, line.unitSize), ownCost: toOwnCost(line.cost, line.unitSize) }))
+            const inexact = converted.find(({ ownQuantity }) => ownQuantity === null)
+            if(inexact) return `${inexact.line.item}: ${inexactMessage(inexact.quantity, inexact.line.unit, inexact.line.ownUnit)}`
+
             const location = await findLocation(tx, locationId)
             const [receipt] = await tx.insert(receiptTable).values({ orderId, locationId: location.id, date, note, createdById: userId }).returning({ id: receiptTable.id })
             await tx.insert(receiptLineTable).values(checked.map(({ line, quantity }) => ({ receiptId: receipt.id, orderLineId: line.id, quantity })))
@@ -80,12 +86,12 @@ export async function createReceipt(prevState: ReceiptFormState, formData: FormD
             const newer = await tx.selectDistinct({ itemId: purchaseOrderLineTable.itemId }).from(receiptLineTable)
                 .innerJoin(receiptTable, eq(receiptLineTable.receiptId, receiptTable.id)).innerJoin(purchaseOrderLineTable, eq(receiptLineTable.orderLineId, purchaseOrderLineTable.id))
                 .where(and(inArray(purchaseOrderLineTable.itemId, checked.map(({ line }) => line.itemId)), gt(receiptTable.date, date)))
-            for(const { line } of checked){
-                if(!newer.some(({ itemId }) => itemId === line.itemId)) await setItemCost(tx, line.itemId, line.cost)
+            for(const { line, ownCost } of converted){
+                if(!newer.some(({ itemId }) => itemId === line.itemId)) await setItemCost(tx, line.itemId, ownCost!.rounded)
             }
             // Services can be ordered too, but have no stock
-            await addStockEntries(tx, checked.filter(({ line }) => items.some((item) => item.id === line.itemId && item.hasStock)).map(({ line, quantity }) => ({
-                itemId: line.itemId, locationId: location.id, type: 'receipt' as const, quantity, date, reason: `Purchase order #${orderId}`, receiptId: receipt.id, createdById: userId, cost: line.cost
+            await addStockEntries(tx, converted.filter(({ line }) => items.some((item) => item.id === line.itemId && item.hasStock)).map(({ line, ownQuantity, ownCost }) => ({
+                itemId: line.itemId, locationId: location.id, type: 'receipt' as const, quantity: ownQuantity!, date, reason: `Purchase order #${orderId}`, receiptId: receipt.id, createdById: userId, cost: ownCost!.exact
             })))
 
             const isComplete = (await selectOrderLines(tx, [orderId])).every((line) => !isPositive(line.remaining))

@@ -12,7 +12,6 @@ import FormHeader from './FormHeader'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { correctBatchCost } from '@/app/actions/items'
-import { formatCents, lineCents } from '@/app/lib/amounts'
 import type { ItemBatch } from '@/app/lib/item-options'
 import { stockEntryTypes } from '@/app/lib/stock-options'
 import { clearLists } from '@/hooks/use-list'
@@ -20,10 +19,6 @@ import { clearLists } from '@/hooks/use-list'
 // What the stock of an item cost, by what came in at one time. Only for those who can see costs.
 export default function ItemBatches({ batches, canEdit }: { batches: ItemBatch[], canEdit: boolean }){
     const showAmount = useAmounts()
-    const showValue = ({ left, cost }: ItemBatch) => {
-        const cents = cost === null ? null : lineCents(left, cost)
-        return cents === null ? '-' : showAmount(formatCents(cents))
-    }
 
     return(
         <FormCard>
@@ -51,7 +46,7 @@ export default function ItemBatches({ batches, canEdit }: { batches: ItemBatch[]
                             </TableCell>
                             <TableCell className='text-right tabular-nums'>{batch.left}</TableCell>
                             <TableCell className='text-right tabular-nums'>{batch.cost === null ? '-' : showAmount(batch.cost)}</TableCell>
-                            <TableCell className='text-right tabular-nums'>{showValue(batch)}</TableCell>
+                            <TableCell className='text-right tabular-nums'>{batch.value === null ? '-' : showAmount(batch.value)}</TableCell>
                             {canEdit && <TableCell>{batch.type !== 'receipt' && <CorrectCostDialog batch={batch}/>}</TableCell>}
                         </TableRow>
                     ))}

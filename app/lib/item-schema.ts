@@ -5,6 +5,15 @@ import { isPositive, optionalQuantitySchema } from './stock-schemas'
 
 export const costSchema = z.string().trim().regex(/^(\d{1,10}(\.\d{1,2})?)?$/, 'Cost must be a number like 12.50').transform((cost) => cost || null)
 
+const priceSchema = z.string().trim().regex(/^(\d{1,10}(\.\d{1,2})?)?$/, 'Price must be a number like 12.50').transform((price) => price || null)
+
+// The other units of an item, which the form sends by themselves
+export const itemUnitsSchema = z.array(z.object({
+    unit: z.enum(unitNames, 'Choose a unit'),
+    size: z.string().trim().min(1, 'Fill in how many are in one').regex(/^\d{1,10}(\.\d{1,3})?$/, 'How many are in one must be a number like 12 or 2.5').refine(isPositive, 'How many are in one must be more than 0'),
+    price: priceSchema
+})).max(unitNames.length)
+
 // What has to be right about an item, for the form and for importing a file
 export const itemSchema = z.object({
     name: z.string().trim().min(1, 'Name is required').max(255, 'Name is too long'),
@@ -12,7 +21,7 @@ export const itemSchema = z.object({
     sku: z.string().trim().toUpperCase().min(1, 'SKU is required').max(64, 'SKU is too long'),
     unit: z.enum(unitNames, 'Choose a unit'),
     category: z.string().trim().max(255, 'Category is too long'),
-    price: z.string().trim().regex(/^(\d{1,10}(\.\d{1,2})?)?$/, 'Price must be a number like 12.50').transform((price) => price || null),
+    price: priceSchema,
     cost: costSchema,
     // A checkbox is only sent when it is checked
     hasStock: z.literal('on').optional().transform((hasStock) => hasStock === 'on'),

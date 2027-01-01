@@ -9,5 +9,5 @@ export default function TodoScreen(){
     const { data, hasFailed, isLoading, reload } = useList<TodoListData>(listKeys.todos)
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!data) return <TodoListSkeleton/>
-    return <TodoList todos={data.todos} order={data.order}/>
+    return <TodoList userId={data.userId} todos={data.todos} order={data.order}/>
 }
