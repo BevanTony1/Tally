@@ -63,7 +63,7 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
         return edge === 'left' ? { column: lastColumn - value + 1, width: value } : { width: value }
     }
 
-    // The size of a column or row, and how many there can be. Small screens show fewer columns.
+    // The size of a column or row, and how many there can be
     const measure = (grid: HTMLElement, edge: Edge) => {
         const style = getComputedStyle(grid)
         const columns = style.gridTemplateColumns.split(' ')

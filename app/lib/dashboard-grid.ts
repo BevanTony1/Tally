@@ -135,9 +135,10 @@ export function getSectionAreas(sections: SectionPlace[], columns: number){
     }))
 }
 
-// Free spots only make sense when all columns are shown
-const spotClasses = ['block', 'hidden @xl:block', 'hidden @3xl:block', 'hidden @5xl:block']
-export const getSpotArea = (spot: FreeSpot, columns: number) => ({
-    className: spotClasses[columns - 1],
-    style: { gridArea: toArea({ ...spot, width: 1 }) }
+// While editing, all columns are always there, or the place where a section lands couldn't be shown. They get a scrollbar
+// when they don't fit.
+export const getEditGrid = (columns: number) => ({
+    className: 'grid gap-4 auto-rows-[10rem]',
+    style: { gridTemplateColumns: `repeat(${columns}, minmax(${columns === 1 ? '0' : '13rem'}, 1fr))` }
 })
+export const getEditArea = (place: SectionPlace & { row: number }) => ({ gridArea: toArea(place) })

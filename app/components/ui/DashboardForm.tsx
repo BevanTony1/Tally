@@ -17,7 +17,7 @@ import StopEditingButton from './StopEditingButton'
 import UndoResetButtons from './UndoResetButtons'
 import { saveDashboard } from '@/app/actions/dashboard'
 import { sectionKey, type SectionSource } from '@/app/lib/dashboard-figures'
-import { defaultSectionHeight, fitColumn, getSectionAreas, gridClass, inReadingOrder, maxDashboardColumns, placeSections, type FreeSpot, type SectionPlace } from '@/app/lib/dashboard-grid'
+import { defaultSectionHeight, fitColumn, getEditArea, getEditGrid, inReadingOrder, maxDashboardColumns, placeSections, type FreeSpot, type SectionPlace } from '@/app/lib/dashboard-grid'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { reducesMotion, slide } from '@/hooks/use-section-resize'
 import { clearLists } from '@/hooks/use-list'
@@ -34,14 +34,11 @@ const keepInPlace = () => null
 type Corner = { left: number, top: number }
 const getDistance = (a: Corner, b: Corner) => Math.hypot(a.left - b.left, a.top - b.top)
 
-// Free spots are hidden when not all columns fit, and then they have no size
-const getVisible = (rects: Map<string | number, ClientRect>) => [...rects].filter(([, rect]) => rect.width > 0)
-
 // What is under the pointer, because the center of a large section can be far from it. A keyboard has no pointer, and
 // moves the corner of a section to the corner of another place.
 const findDropTarget: CollisionDetection = (args) => {
     if(args.pointerCoordinates) return pointerWithin(args)
-    return getVisible(args.droppableRects)
+    return [...args.droppableRects]
         .map(([id, rect]) => ({ id, distance: getDistance(rect, args.collisionRect) }))
         .sort((a, b) => a.distance - b.distance)
         .slice(0, 1).map(({ id }) => ({ id }))
@@ -61,7 +58,7 @@ const moveByKeyboard: KeyboardCoordinateGetter = (event, { context: { collisionR
     // A place next to it counts as close, also when it starts much higher
     const isSideways = event.code === 'ArrowLeft' || event.code === 'ArrowRight'
     const getGap = (rect: ClientRect) => getDistance({ left: rect.left, top: isSideways ? Math.min(Math.max(from.top, rect.top), rect.bottom) : rect.top }, from)
-    const [closest] = getVisible(droppableRects).map(([, rect]) => rect).filter(isCandidate).sort((a, b) => getGap(a) - getGap(b))
+    const [closest] = [...droppableRects.values()].filter(isCandidate).sort((a, b) => getGap(a) - getGap(b))
     return closest && { x: closest.left, y: closest.top }
 }
 
@@ -146,9 +143,8 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
     // How it will be when the section that is being resized or dragged is let go, so the others make room already
     const shownSections = resizing ? resizeSection(resizing.key, resizing.size)
         : dragging ? moveSection(sections, columns, dragging.key, dragging.over) : sections
-    const shownAreas = getSectionAreas(shownSections, columns)
-    const areas = new Map(shownSections.map((section, index) => [sectionKey(section), shownAreas[index]]))
-    const { spots } = placeSections(shownSections, columns)
+    const { places, spots } = placeSections(shownSections, columns)
+    const areas = new Map(shownSections.map((section, index) => [sectionKey(section), getEditArea(places[index])]))
     // What can be dropped on stays where it was, or the places would move away from under the pointer
     const { spots: targets, shortestColumn } = placeSections(sections, columns)
     const draggedSection = sections.find((section) => sectionKey(section) === dragging?.key)
@@ -186,7 +182,7 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
                             {columnItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                    <span className='text-sm text-muted-foreground'>Smaller screens show fewer.</span>
+                    <span className='text-sm text-muted-foreground'>The dashboard shows fewer on smaller screens.</span>
                 </div>
                 <TabsContent value='edit' className='flex flex-col gap-6'>
                     {sections.length === 0
@@ -194,11 +190,12 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
                         : (
                             <DndContext id={dndId} sensors={sensors} collisionDetection={findDropTarget} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} onDragCancel={() => setDragging(null)}>
                                 <SortableContext items={sections.map(sectionKey)} strategy={keepInPlace}>
-                                    <div className='@container'>
-                                        <ul className={gridClass(columns)}>
+                                    {/* The space around it keeps the borders from being cut off */}
+                                    <div className='-m-1 overflow-x-auto p-1'>
+                                        <ul {...getEditGrid(columns)}>
                                             {/* Before the sections, so those slide over them */}
-                                            {spots.map((spot) => <DashboardSpot key={spotKey(spot)} spot={spot} columns={columns}/>)}
-                                            {targets.map((spot) => <SpotTarget key={`target ${spotKey(spot)}`} id={spotKey(spot)} spot={spot} columns={columns}/>)}
+                                            {spots.map((spot) => <DashboardSpot key={spotKey(spot)} spot={spot}/>)}
+                                            {targets.map((spot) => <SpotTarget key={`target ${spotKey(spot)}`} id={spotKey(spot)} spot={spot}/>)}
                                             {sections.map((section) => {
                                                 const key = sectionKey(section)
                                                 const choice = choices.find((choice) => sectionKey(choice) === key)

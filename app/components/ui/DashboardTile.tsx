@@ -6,7 +6,7 @@ import { RiDeleteBinLine, RiDraggable } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { sectionKey, type SectionSource } from '@/app/lib/dashboard-figures'
-import { getSpotArea, maxSectionHeight, type FreeSpot, type SectionPlace } from '@/app/lib/dashboard-grid'
+import { getEditArea, maxSectionHeight, type FreeSpot, type SectionPlace } from '@/app/lib/dashboard-grid'
 import { pageIcons, toPageIconName } from '@/app/lib/page-icons'
 import { reducesMotion, slide, useSectionResize } from '@/hooks/use-section-resize'
 import { cn } from '@/lib/utils'
@@ -47,8 +47,8 @@ const handleClass = 'absolute z-10 touch-none items-center justify-center outlin
 
 type DashboardTileProps = {
     section: Section
-    // Its place in the grid, from getSectionAreas
-    area: { className: string, style: CSSProperties }
+    // Its place in the grid, from getEditArea
+    area: CSSProperties
     // The page or figure it shows
     choice: { name: string, icon: string }
     columns: number
@@ -59,19 +59,15 @@ type DashboardTileProps = {
     onRemove: () => void
 }
 
-type SpotProps = { spot: FreeSpot, columns: number }
-
 // An empty place in a column
-export function DashboardSpot({ spot, columns }: SpotProps){
-    const { className, style } = getSpotArea(spot, columns)
-    return <li aria-hidden style={style} className={cn('rounded-2xl border-2 border-dashed', className)}/>
+export function DashboardSpot({ spot }: { spot: FreeSpot }){
+    return <li aria-hidden style={getEditArea({ ...spot, width: 1 })} className='rounded-2xl border-2 border-dashed'/>
 }
 
 // What makes an empty place something to drop a section in
-export function SpotTarget({ id, spot, columns }: SpotProps & { id: string }){
+export function SpotTarget({ id, spot }: { id: string, spot: FreeSpot }){
     const { setNodeRef } = useDroppable({ id })
-    const { className, style } = getSpotArea(spot, columns)
-    return <li ref={setNodeRef} aria-hidden style={style} className={cn('invisible', className)}/>
+    return <li ref={setNodeRef} aria-hidden style={getEditArea({ ...spot, width: 1 })} className='invisible'/>
 }
 
 const cardClass = 'relative flex size-full flex-col gap-2 rounded-2xl bg-card px-4 py-3 ring-1 ring-foreground/10'
@@ -150,8 +146,8 @@ export default function DashboardTile({ section, area, choice, columns, disabled
     return(
         <li
           ref={setItemRef}
-          style={area.style}
-          className={cn('relative min-w-0', area.className, isResizing && 'z-10')}
+          style={area}
+          className={cn('relative min-w-0', isResizing && 'z-10')}
         >
             <div
               className={cn(
@@ -172,10 +168,10 @@ export default function DashboardTile({ section, area, choice, columns, disabled
                 {columns > 1 && (
                     <>
                         {/* For sections at the right side of the screen, where there is no space to drag the other edge */}
-                        <div {...getHandleProps('left')} aria-hidden className={cn(handleClass, 'inset-y-3 left-0 hidden w-3 cursor-ew-resize rounded-l-2xl @xl:flex')}>
+                        <div {...getHandleProps('left')} aria-hidden className={cn(handleClass, 'inset-y-3 left-0 flex w-3 cursor-ew-resize rounded-l-2xl')}>
                             <div className='h-8 w-1 rounded-full bg-border'/>
                         </div>
-                        <div {...getHandleProps('right')} {...getSliderProps('Width', width, columns, ['ArrowLeft', 'ArrowRight'], (width) => onResize({ width }))} className={cn(handleClass, 'inset-y-3 right-0 hidden w-3 cursor-ew-resize rounded-r-2xl @xl:flex')}>
+                        <div {...getHandleProps('right')} {...getSliderProps('Width', width, columns, ['ArrowLeft', 'ArrowRight'], (width) => onResize({ width }))} className={cn(handleClass, 'inset-y-3 right-0 flex w-3 cursor-ew-resize rounded-r-2xl')}>
                             <div className='h-8 w-1 rounded-full bg-border'/>
                         </div>
                     </>
