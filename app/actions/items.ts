@@ -11,32 +11,13 @@ import { toCents } from '@/app/lib/amounts'
 import { setItemCost } from '@/app/lib/costs'
 import { isForeignKeyViolation, isUniqueViolation } from '@/app/lib/db-errors'
 import { defaultUnit, unitNames, type ItemValues } from '@/app/lib/item-options'
-import { locationIdSchema } from '@/app/lib/location-options'
+import { costSchema, itemSchema } from '@/app/lib/item-schema'
 import { findLocation } from '@/app/lib/locations'
 import { addStockEntries, StockError } from '@/app/lib/stock'
-import { getServerToday, isPositive, optionalQuantitySchema, pastDateSchema } from '@/app/lib/stock-schemas'
+import { getServerToday, isPositive, pastDateSchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
 
 const idSchema = z.int().positive().max(2147483647)
-
-const costSchema = z.string().trim().regex(/^(\d{1,10}(\.\d{1,2})?)?$/, 'Cost must be a number like 12.50').transform((cost) => cost || null)
-
-const itemSchema = z.object({
-    name: z.string().trim().min(1, 'Name is required').max(255, 'Name is too long'),
-    // In capitals, so the same code typed differently is still the same
-    sku: z.string().trim().toUpperCase().min(1, 'SKU is required').max(64, 'SKU is too long'),
-    unit: z.enum(unitNames, 'Choose a unit'),
-    category: z.string().trim().max(255, 'Category is too long'),
-    price: z.string().trim().regex(/^(\d{1,10}(\.\d{1,2})?)?$/, 'Price must be a number like 12.50').transform((price) => price || null),
-    cost: costSchema,
-    // A checkbox is only sent when it is checked
-    hasStock: z.literal('on').optional().transform((hasStock) => hasStock === 'on'),
-    // Nothing is less than 0, so that is the same as none
-    minimumStock: optionalQuantitySchema.transform((quantity) => isPositive(quantity) ? quantity : null),
-    openingStock: optionalQuantitySchema,
-    locationId: locationIdSchema,
-    description: z.string().trim().max(5000, 'Description is too long')
-})
 
 export type ItemFormState = {
     message?: string

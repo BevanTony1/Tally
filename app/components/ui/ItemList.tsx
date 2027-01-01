@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useState } from 'react'
-import { RiPencilLine } from '@remixicon/react'
+import { RiPencilLine, RiUploadLine } from '@remixicon/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -14,6 +14,7 @@ import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { calculateMargin, marginText } from '@/app/lib/cost-options'
+import { importRoute } from '@/app/lib/import-options'
 import { lowStockLabel, stockLabel, units } from '@/app/lib/item-options'
 import type { ItemListData } from '@/app/lib/list-data'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
@@ -47,7 +48,7 @@ type StockFilter = keyof typeof stockFilters
 
 const filterItems = (Object.keys(stockFilters) as StockFilter[]).map((name) => ({ value: name, label: stockFilters[name].label }))
 
-export default function ItemList({ items: savedItems, marginTax, canEdit }: ItemListData){
+export default function ItemList({ items: savedItems, marginTax, canCreate, canEdit }: ItemListData){
     const showAmount = useAmounts()
     const showCosts = marginTax !== null
     const items = savedItems.map((item) => ({ ...item, margin: calculateMargin(item.price, item.cost, marginTax) }))
@@ -71,6 +72,7 @@ export default function ItemList({ items: savedItems, marginTax, canEdit }: Item
                         </SelectContent>
                     </Select>
                 </div>
+                {canCreate && <Button variant='outline' nativeButton={false} className='sm:ml-auto' render={<Link href={importRoute}/>}><RiUploadLine/>Import</Button>}
             </div>
             <TableCard>
                 <Table>
