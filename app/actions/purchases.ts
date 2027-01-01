@@ -5,17 +5,19 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
-import { itemTable, purchaseOrderLineTable, purchaseOrderTable, supplierTable } from '@/db/schema'
+import { itemTable, itemUnitTable, purchaseOrderLineTable, purchaseOrderTable, supplierTable } from '@/db/schema'
 import { orderableItem, verifyPageAccess } from '@/app/lib/dal'
+import { unitNames, units } from '@/app/lib/item-options'
 import { orderStatusChanges, type OrderStatus, type OrderStatusChange, type OrderValues } from '@/app/lib/purchase-options'
 import { dateSchema, quantitySchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
+import { inexactMessage, ownSize, toOwnCost, toOwnQuantity } from '@/app/lib/unit-options'
 
 const idSchema = z.int().positive().max(2147483647)
 const idTextSchema = (message: string) => z.string().regex(/^[1-9]\d{0,8}$/, message).transform(Number)
 
 // What the form sent, before checking what is in it
-const lineInputsSchema = z.array(z.object({ itemId: z.string().max(20), quantity: z.string().max(50), cost: z.string().max(50) })).max(500)
+const lineInputsSchema = z.array(z.object({ itemId: z.string().max(20), unit: z.string().max(50).default(''), quantity: z.string().max(50), cost: z.string().max(50) })).max(500)
 
 const orderSchema = z.object({
     supplierId: idTextSchema('Choose a supplier'),
@@ -24,6 +26,7 @@ const orderSchema = z.object({
     notes: z.string().trim().max(5000, 'Notes are too long'),
     lines: z.array(z.object({
         itemId: idTextSchema('Choose an item'),
+        unit: z.string().transform((unit) => unit || null).pipe(z.enum(unitNames, 'Choose a unit').nullable()),
         quantity: quantitySchema,
         cost: z.string().trim().min(1, 'Cost is required').regex(/^\d{1,10}(\.\d{1,2})?$/, 'Cost must be a number like 12.50')
     })).min(1, 'Add at least one item').refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length, 'The same item is in here twice')
@@ -83,9 +86,22 @@ export async function saveOrder(orderId: number | null, prevState: OrderFormStat
             if(!order) return { message: 'This order no longer exists' }
             if(order.status !== 'draft') return { message: 'This order is not a draft anymore, so it can\'t be changed' }
         }
-        const items = await tx.select({ id: itemTable.id }).from(itemTable).where(and(inArray(itemTable.id, lines.map((line) => line.itemId)), orderableItems)).for('key share')
+        const items = await tx.select({ id: itemTable.id, unit: itemTable.unit }).from(itemTable).where(and(inArray(itemTable.id, lines.map((line) => line.itemId)), orderableItems)).for('key share')
         const missing = lines.findIndex((line) => !items.some((item) => item.id === line.itemId))
         if(missing !== -1) return { errors: { lines: `Line ${missing + 1}: This item no longer exists` } }
+        const itemUnits = await tx.select({ itemId: itemUnitTable.itemId, unit: itemUnitTable.unit, size: itemUnitTable.size }).from(itemUnitTable).where(inArray(itemUnitTable.itemId, items.map((item) => item.id)))
+        const savedLines: (Omit<typeof purchaseOrderLineTable.$inferInsert, 'orderId'>)[] = []
+        for(const [position, line] of lines.entries()){
+            const ownUnit = items.find((item) => item.id === line.itemId)!.unit
+            const unit = line.unit === ownUnit ? null : line.unit
+            // The size of today, so changing it later doesn't change this order
+            const unitSize = unit === null ? ownSize : itemUnits.find((other) => other.itemId === line.itemId && other.unit === unit)?.size
+            const problem = unitSize === undefined ? `This item has no ${units[unit!].label} anymore`
+                : toOwnQuantity(line.quantity, unitSize) === null ? inexactMessage(line.quantity, unit ?? ownUnit, ownUnit)
+                : toOwnCost(line.cost, unitSize) === null ? 'Cost is too high' : undefined
+            if(problem) return { errors: { lines: `Line ${position + 1}: ${problem}` } }
+            savedLines.push({ ...line, unit, unitSize, position })
+        }
 
         if(id === null){
             const [order] = await tx.insert(purchaseOrderTable).values({ ...values, createdById: userId }).returning({ id: purchaseOrderTable.id })
@@ -96,7 +112,7 @@ export async function saveOrder(orderId: number | null, prevState: OrderFormStat
             await tx.delete(purchaseOrderLineTable).where(eq(purchaseOrderLineTable.orderId, id))
         }
         const savedId = id
-        await tx.insert(purchaseOrderLineTable).values(lines.map((line, position) => ({ ...line, orderId: savedId, position })))
+        await tx.insert(purchaseOrderLineTable).values(savedLines.map((line) => ({ ...line, orderId: savedId })))
         return { savedId }
     })
     if(!('savedId' in result)) return { ...result, inputs }

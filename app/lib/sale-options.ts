@@ -1,3 +1,5 @@
+import type { Unit } from './item-options'
+
 // The key is what gets saved in sales.payment_method, so don't rename keys that are in use
 export const paymentMethods = {
     cash: { label: 'Cash' },
@@ -21,7 +23,8 @@ export type Checkout = {
     // Null for a walk-in
     customerId: number | null
     date: string
-    lines: { itemId: number, quantity: string, price: string }[]
+    // The unit isn't there in a checkout that was kept from before an item could have several
+    lines: { itemId: number, unit?: Unit, quantity: string, price: string }[]
     total: string
     taxAmount: string
     paymentMethod: PaymentMethod

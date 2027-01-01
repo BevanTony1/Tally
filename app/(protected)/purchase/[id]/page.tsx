@@ -24,7 +24,7 @@ async function PurchaseContent({ params }: { params: Promise<{ id: string }> }){
         orderDate: order.orderDate,
         expectedDate: order.expectedDate ?? '',
         notes: order.notes,
-        lines: order.lines.map(({ itemId, quantity, cost }) => ({ itemId: String(itemId), quantity, cost }))
+        lines: order.lines.map(({ itemId, orderedUnit, quantity, cost }) => ({ itemId: String(itemId), unit: orderedUnit ?? '', quantity, cost }))
     }
     // The key starts a fresh form once something was saved
     return <PurchaseForm key={`${order.id}-${updatedAt.getTime()}`} action={saveOrder.bind(null, order.id)} suppliers={suppliers} items={items} order={draft} canDelete={access.canDelete}/>

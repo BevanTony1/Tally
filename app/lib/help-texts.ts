@@ -256,6 +256,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'The refund is what the customer paid, with the price and the tax of that sale. It can\'t be typed.' },
             { text: 'Never more can come back than was sold. A sale can be returned in parts.' },
+            { text: 'What comes back is counted in the unit it was sold in. Half a box is 0.5.' },
             { text: 'When only a part of the same item is damaged, make two returns: one with Back in stock and one without.', needs: 'canCreate' },
             { text: 'Card and e-wallet refunds are only written down. Pay the money back on your own device.', needs: 'canCreate' },
             { text: 'A cash refund counts for the open shift of whoever records it, when that is at the same location. Without one it isn\'t counted for a drawer. The form says which it is.', needs: 'canCreate' },
@@ -300,6 +301,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Add many items from a spreadsheet', needs: 'canCreate', steps: ['Press Import above the list, and then Download template.', 'Fill in one item per row in Excel or Google Sheets. Only Name and SKU are needed.', 'Save it as .xlsx or CSV, press Choose file and choose it. You see what would happen with each row, and nothing is saved yet.', 'If a row has a mistake, fix it in the spreadsheet and choose the file again.', 'If it asks for Opening stock at, choose the location where the stock is.', 'Press the Import button at the top right.'] },
             { title: 'Get a warning before it runs out', needs: 'canEdit', pages: ['/low-stock'], steps: ['Open the item.', 'Fill in Minimum stock and press Save. With less than that, it is on the Low Stock page.'] },
             { title: 'Change a price', needs: 'canEdit', steps: ['Open the item.', 'Change Price per unit and press Save. Earlier sales keep the price they were made with.'] },
+            { title: 'Buy or sell it in another unit, like a box of 12', needs: 'canEdit', steps: ['Open the item and press Add unit.', 'Choose the Unit, and fill in How many are in one, like 12.', 'Fill in Price for one if you sell it like that. Leave it empty when you only buy it like that.', 'Press Save.'] },
             { title: 'Fill in what an item costs you', needs: 'canEdit', needsCosts: true, steps: ['Open the item.', 'Fill in Cost per unit. The margin is below it.', 'Press Save. It counts for what comes in from then on, and for stock that had no cost yet.'] },
             { title: 'Correct the cost of stock you have', needs: 'canEdit', needsCosts: true, steps: ['Open the item, and find it in Cost of the stock.', 'Press the pencil, fill in the right cost and press Save. The profit of what was sold from it changes too.'] },
             { title: 'Delete an item', needs: 'canDelete', steps: ['Open the item and press Delete.'] }
@@ -310,6 +312,9 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'The newest delivery changes Cost per unit by itself. The cost of a purchase order can\'t be corrected here.', needsCosts: true },
             { text: 'Leave Cost per unit empty when you don\'t know it. 0 means it was free.', needsCosts: true },
             { text: 'The margin is what is left of the price without tax, after taking off Cost per unit. It is red when the price is below the cost.', needsCosts: true },
+            { text: 'Stock is always counted in the Unit of the item, also when you buy or sell it in another one. So 2 boxes of 12 are 24 pieces.' },
+            { text: 'Changing how many are in one only counts for new orders and sales. Save a draft order again to use the new number.', needs: 'canEdit' },
+            { text: 'To change the Unit of an item that has other units, remove those first.', needs: 'canEdit' },
             { text: 'Two items can\'t have the same SKU.' },
             { text: 'An import only adds new items. A row with a SKU that is already there is skipped, and that item stays as it is.', needs: 'canCreate' },
             { text: 'An import adds all new items or nothing, at most 2,000 at once. The opening stock in a file goes to one location.', needs: 'canCreate' },
@@ -418,7 +423,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'What you ordered from suppliers, what it costs, and how much of it arrived.',
         usedBy: 'Whoever does the buying',
         tasks: [
-            { title: 'Create an order', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the supplier and the order date.', 'Choose the items, with the quantity and the cost per unit. Add item adds another line.', 'Press Submit. The order is a draft now.'] },
+            { title: 'Create an order', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the supplier and the order date.', 'Choose the items, with the quantity and the cost per unit. Add item adds another line.', 'If an item has other units, choose the one you order in under Unit. The quantity and the cost are then for that unit, like a box.', 'Press Submit. The order is a draft now.'] },
             { title: 'Place an order', needs: 'canEdit', steps: ['Open the draft and check it.', 'Press Place order. From then on, it can be received.', 'Send the order to the supplier yourself, because the app doesn\'t.'] },
             { title: 'Change an order that was placed', needs: 'canEdit', steps: ['Open it and press Back to draft. This works until something arrived.', 'Change it, press Save, and place it again.'] },
             { title: 'Stop waiting for the rest', needs: 'canEdit', steps: ['Open the order and press Cancel order. What arrived already stays in stock.'] },
@@ -426,6 +431,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         notes: [
             { text: 'An order doesn\'t add stock. Only receiving it does.' },
+            { text: 'Each item can be in an order once, so in one unit.' },
             { text: 'Draft can still be changed, Ordered is on its way, Partly received still misses something, and Received is complete.' },
             { text: 'Only a draft can be deleted.', needs: 'canDelete' },
             { text: 'The dashboard can show the open orders and what they still cost. An administrator adds that with Edit dashboard.' }
@@ -444,6 +450,8 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'Only orders that were placed can be received, not drafts.' },
             { text: 'You can\'t receive more than was ordered.' },
+            { text: 'Fill in what arrived in the unit of the order, like boxes. The stock is added in the unit of the item, like pieces.' },
+            { text: 'If something is missing from a box, receive the whole box and take off what is missing with a stock entry.', pages: [['/stock', 'canCreate']] },
             { text: 'The stock gets the cost of the purchase order. It also becomes the Cost per unit of the item, unless a newer delivery was recorded already.', needsCosts: true },
             { text: 'A delivery can\'t be changed later.' },
             { text: 'Fix a mistake with a stock entry.', pages: [['/stock', 'canCreate']] }
@@ -481,7 +489,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'The checkout. Sells items at the counter and takes them off the stock.',
         usedBy: 'Cashiers',
         tasks: [
-            { title: 'Sell something', steps: ['Tap the items, or scan their barcode when it is the same as the SKU.', 'Change the quantity in the cart if needed.', 'Choose Cash, Card or E-wallet.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
+            { title: 'Sell something', steps: ['Tap the items, or scan their barcode when it is the same as the SKU.', 'Change the quantity in the cart if needed. For an item that is sold in several units, choose the unit there too, like a box.', 'Choose Cash, Card or E-wallet.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
             { title: 'Print a receipt', steps: ['Press Print receipt in the window that shows the change.', 'Choose the receipt printer and print.', 'Press New sale for the next customer.'] },
             { title: 'Add the customer to a sale', steps: ['Search for them under Customer. Leave it empty for a walk-in.'] },
             { title: 'Add a new customer', pages: [['/customer', 'canCreate']], steps: ['Press the button next to the customer field.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
@@ -497,6 +505,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'With more than one location, choose where you are selling. This device remembers it. During a shift you sell at the location of that shift.' },
             { text: 'When it says that selling needs an open shift and there is no button to open one, an administrator has to add Shifts to your role, with the right to create.' },
             { text: 'Items without a price or without enough stock can\'t be sold.' },
+            { text: 'A sale has each item in one unit. For a box and some loose pieces, make two sales or sell it all by the piece.' },
             { text: 'If the connection is lost, press Try again. The sale is never made twice.' },
             { text: 'Reloading the page empties the cart. A sale that got no answer stays, so you can still press Try again.' }
         ],

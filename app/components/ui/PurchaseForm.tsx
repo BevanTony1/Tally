@@ -16,21 +16,23 @@ import ItemPicker from './ItemPicker'
 import RecordPicker from './RecordPicker'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import UndoResetButtons from './UndoResetButtons'
+import UnitSelect from './UnitSelect'
 import type { OrderFormState } from '@/app/actions/purchases'
 import { units, type Unit } from '@/app/lib/item-options'
 import { lineAmount, orderTotal, type OrderLineValues, type OrderValues } from '@/app/lib/purchase-options'
+import { sizeText } from '@/app/lib/unit-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 import { useOrderStatus } from '@/hooks/use-order-status'
 import { useToday } from '@/hooks/use-today'
 
-const emptyLine: OrderLineValues = { itemId: '', quantity: '', cost: '' }
+const emptyLine: OrderLineValues = { itemId: '', unit: '', quantity: '', cost: '' }
 
 type PurchaseFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
     action: (prevState: OrderFormState, formData: FormData) => Promise<OrderFormState>
     suppliers: { id: number, name: string }[]
-    items: { id: number, name: string, sku: string, unit: Unit }[]
+    items: { id: number, name: string, sku: string, unit: Unit, units: { unit: Unit, size: string }[] }[]
     // The saved draft, or nothing when creating one
     order?: OrderValues & { id: number, supplier: string }
     canDelete?: boolean
@@ -131,11 +133,18 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                             <TableBody>
                                 {value.lines.map((line, index) => {
                                     const item = items.find((item) => String(item.id) === line.itemId)
+                                    const unit = (line.unit || item?.unit) as Unit | undefined
+                                    // The one of the line stays when it was removed from the item meanwhile
+                                    const options = item && unit ? [...new Set([item.unit, ...item.units.map((other) => other.unit), unit])] : []
+                                    const size = item?.units.find((other) => other.unit === unit)?.size
                                     return(
                                         <TableRow key={index}>
                                             <TableIndexCell index={index}/>
-                                            <TableCell className='min-w-64'><ItemPicker aria-label={`Item on line ${index + 1}`} items={items} value={line.itemId} onChange={(itemId) => changeLine(index, { itemId })}/></TableCell>
-                                            <TableCell>{item && units[item.unit].label}</TableCell>
+                                            <TableCell className='min-w-64'><ItemPicker aria-label={`Item on line ${index + 1}`} items={items} value={line.itemId} onChange={(itemId) => changeLine(index, { itemId, unit: '' })}/></TableCell>
+                                            <TableCell className='min-w-32'>
+                                                {item && unit && (options.length > 1 ? <UnitSelect aria-label={`Unit on line ${index + 1}`} options={options} value={unit} onChange={(unit) => changeLine(index, { unit: unit === item.unit ? '' : unit })}/> : units[unit].label)}
+                                                {item && size && unit !== item.unit && <span className='mt-1 block text-xs text-muted-foreground'>{sizeText(size, item.unit)}</span>}
+                                            </TableCell>
                                             <TableCell><Input aria-label={`Quantity on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0' value={line.quantity} onChange={(event) => changeLine(index, { quantity: event.target.value }, 'quantity')} autoComplete='off' maxLength={14} className='min-w-20'/></TableCell>
                                             <TableCell><Input aria-label={`Cost per unit on line ${index + 1}`} type='text' inputMode='decimal' placeholder='0.00' value={line.cost} onChange={(event) => changeLine(index, { cost: event.target.value }, 'cost')} autoComplete='off' maxLength={13} className='min-w-24'/></TableCell>
                                             <TableCell className='text-right tabular-nums'>{lineAmount(line) && showAmount(lineAmount(line))}</TableCell>

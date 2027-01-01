@@ -1,4 +1,4 @@
-import { units, type Unit } from './item-options'
+import { unitWord, type Unit } from './item-options'
 import type { Currency } from './company-options'
 import type { PaymentMethod } from './sale-options'
 import type { TaxMode } from './tax-options'
@@ -41,6 +41,5 @@ export type Receipt = {
 // Like "2.5 kg". Pieces go without a unit.
 export function quantityText(quantity: string, unit: Unit){
     if(unit === 'piece') return quantity
-    const { label } = units[unit]
-    return `${quantity} ${/\((.+)\)$/.exec(label)?.[1] ?? label.toLowerCase()}`
+    return `${quantity} ${unitWord(unit)}`
 }

@@ -154,6 +154,18 @@ export const itemTable = pgTable('items', {
     ...timestamps,
 }, (table) => [index().on(table.createdById)])
 
+// The other units an item is bought or sold in, like a box of 12. Stock is kept in items.unit.
+export const itemUnitTable = pgTable('item_units', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    itemId: integer('item_id').notNull().references(() => itemTable.id, { onDelete: 'cascade' }),
+    unit: varchar({ length: 50 }).$type<Unit>().notNull(),
+    // How many of items.unit are in one
+    size: numeric({ precision: 14, scale: 3 }).notNull(),
+    // For one of these. Empty when it is only for buying.
+    price: numeric({ precision: 12, scale: 2 }),
+    ...timestamps,
+}, (table) => [unique().on(table.itemId, table.unit), check('item_units_size_check', sql`${table.size} > 0`)])
+
 // Who things are bought from
 export const supplierTable = pgTable('suppliers', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -185,6 +197,10 @@ export const purchaseOrderLineTable = pgTable('purchase_order_lines', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     orderId: integer('order_id').notNull().references(() => purchaseOrderTable.id, { onDelete: 'cascade' }),
     itemId: integer('item_id').notNull().references(() => itemTable.id),
+    // Empty for the unit of the item. The quantity and the cost are in this unit, also of what is received.
+    unit: varchar({ length: 50 }).$type<Unit>(),
+    // How many of the unit of the item were in one at that moment
+    unitSize: numeric('unit_size', { precision: 14, scale: 3 }).notNull().default('1'),
     quantity: numeric({ precision: 14, scale: 3 }).notNull(),
     // For one unit. Apart from items.price, which is what it is sold for.
     cost: numeric({ precision: 12, scale: 2 }).notNull(),
@@ -350,8 +366,10 @@ export const saleLineTable = pgTable('sale_lines', {
     // These as they were at that moment
     name: varchar({ length: 255 }).notNull(),
     unit: varchar({ length: 50 }).$type<Unit>().notNull(),
+    // How many of the unit of the item were in one. The quantity and the price are for the unit above, also of what is returned.
+    unitSize: numeric('unit_size', { precision: 14, scale: 3 }).notNull().default('1'),
     price: numeric({ precision: 12, scale: 2 }).notNull(),
-    // Only for what has no stock, like services. The cost of the others is in the batches they were taken from.
+    // For one of the unit of the item. Only for what has no stock, like services. The cost of the others is in the batches they were taken from.
     cost: numeric({ precision: 12, scale: 2 }),
     quantity: numeric({ precision: 14, scale: 3 }).notNull(),
     position: integer().notNull().default(0),
@@ -480,7 +498,8 @@ export const stockBatchTable = pgTable('stock_batches', {
     // The same as of the entry
     itemId: integer('item_id').notNull().references(() => itemTable.id),
     // For one unit. Empty when nobody knows. Correcting it also corrects what was sold from it.
-    cost: numeric({ precision: 12, scale: 2 }),
+    // With more decimals than a price, because a box of 12 for 100.00 is 8.333333 each.
+    cost: numeric({ precision: 20, scale: 6 }),
     ...timestamps,
 }, (table) => [index().on(table.itemId)])
 

@@ -11,8 +11,9 @@ import LocationField from './LocationField'
 import RecordPicker from './RecordPicker'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
+import UnitCell from './UnitCell'
 import type { ReceiptFormState, ReceiptValues } from '@/app/actions/receiving'
-import { units, type Unit } from '@/app/lib/item-options'
+import type { Unit } from '@/app/lib/item-options'
 import { hasSeveralLocations, type LocationOption } from '@/app/lib/location-options'
 import { quantityPrefix } from '@/app/lib/purchase-options'
 import { useFormHistory } from '@/hooks/use-form-history'
@@ -21,7 +22,7 @@ import { useToday } from '@/hooks/use-today'
 
 type OpenOrder = {
     id: number, supplier: string, orderDate: string
-    lines: { id: number, item: string, sku: string, unit: Unit, quantity: string, remaining: string }[]
+    lines: { id: number, item: string, sku: string, unit: Unit, ownUnit: Unit, unitSize: string, quantity: string, remaining: string }[]
 }
 
 type ReceiptFormProps = {
@@ -98,7 +99,7 @@ export default function ReceiptForm({ action: saveAction, orders, locations, ord
                                     <TableIndexCell index={index}/>
                                     <TableCell className='min-w-40 font-medium whitespace-normal wrap-anywhere'>{line.item}</TableCell>
                                     <TableCell className='text-muted-foreground'>{line.sku}</TableCell>
-                                    <TableCell>{units[line.unit].label}</TableCell>
+                                    <UnitCell line={line}/>
                                     <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
                                     <TableCell className='text-right tabular-nums'>{line.remaining}</TableCell>
                                     <TableCell>

@@ -1,0 +1,372 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "19f9d745-306c-474b-9b6b-b62f980d208b",
+  "prevIds": [
+    "ece55e10-410a-484d-9d56-af85cb3f0681"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "item_units"
+      ],
+      "writes": [
+        "s|tbl|public.item_units",
+        "n|tbl|public.item_units",
+        "e|tbl|public.item_units",
+        "n|rel|public.item_units",
+        "n|type|public.item_units",
+        "n|rel|public.item_units_pkey",
+        "n|rel|public.item_units_item_id_unit_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "purchase_order_lines",
+        "unit"
+      ],
+      "writes": [
+        "s|col|public.purchase_order_lines.unit",
+        "n|col|public.purchase_order_lines.unit",
+        "e|col|public.purchase_order_lines.unit"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_order_lines",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "purchase_order_lines",
+        "unit_size"
+      ],
+      "writes": [
+        "s|col|public.purchase_order_lines.unit_size",
+        "n|col|public.purchase_order_lines.unit_size",
+        "e|col|public.purchase_order_lines.unit_size"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_order_lines",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sale_lines",
+        "unit_size"
+      ],
+      "writes": [
+        "s|col|public.sale_lines.unit_size",
+        "n|col|public.sale_lines.unit_size",
+        "e|col|public.sale_lines.unit_size"
+      ],
+      "reads": [
+        "n|tbl|public.sale_lines",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "stock_batches",
+        "cost"
+      ],
+      "writes": [
+        "s|colprop|public.stock_batches.cost.type",
+        "s|colprop|public.stock_batches.cost.default"
+      ],
+      "reads": [
+        "n|tbl|public.stock_batches",
+        "n|sch|public",
+        "n|col|public.stock_batches.cost"
+      ],
+      "sqlHash": "a6d18c575c01e809"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "item_units"
+      ],
+      "writes": [
+        "s|fk|public.item_units.item_units_item_id_items_id_fkey",
+        "n|fk|public.item_units.item_units_item_id_items_id_fkey",
+        "e|fk|public.item_units.item_units_item_id_items_id_fkey",
+        "n|con|public.item_units.item_units_item_id_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.item_units",
+        "n|sch|public",
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.item_units.item_id",
+        "n|col|public.items.id",
+        "e|uniqueness|public.items.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "item_units",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "item_units_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "item_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "unit",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "size",
+        "type": "numeric(14,3)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "price",
+        "type": "numeric(12,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "unit",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_order_lines",
+        "name": "unit_size",
+        "type": "numeric(14,3)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'1'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_lines",
+        "name": "unit_size",
+        "type": "numeric(14,3)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'1'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "item_units_item_id_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "item_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "item_units_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "item_units_item_id_unit_unique",
+        "nameExplicit": false,
+        "columns": [
+          "item_id",
+          "unit"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "item_units",
+        "name": "item_units_size_check",
+        "value": "\"size\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"stock_batches\",\"cost\"]",
+      "set": {
+        "type": "numeric(20,6)"
+      }
+    }
+  ]
+}

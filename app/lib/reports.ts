@@ -107,14 +107,15 @@ const loadSales: LoadReport = async (tx, options) => {
     const restockedCost = sql`(select round(sum(l.quantity * b.cost), 2) - coalesce(round(sum(l.quantity * b.cost) filter (where e.return_id < d.return_id), 2), 0)
         from ${stockEntryTable} e join ${returnTable} p on p.id = e.return_id join ${stockBatchLineTable} l on l.entry_id = e.id join ${stockBatchTable} b on b.entry_id = l.batch_id
         where p.sale_id = d.sale_id and e.item_id = d.item_id and e.return_id <= d.return_id)`
+    // Quantities are in the unit of the item, so what was sold in different units can be added up. Amounts go by the unit it was sold in.
     const source = sql`with sold as (
-        select d.item_id, d.sale_id as document_id, d.date, d.quantity, d.amount, ${taxPart(sql`d.tax`, sql`d.position, d.id`, sql`d.sale_id`)} as tax, ${soldCost} as cost
-        from (select l.*, l.quantity as sold, s.date, round(l.quantity * l.price, 2) as amount, case when s.tax_mode = 'included' then s.tax_amount else 0 end as tax
+        select d.item_id, d.sale_id as document_id, d.date, d.sold as quantity, d.amount, ${taxPart(sql`d.tax`, sql`d.position, d.id`, sql`d.sale_id`)} as tax, ${soldCost} as cost
+        from (select l.*, l.quantity * l.unit_size as sold, s.date, round(l.quantity * l.price, 2) as amount, case when s.tax_mode = 'included' then s.tax_amount else 0 end as tax
             from ${saleLineTable} l join ${saleTable} s on s.id = l.sale_id where ${isIncluded}) d
     ), returned as (
         select d.item_id, null::int as document_id, d.date, -d.quantity as quantity, -d.amount as amount, -${taxPart(sql`d.tax`, sql`d.id`, sql`d.return_id`)} as tax,
             case when ${soldCost} is null then null when d.is_restocked then -${restockedCost} else 0 end as cost
-        from (select l.id, l.sale_id, l.item_id, l.quantity as sold, l.cost, r.date, b.return_id, b.quantity, b.amount, b.is_restocked, case when s.tax_mode = 'included' then r.tax_amount else 0 end as tax
+        from (select l.id, l.sale_id, l.item_id, l.quantity * l.unit_size as sold, l.cost, r.date, b.return_id, b.quantity * l.unit_size as quantity, b.amount, b.is_restocked, case when s.tax_mode = 'included' then r.tax_amount else 0 end as tax
             from ${returnLineTable} b join ${returnTable} r on r.id = b.return_id join ${saleLineTable} l on l.id = b.sale_line_id join ${saleTable} s on s.id = l.sale_id where ${isReturned}) d
     ), lines as (
         select l.* from (select * from sold union all select * from returned) l join ${itemTable} on "items"."id" = l.item_id where ${items}
@@ -148,7 +149,7 @@ const loadSales: LoadReport = async (tx, options) => {
 
 // What was received, because what is only ordered may never arrive
 const loadPurchases: LoadReport = (tx, options) => loadLines(tx, options, sql`with lines as (
-    select l.item_id, r.receipt_id as document_id, d.date, r.quantity, round(r.quantity * l.cost, 2) as amount
+    select l.item_id, r.receipt_id as document_id, d.date, r.quantity * l.unit_size as quantity, round(r.quantity * l.cost, 2) as amount
     from ${receiptLineTable} r join ${receiptTable} d on d.id = r.receipt_id join ${purchaseOrderLineTable} l on l.id = r.order_line_id join ${itemTable} on "items"."id" = l.item_id
     where ${all(options.items, isInPeriod(sql`d.date`, options.query), isAtLocation(sql`d.location_id`, options.query))}
 )`, 'Deliveries')

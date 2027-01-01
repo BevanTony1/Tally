@@ -4,8 +4,10 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, itemUnitTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import type { Unit } from './item-options'
 import type { StockByLocation } from './location-options'
+import type { ItemUnit } from './unit-options'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
@@ -209,6 +211,13 @@ const stockByLocation = sql<StockByLocation>`(select coalesce(json_object_agg(t.
 const isLow = sql<boolean>`("items"."has_stock" and coalesce("items"."minimum_stock" > ${onHand}::numeric, false))`
 const minimumStock = sql<string | null>`trim_scale("items"."minimum_stock")::text`
 
+// The other units of an item, the smallest first
+const itemUnits = sql<ItemUnit[]>`(select coalesce(json_agg(json_build_object('unit', u.unit, 'size', trim_scale(u.size)::text, 'price', u.price::text) order by u.size, u.id), '[]'::json) from ${itemUnitTable} u where u.item_id = "items"."id")`
+// Only those that can be sold
+const sellUnits = sql<ItemUnit[]>`(select coalesce(json_agg(json_build_object('unit', u.unit, 'size', trim_scale(u.size)::text, 'price', u.price::text) order by u.size, u.id), '[]'::json) from ${itemUnitTable} u where u.item_id = "items"."id" and u.price is not null)`
+// Without the prices, because buying doesn't need them
+const buyUnits = sql<Omit<ItemUnit, 'price'>[]>`(select coalesce(json_agg(json_build_object('unit', u.unit, 'size', trim_scale(u.size)::text) order by u.size, u.id), '[]'::json) from ${itemUnitTable} u where u.item_id = "items"."id")`
+
 const itemColumns = {
     id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, category: itemTable.category, price: itemTable.price,
     hasStock: itemTable.hasStock, minimumStock, description: itemTable.description, createdBy: userTable.name, onHand, isLow
@@ -235,7 +244,7 @@ export const getItems = cache(async(limit?: number) => {
 
 export const getItem = cache(async(itemId: number) => {
     const { userId, access, canSeeCosts } = await verifyPageAccess('/item')
-    const [item] = await db.select({ ...itemColumns, ...costColumn(canSeeCosts), stock: stockByLocation, updatedAt: itemTable.updatedAt }).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
+    const [item] = await db.select({ ...itemColumns, ...costColumn(canSeeCosts), units: itemUnits, stock: stockByLocation, updatedAt: itemTable.updatedAt }).from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(visibleItem(itemId, userId, access)).limit(1)
     return item
 })
@@ -246,7 +255,9 @@ export const getItemBatches = cache(async(itemId: number) => {
     if(!canSeeCosts) return []
     const left = sql`sum(${stockBatchLineTable.quantity})`
     return db.select({
-        id: stockBatchTable.entryId, date: stockEntryTable.date, type: stockEntryTable.type, reason: stockEntryTable.reason, cost: stockBatchTable.cost, left: sql<string>`trim_scale(${left})::text`
+        id: stockBatchTable.entryId, date: stockEntryTable.date, type: stockEntryTable.type, reason: stockEntryTable.reason, left: sql<string>`trim_scale(${left})::text`,
+        // The value goes by the exact cost, which can have more decimals
+        cost: sql<string | null>`round(${stockBatchTable.cost}, 2)::text`, value: sql<string | null>`round(${left} * ${stockBatchTable.cost}, 2)::text`
     }).from(stockBatchTable).innerJoin(itemTable, eq(stockBatchTable.itemId, itemTable.id)).innerJoin(stockEntryTable, eq(stockBatchTable.entryId, stockEntryTable.id)).innerJoin(stockBatchLineTable, eq(stockBatchLineTable.batchId, stockBatchTable.entryId))
         .where(visibleItem(itemId, userId, access)).groupBy(stockBatchTable.entryId, stockEntryTable.id).having(sql`${left} > 0`).orderBy(asc(stockEntryTable.date), asc(stockBatchTable.entryId))
 })
@@ -258,8 +269,8 @@ export const getLatestItemId = cache(async() => {
     return item?.id
 })
 
-// What still has to arrive from orders that were placed
-const onOrder = sql<string>`(select trim_scale(coalesce(sum(l.quantity - (select coalesce(sum(r.quantity), 0) from ${receiptLineTable} r where r.order_line_id = l.id)), 0))::text
+// What still has to arrive from orders that were placed, in the unit of the item
+const onOrder = sql<string>`(select trim_scale(coalesce(sum((l.quantity - (select coalesce(sum(r.quantity), 0) from ${receiptLineTable} r where r.order_line_id = l.id)) * l.unit_size), 0))::text
     from ${purchaseOrderLineTable} l join ${purchaseOrderTable} o on o.id = l.order_id where l.item_id = "items"."id" and o.status in ${openOrderStatuses})`
 
 // The items below their minimum that the user can see, the ones with the smallest part of it left first
@@ -461,11 +472,17 @@ export const getOpenPurchaseOrders = cache(async(limit: number) => {
     }
 })
 
-// The lines of orders, with how much of each arrived. Also for actions that need it inside a transaction.
+// The unit of a line of an order. orderedUnit is null for the one of the item.
+const orderLineUnit = {
+    unit: sql<Unit>`coalesce(${purchaseOrderLineTable.unit}, ${itemTable.unit})`, ownUnit: itemTable.unit, orderedUnit: purchaseOrderLineTable.unit,
+    unitSize: sql<string>`trim_scale(${purchaseOrderLineTable.unitSize})::text`
+}
+
+// The lines of orders, in the unit they were ordered in, with how much of each arrived. Also for actions that need it inside a transaction.
 export function selectOrderLines(tx: Transaction | typeof db, orderIds: number[]){
     return tx.select({
         id: purchaseOrderLineTable.id, orderId: purchaseOrderLineTable.orderId, itemId: purchaseOrderLineTable.itemId,
-        item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, hasStock: itemTable.hasStock,
+        item: itemTable.name, sku: itemTable.sku, hasStock: itemTable.hasStock, ...orderLineUnit,
         quantity: sql<string>`trim_scale(${purchaseOrderLineTable.quantity})::text`,
         cost: purchaseOrderLineTable.cost,
         received: sql<string>`(select trim_scale(coalesce(sum(r.quantity), 0))::text from ${receiptLineTable} r where r.order_line_id = "purchase_order_lines"."id")`,
@@ -501,7 +518,7 @@ export const getOrderOptions = cache(async(orderId: number | null) => {
     const { itemFilter } = await verifyPageAccess('/purchase')
     const [suppliers, items] = await Promise.all([
         db.select({ id: supplierTable.id, name: supplierTable.name }).from(supplierTable).orderBy(asc(supplierTable.name), asc(supplierTable.id)),
-        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit }).from(itemTable).where(orderableItem(itemFilter, orderId)).orderBy(asc(itemTable.name), asc(itemTable.id))
+        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, units: buyUnits }).from(itemTable).where(orderableItem(itemFilter, orderId)).orderBy(asc(itemTable.name), asc(itemTable.id))
     ])
     return { suppliers, items }
 })
@@ -516,7 +533,7 @@ export const getOpenOrders = cache(async() => {
     return orders.map((order) => ({
         ...order,
         // Without the costs, because receiving something doesn't need them
-        lines: lines.filter((line) => line.orderId === order.id && Number(line.remaining) > 0).map(({ id, item, sku, unit, quantity, remaining }) => ({ id, item, sku, unit, quantity, remaining }))
+        lines: lines.filter((line) => line.orderId === order.id && Number(line.remaining) > 0).map(({ id, item, sku, unit, ownUnit, unitSize, quantity, remaining }) => ({ id, item, sku, unit, ownUnit, unitSize, quantity, remaining }))
     }))
 })
 
@@ -539,7 +556,7 @@ export const getReceipt = cache(async(receiptId: number) => {
     const [receipt] = await db.select(receiptColumns).from(receiptTable).innerJoin(purchaseOrderTable, eq(receiptTable.orderId, purchaseOrderTable.id)).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
         .innerJoin(locationTable, eq(receiptTable.locationId, locationTable.id)).leftJoin(userTable, eq(receiptTable.createdById, userTable.id)).where(eq(receiptTable.id, receiptId)).limit(1)
     if(!receipt) return undefined
-    const lines = await db.select({ id: purchaseOrderLineTable.id, item: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, quantity: sql<string>`trim_scale(${receiptLineTable.quantity})::text` })
+    const lines = await db.select({ id: purchaseOrderLineTable.id, item: itemTable.name, sku: itemTable.sku, ...orderLineUnit, quantity: sql<string>`trim_scale(${receiptLineTable.quantity})::text` })
         .from(receiptLineTable).innerJoin(purchaseOrderLineTable, eq(receiptLineTable.orderLineId, purchaseOrderLineTable.id)).innerJoin(itemTable, eq(purchaseOrderLineTable.itemId, itemTable.id))
         .where(eq(receiptLineTable.receiptId, receiptId)).orderBy(asc(purchaseOrderLineTable.position), asc(purchaseOrderLineTable.id))
     return { ...receipt, lines }
@@ -653,7 +670,7 @@ export const getPaymentKeys = cache(async(billId: number) => {
 // Everything the POS can sell, by name. Also the items without a price, so it is clear why those are missing.
 export const getPosItems = cache(async() => {
     const { itemFilter } = await verifyPageAccess('/pos')
-    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, price: itemTable.price, hasStock: itemTable.hasStock, onHand, stock: stockByLocation })
+    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, price: itemTable.price, units: sellUnits, hasStock: itemTable.hasStock, onHand, stock: stockByLocation })
         .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id))
 })
@@ -703,7 +720,7 @@ export const getSales = cache(async(limit: number) => {
 export function selectSaleLines(tx: Transaction | typeof db, saleId: number){
     const returned = sql`(select coalesce(sum(r.quantity), 0) from ${returnLineTable} r where r.sale_line_id = "sale_lines"."id")`
     return tx.select({
-        id: saleLineTable.id, itemId: saleLineTable.itemId, name: saleLineTable.name, unit: saleLineTable.unit, price: saleLineTable.price,
+        id: saleLineTable.id, itemId: saleLineTable.itemId, name: saleLineTable.name, unit: saleLineTable.unit, unitSize: sql<string>`trim_scale(${saleLineTable.unitSize})::text`, price: saleLineTable.price,
         quantity: sql<string>`trim_scale(${saleLineTable.quantity})::text`,
         returned: sql<string>`trim_scale(${returned})::text`,
         remaining: sql<string>`trim_scale(${saleLineTable.quantity} - ${returned})::text`,

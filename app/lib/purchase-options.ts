@@ -26,7 +26,8 @@ export const orderStatusChanges = {
 
 export type OrderStatusChange = keyof typeof orderStatusChanges
 
-export type OrderLineValues = { itemId: string, quantity: string, cost: string }
+// The unit is empty for the one of the item
+export type OrderLineValues = { itemId: string, unit: string, quantity: string, cost: string }
 
 export type OrderValues = { supplierId: string, orderDate: string, expectedDate: string, notes: string, lines: OrderLineValues[] }
 

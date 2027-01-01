@@ -18,6 +18,7 @@ import { selectOpenShift } from '@/app/lib/shifts'
 import { addStockEntries, StockError } from '@/app/lib/stock'
 import { isPositive, parseQuantityInputs, pastDateSchema, someQuantitySchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
+import { toOwnQuantity } from '@/app/lib/unit-options'
 
 const returnSchema = z.object({
     returnKey: z.uuid(),
@@ -88,6 +89,9 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
             if(checked.length < filled.length) return { problem: 'Could not save. Open the sale again.' }
             const tooMuch = checked.find(({ line, quantity }) => toThousandths(quantity)! > toThousandths(line.remaining)!)
             if(tooMuch) return { problem: `Only ${tooMuch.line.remaining} of ${tooMuch.line.name} can still come back` }
+            // The stock is kept in the unit of the item
+            const inexact = checked.find(({ line, quantity }) => toOwnQuantity(quantity, line.unitSize) === null)
+            if(inexact) return { problem: `${inexact.quantity} of ${inexact.line.name} can't be counted exactly in the stock` }
 
             const { total, taxAmount, lineAmounts } = calculateRefund({ mode: sale.taxMode, rate: sale.taxRate }, lines, quantities)
             // Nobody gives back something else than the screen said. Without JavaScript it couldn't say so before.
@@ -102,7 +106,7 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
             const [{ id }] = await tx.insert(returnTable).values({ returnKey, saleId, locationId: location.id, date, refundMethod, total, taxAmount, note, shiftId: shift?.locationId === location.id ? shift.id : null, createdById: userId }).returning({ id: returnTable.id })
             await tx.insert(returnLineTable).values(checked.map(({ line, quantity, isRestocked }) => ({ returnId: id, saleLineId: line.id, quantity, amount: lineAmounts[line.id], isRestocked })))
             await addStockEntries(tx, checked.filter(({ isRestocked }) => isRestocked).map(({ line, quantity }) => ({
-                itemId: line.itemId, locationId: location.id, type: 'return' as const, quantity, date, reason: `Return #${id} of sale #${saleId}`, returnId: id, createdById: userId
+                itemId: line.itemId, locationId: location.id, type: 'return' as const, quantity: toOwnQuantity(quantity, line.unitSize)!, date, reason: `Return #${id} of sale #${saleId}`, returnId: id, createdById: userId
             })))
             return { id, total, refundMethod }
         })

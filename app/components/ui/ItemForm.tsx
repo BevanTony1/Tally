@@ -12,6 +12,7 @@ import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import InfoTip from './InfoTip'
 import ItemStock from './ItemStock'
+import ItemUnits from './ItemUnits'
 import LocationField from './LocationField'
 import UndoResetButtons from './UndoResetButtons'
 import { useAmounts } from './CurrencyProvider'
@@ -19,6 +20,7 @@ import type { ItemFormState } from '@/app/actions/items'
 import { calculateMargin, marginText, type MarginTax } from '@/app/lib/cost-options'
 import { defaultUnit, unitNames, units, type ItemValues, type SavedItem } from '@/app/lib/item-options'
 import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
+import type { ItemUnit } from '@/app/lib/unit-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
@@ -30,7 +32,7 @@ type ItemFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
     action: (prevState: ItemFormState, formData: FormData) => Promise<ItemFormState>
     // The saved item, or nothing when creating one
-    item?: SavedItem & { stock: StockByLocation }
+    item?: SavedItem & { units: ItemUnit[], stock: StockByLocation }
     locations: LocationOption[]
     // Null for someone who can't see costs
     marginTax: MarginTax
@@ -46,6 +48,7 @@ export default function ItemForm({ action: saveAction, item, locations, marginTa
             name: item?.name ?? '',
             sku: item?.sku ?? '',
             unit: item?.unit ?? defaultUnit,
+            units: item?.units.map((unit) => ({ ...unit, price: unit.price ?? '' })) ?? [],
             category: item?.category ?? '',
             price: item?.price ?? '',
             cost: item?.cost ?? '',
@@ -175,6 +178,7 @@ export default function ItemForm({ action: saveAction, item, locations, marginTa
                         </div>
                     )}
                     {showLocation && <LocationField id='item-location' name='locationId' label='Opening stock at' locations={locations} value={value.locationId} onChange={(locationId) => change({ locationId })}>{errorText('locationId')}</LocationField>}
+                    <ItemUnits ownUnit={value.unit} value={value.units} onChange={(units, typingIn) => change({ units }, typingIn)} error={errorText('units')}/>
                     <div className='col-span-full grid content-start gap-2'>
                         <Label htmlFor='item-description'>Description</Label>
                         <Textarea id='item-description' name='description' placeholder='Add more details' value={value.description} onChange={(event) => change({ description: event.target.value }, 'description')} maxLength={5000} rows={5}/>
