@@ -1,17 +1,18 @@
 'use client'
-import { useCallback, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import { useCallback, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react'
+import { useDroppable } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { RiDeleteBinLine, RiDraggable } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { sectionKey, type SectionSource } from '@/app/lib/dashboard-figures'
-import { maxSectionHeight, sectionClass } from '@/app/lib/dashboard-grid'
+import { getSpotArea, maxSectionHeight, type FreeSpot, type SectionPlace } from '@/app/lib/dashboard-grid'
 import { pageIcons, toPageIconName } from '@/app/lib/page-icons'
-import { reducesMotion, slide, useSectionResize, type SectionSize } from '@/hooks/use-section-resize'
+import { reducesMotion, slide, useSectionResize } from '@/hooks/use-section-resize'
 import { cn } from '@/lib/utils'
 
-export type Section = SectionSource & { title: string } & SectionSize
+export type Section = SectionSource & { title: string } & SectionPlace
 
 export function PageIcon({ name }: { name: string }){
     const { Icon } = pageIcons[toPageIconName(name)]
@@ -43,20 +44,27 @@ const handleClass = 'absolute z-10 touch-none items-center justify-center outlin
 
 type DashboardTileProps = {
     section: Section
-    // The size to make room for while it is being resized
-    preview: Partial<SectionSize> | null
+    // Its place in the grid, from getSectionAreas
+    area: { className: string, style: CSSProperties }
     // The page or figure it shows
     choice: { name: string, icon: string }
     columns: number
     disabled: boolean
     onTitleChange: (title: string) => void
-    onPreview: (size: Partial<SectionSize> | null) => void
-    onResize: (size: Partial<SectionSize>) => void
+    onPreview: (size: Partial<SectionPlace> | null) => void
+    onResize: (size: Partial<SectionPlace>) => void
     onRemove: () => void
 }
 
+// An empty place in a column, to drop a section in
+export function DashboardSpot({ id, spot, columns }: { id: string, spot: FreeSpot, columns: number }){
+    const { setNodeRef, isOver } = useDroppable({ id })
+    const { className, style } = getSpotArea(spot, columns)
+    return <li ref={setNodeRef} aria-hidden style={style} className={cn('rounded-2xl border-2 border-dashed', isOver && 'border-primary bg-primary/5', className)}/>
+}
+
 // A section while editing, as large as it will be on the dashboard
-export default function DashboardTile({ section, preview, choice, columns, disabled, onTitleChange, onPreview, onResize, onRemove }: DashboardTileProps){
+export default function DashboardTile({ section, area, choice, columns, disabled, onTitleChange, onPreview, onResize, onRemove }: DashboardTileProps){
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging, isOver } = useSortable({ id: sectionKey(section), disabled })
     const { isResizing, getHandleProps } = useSectionResize({ maxHeight: maxSectionHeight, disabled, onPreview, onResize })
     const itemRef = useSlide(isDragging || isResizing)
@@ -67,7 +75,6 @@ export default function DashboardTile({ section, preview, choice, columns, disab
 
     // It keeps its width when there are fewer columns, so it is back once there are more
     const width = Math.min(section.width, columns)
-    const size = { width, height: section.height, ...preview }
 
     // The edges work with the arrow keys too
     const getSliderProps = (label: string, value: number, max: number, keys: [string, string], onChange: (value: number) => void) => ({
@@ -90,8 +97,8 @@ export default function DashboardTile({ section, preview, choice, columns, disab
     return(
         <li
           ref={setItemRef}
-          style={{ transform: CSS.Translate.toString(transform) }}
-          className={cn('relative min-w-0', sectionClass(size.width, size.height, columns), (isDragging || isResizing) && 'z-10')}
+          style={{ ...area.style, transform: CSS.Translate.toString(transform) }}
+          className={cn('relative min-w-0', area.className, (isDragging || isResizing) && 'z-10')}
         >
             <div
               className={cn(

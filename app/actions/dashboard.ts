@@ -8,7 +8,7 @@ import { db } from '@/db/index'
 import { dashboardSectionTable, dashboardSettingsTable, pagetable } from '@/db/schema'
 import { verifyAdmin } from '@/app/lib/dal'
 import { sectionKey } from '@/app/lib/dashboard-figures'
-import { defaultDashboardColumns, maxDashboardColumns, maxSectionHeight } from '@/app/lib/dashboard-grid'
+import { defaultDashboardColumns, maxDashboardColumns, maxSectionHeight, withColumns } from '@/app/lib/dashboard-grid'
 import { canShowOnDashboard } from '@/app/lib/page-routes'
 import { setToast } from '@/app/lib/toast'
 
@@ -20,6 +20,7 @@ const sectionsSchema = z.array(z.object({
     // A screen from before there were figures doesn't send it
     figure: z.string().max(50).default(''),
     title: z.string().trim().max(255, 'A title is too long'),
+    column: columnsSchema,
     width: columnsSchema,
     height: z.int().min(1).max(maxSectionHeight)
 })).max(1000).refine((sections) => new Set(sections.map(sectionKey)).size === sections.length)
@@ -43,13 +44,15 @@ export async function saveDashboard(dashboard: Dashboard, original: Dashboard): 
     const error = await db.transaction(async (tx) => {
         // Makes two saves wait for each other
         await tx.execute(sql`lock table ${dashboardSectionTable} in share row exclusive mode`)
-        const rows = await tx.select({ id: dashboardSectionTable.id, pageId: dashboardSectionTable.pageId, figure: dashboardSectionTable.figure, title: dashboardSectionTable.title, width: dashboardSectionTable.width, height: dashboardSectionTable.height, position: dashboardSectionTable.position, route: pagetable.route, type: pagetable.type })
+        const rows = await tx.select({ id: dashboardSectionTable.id, pageId: dashboardSectionTable.pageId, figure: dashboardSectionTable.figure, title: dashboardSectionTable.title, startColumn: dashboardSectionTable.startColumn, width: dashboardSectionTable.width, height: dashboardSectionTable.height, position: dashboardSectionTable.position, route: pagetable.route, type: pagetable.type })
             .from(dashboardSectionTable).innerJoin(pagetable, eq(dashboardSectionTable.pageId, pagetable.id))
             .orderBy(asc(dashboardSectionTable.position), asc(dashboardSectionTable.id))
         const [settings] = await tx.select({ columns: dashboardSettingsTable.columns }).from(dashboardSettingsTable).limit(1)
+        const currentColumns = settings?.columns ?? defaultDashboardColumns
+        const shownRows = rows.filter((row) => canShowOnDashboard(row, row.figure))
         const current = {
-            columns: settings?.columns ?? defaultDashboardColumns,
-            sections: rows.filter((row) => canShowOnDashboard(row, row.figure)).map(({ pageId, figure, title, width, height }) => ({ pageId, figure, title, width, height }))
+            columns: currentColumns,
+            sections: withColumns(shownRows.map(({ pageId, figure, title, startColumn, width, height }) => ({ pageId, figure, title, column: startColumn, width, height })), currentColumns)
         }
         if(JSON.stringify(current) !== JSON.stringify(parsedOriginal.data)){
             return 'The dashboard was changed somewhere else. This is the latest version, so make your changes again.'
@@ -70,14 +73,14 @@ export async function saveDashboard(dashboard: Dashboard, original: Dashboard): 
         const keys = new Set(sections.map(sectionKey))
         const removedIds = rows.filter((row) => !keys.has(sectionKey(row))).map((row) => row.id)
         if(removedIds.length > 0) await tx.delete(dashboardSectionTable).where(inArray(dashboardSectionTable.id, removedIds))
-        for(const [index, { pageId, figure, title, width, height }] of sections.entries()){
+        for(const [index, { pageId, figure, title, column: startColumn, width, height }] of sections.entries()){
             const position = index + 1
             const row = rows.find((row) => row.pageId === pageId && row.figure === figure)
             if(!row){
-                await tx.insert(dashboardSectionTable).values({ pageId, figure, title, width, height, position })
-            } else if(row.title !== title || row.width !== width || row.height !== height || row.position !== position){
+                await tx.insert(dashboardSectionTable).values({ pageId, figure, title, startColumn, width, height, position })
+            } else if(row.title !== title || row.startColumn !== startColumn || row.width !== width || row.height !== height || row.position !== position){
                 // Only touch what changed, so the rest keeps its modified date
-                await tx.update(dashboardSectionTable).set({ title, width, height, position }).where(eq(dashboardSectionTable.id, row.id))
+                await tx.update(dashboardSectionTable).set({ title, startColumn, width, height, position }).where(eq(dashboardSectionTable.id, row.id))
             }
         }
     })

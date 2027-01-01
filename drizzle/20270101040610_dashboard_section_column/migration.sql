@@ -1,0 +1,1 @@
+ALTER TABLE "dashboard_sections" ADD COLUMN "start_column" integer;
