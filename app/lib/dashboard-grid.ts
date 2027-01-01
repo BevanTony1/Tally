@@ -81,12 +81,13 @@ export function placeSections(sections: SectionPlace[], columns: number){
     return { places, spots: [...spots, ...ends], shortestColumn: bottoms.indexOf(Math.min(...bottoms)) + 1 }
 }
 
-// From left to right and top to bottom, which is also the order on a phone. It doesn't move anything.
+// From left to right and top to bottom, which is also the order on a phone. It doesn't move anything: a
+// section whose column isn't there anymore gets the one it is shown in, because that depends on the order.
 export function inReadingOrder<T extends SectionPlace>(sections: T[], columns: number): T[] {
     const { places } = placeSections(sections, columns)
     return sections.map((section, index) => ({ section, place: places[index] }))
         .sort((a, b) => a.place.row - b.place.row || a.place.column - b.place.column)
-        .map(({ section }) => section)
+        .map(({ section, place }) => ({ ...section, column: place.column }))
 }
 
 // Moves a section to the left when it would stick out at the right
@@ -139,6 +140,7 @@ export function getSectionAreas(sections: SectionPlace[], columns: number){
 // when they don't fit.
 export const getEditGrid = (columns: number) => ({
     className: 'grid gap-4 auto-rows-[10rem]',
-    style: { gridTemplateColumns: `repeat(${columns}, minmax(${columns === 1 ? '0' : '13rem'}, 1fr))` }
+    // At least 13rem for each column, with the gaps. The grid itself gets that width, because resizing goes by it.
+    style: { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, minWidth: columns === 1 ? undefined : `${columns * 14 - 1}rem` }
 })
 export const getEditArea = (place: SectionPlace & { row: number }) => ({ gridArea: toArea(place) })

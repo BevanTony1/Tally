@@ -122,8 +122,13 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
     )
 
     // The section being dragged, and the place it would take. It keeps the last one while it is between two places.
-    const [dragging, setDragging] = useState<{ key: string, over: string | null, isStill: boolean } | null>(null)
-    const handleDragStart = ({ active }: DragStartEvent) => setDragging({ key: String(active.id), over: null, isStill: reducesMotion() })
+    const [dragging, setDragging] = useState<{ key: string, over: string | null } | null>(null)
+    // For who prefers reduced motion. Not part of dragging, because it also counts for what happens after the drop.
+    const [isStill, setIsStill] = useState(false)
+    const handleDragStart = ({ active }: DragStartEvent) => {
+        setIsStill(reducesMotion())
+        setDragging({ key: String(active.id), over: null })
+    }
     const handleDragOver = ({ over }: DragOverEvent) => {
         if(over) setDragging((current) => current && { ...current, over: String(over.id) })
     }
@@ -131,7 +136,7 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
         setDragging(null)
         if(!dragging) return
         const next = inReadingOrder(moveSection(sections, columns, dragging.key, dragging.over), columns)
-        if(JSON.stringify(next) !== JSON.stringify(sections)) change({ sections: next })
+        if(JSON.stringify(next) !== JSON.stringify(inReadingOrder(sections, columns))) change({ sections: next })
     }
 
     const resizeSection = (key: string, size: Partial<SectionPlace>) => sections.map((section) => {
@@ -218,7 +223,7 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
                                     </div>
                                 </SortableContext>
                                 {/* What follows the pointer. It slides to its place when it is let go. */}
-                                <DragOverlay dropAnimation={dragging?.isStill ? null : slide}>
+                                <DragOverlay dropAnimation={isStill ? null : slide} transition={isStill ? 'none' : undefined}>
                                     {draggedSection && draggedChoice && <DraggedTile section={draggedSection} choice={draggedChoice}/>}
                                 </DragOverlay>
                             </DndContext>
@@ -233,7 +238,7 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
                                     <DropdownMenuGroup key={group.label}>
                                         <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
                                         {group.choices.map(({ pageId, figure, name, icon }) => (
-                                            <DropdownMenuItem key={sectionKey({ pageId, figure })} onClick={() => change({ sections: [...sections, { pageId, figure, title: '', column: shortestColumn, width: 1, height: defaultSectionHeight }] })}>
+                                            <DropdownMenuItem key={sectionKey({ pageId, figure })} onClick={() => change({ sections: inReadingOrder([...sections, { pageId, figure, title: '', column: shortestColumn, width: 1, height: defaultSectionHeight }], columns) })}>
                                                 <PageIcon name={icon}/> <span className='truncate'>{name}</span>
                                             </DropdownMenuItem>
                                         ))}

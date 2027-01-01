@@ -115,6 +115,8 @@ export function useSectionResize({ maxHeight, disabled, onPreview, onResize }: S
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
 
+        // It can still be sliding to its place, and then it would be measured somewhere else
+        item.getAnimations().forEach((animation) => animation.finish())
         const corner = grid.getBoundingClientRect()
         const place = item.getBoundingClientRect()
         const { track, gap } = measure(grid, edge)
