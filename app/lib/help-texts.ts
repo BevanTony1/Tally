@@ -301,7 +301,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Add many items from a spreadsheet', needs: 'canCreate', steps: ['Press Import above the list, and then Download template.', 'Fill in one item per row in Excel or Google Sheets. Only Name and SKU are needed.', 'Save it as .xlsx or CSV, press Choose file and choose it. You see what would happen with each row, and nothing is saved yet.', 'If a row has a mistake, fix it in the spreadsheet and choose the file again.', 'If it asks for Opening stock at, choose the location where the stock is.', 'Press the Import button at the top right.'] },
             { title: 'Get a warning before it runs out', needs: 'canEdit', pages: ['/low-stock'], steps: ['Open the item.', 'Fill in Minimum stock and press Save. With less than that, it is on the Low Stock page.'] },
             { title: 'Change a price', needs: 'canEdit', steps: ['Open the item.', 'Change Price per unit and press Save. Earlier sales keep the price they were made with.'] },
-            { title: 'Buy or sell it in another unit, like a box of 12', needs: 'canEdit', steps: ['Open the item and press Add unit.', 'Choose the Unit, and fill in How many are in one, like 12.', 'Fill in Price for one if you sell it like that. Leave it empty when you only buy it like that.', 'Press Save.'] },
+            { title: 'Buy or sell it in another unit, like a box of 12', needs: 'canEdit', steps: ['Open the item, choose the tab Other units and press Add unit.', 'Choose the Unit, and fill in How many are in one, like 12.', 'Fill in Price for one if you sell it like that. Leave it empty when you only buy it like that.', 'Press Save.'] },
             { title: 'Fill in what an item costs you', needs: 'canEdit', needsCosts: true, steps: ['Open the item.', 'Fill in Cost per unit. The margin is below it.', 'Press Save. It counts for what comes in from then on, and for stock that had no cost yet.'] },
             { title: 'Correct the cost of stock you have', needs: 'canEdit', needsCosts: true, steps: ['Open the item, and find it in Cost of the stock.', 'Press the pencil, fill in the right cost and press Save. The profit of what was sold from it changes too.'] },
             { title: 'Delete an item', needs: 'canDelete', steps: ['Open the item and press Delete.'] }
@@ -315,7 +315,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Stock is always counted in the Unit of the item, also when you buy or sell it in another one. So 2 boxes of 12 are 24 pieces.' },
             { text: 'Changing how many are in one only counts for new orders and sales.', needs: 'canEdit' },
             { text: 'A draft order keeps the number it was saved with. Open it and press Save to use the new one.', pages: [['/purchase', 'canEdit']] },
-            { text: 'To change the Unit of an item that has other units, remove those first.', needs: 'canEdit' },
+            { text: 'To change the Unit of an item that has other units, remove those first, on the tab Other units.', needs: 'canEdit' },
             { text: 'Two items can\'t have the same SKU.' },
             { text: 'An import only adds new items. A row with a SKU that is already there is skipped, and that item stays as it is.', needs: 'canCreate' },
             { text: 'An import adds all new items or nothing, at most 2,000 at once. The opening stock in a file goes to one location.', needs: 'canCreate' },

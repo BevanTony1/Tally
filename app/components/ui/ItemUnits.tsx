@@ -2,7 +2,6 @@ import { RiAddLine, RiCloseLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import InfoTip from './InfoTip'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import UnitSelect from './UnitSelect'
 import { unitNames, units, type ItemUnitValues, type Unit } from '@/app/lib/item-options'
@@ -24,13 +23,10 @@ export default function ItemUnits({ ownUnit, value, onChange, error }: ItemUnits
     )
 
     return(
-        <div className='col-span-full grid content-start gap-3'>
+        <div className='grid content-start gap-3'>
             <input type='hidden' name='units' value={JSON.stringify(value)}/>
             <div className='flex flex-wrap items-center justify-between gap-4'>
-                <div className='flex items-center gap-2'>
-                    <h2 className='text-sm font-medium'>Other units</h2>
-                    <InfoTip label='Other units' text='For buying or selling in something else, like a box of 12. Stock is always counted in the unit of the item.'/>
-                </div>
+                <p className='text-sm text-muted-foreground'>For buying or selling in something else, like a box of 12. Stock is always counted in the unit of the item.</p>
                 <Button type='button' variant='outline' disabled={free.length === 0} onClick={() => onChange([...value, { unit: free[0], size: '', price: '' }])}><RiAddLine/> Add unit</Button>
             </div>
             {error}
