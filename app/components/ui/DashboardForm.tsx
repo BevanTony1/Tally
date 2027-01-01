@@ -1,6 +1,6 @@
 'use client'
 import { useActionState, useId, useState } from 'react'
-import { DndContext, KeyboardSensor, PointerSensor, pointerWithin, useSensor, useSensors, type ClientRect, type CollisionDetection, type DragEndEvent, type KeyboardCoordinateGetter } from '@dnd-kit/core'
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, useSensor, useSensors, type ClientRect, type CollisionDetection, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter } from '@dnd-kit/core'
 import { arrayMove, SortableContext } from '@dnd-kit/sortable'
 import { RiAddLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import DashboardPreview from './DashboardPreview'
-import DashboardTile, { DashboardSpot, PageIcon, type Section } from './DashboardTile'
+import DashboardTile, { DashboardSpot, DraggedTile, PageIcon, SpotTarget, type Section } from './DashboardTile'
 import FormHeader from './FormHeader'
 import StopEditingButton from './StopEditingButton'
 import UndoResetButtons from './UndoResetButtons'
@@ -19,6 +19,7 @@ import { saveDashboard } from '@/app/actions/dashboard'
 import { sectionKey, type SectionSource } from '@/app/lib/dashboard-figures'
 import { defaultSectionHeight, fitColumn, getSectionAreas, gridClass, inReadingOrder, maxDashboardColumns, placeSections, type FreeSpot, type SectionPlace } from '@/app/lib/dashboard-grid'
 import { useFormHistory } from '@/hooks/use-form-history'
+import { reducesMotion, slide } from '@/hooks/use-section-resize'
 import { clearLists } from '@/hooks/use-list'
 
 // What a section can show: the list of a page, or a figure that belongs to it
@@ -64,6 +65,23 @@ const moveByKeyboard: KeyboardCoordinateGetter = (event, { context: { collisionR
     return closest && { x: closest.left, y: closest.top }
 }
 
+// On another section it takes its place. That one moves up when it was below in the same column, and down otherwise.
+function moveSection(sections: Section[], columns: number, key: string, over: string | null){
+    const { places, spots } = placeSections(sections, columns)
+    const from = sections.findIndex((section) => sectionKey(section) === key)
+    const target = sections.findIndex((section) => sectionKey(section) === over)
+    const spot = spots.find((spot) => spotKey(spot) === over)
+    if(from === -1 || target === from || (!spot && target === -1)) return sections
+
+    const column = spot?.column ?? places[target].column
+    const isBelow = !spot && from < target
+        && places[from].column < places[target].column + places[target].width
+        && places[target].column < places[from].column + places[from].width
+    const before = spot?.before ?? (isBelow ? target + 1 : target)
+    const moved = sections.map((section, index) => index === from ? fitColumn({ ...section, column }, columns) : section)
+    return arrayMove(moved, from, before > from ? before - 1 : before)
+}
+
 const spotKey = ({ column, before }: FreeSpot) => `spot ${column} ${before}`
 
 type DashboardFormProps = {
@@ -105,22 +123,17 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
         useSensor(PointerSensor),
         useSensor(KeyboardSensor, { coordinateGetter: moveByKeyboard })
     )
-    const handleDragEnd = ({ active, over }: DragEndEvent) => {
-        const from = sections.findIndex((section) => sectionKey(section) === active.id)
-        if(from === -1 || !over) return
-        const { places, spots } = placeSections(sections, columns)
-        const spot = spots.find((spot) => spotKey(spot) === over.id)
-        const target = sections.findIndex((section) => sectionKey(section) === over.id)
-        if(!spot && (target === -1 || target === from)) return
 
-        // On a section it takes its place. That one moves up when it was below in the same column, and down otherwise.
-        const column = spot?.column ?? places[target].column
-        const isBelow = !spot && from < target
-            && places[from].column < places[target].column + places[target].width
-            && places[target].column < places[from].column + places[from].width
-        const before = spot?.before ?? (isBelow ? target + 1 : target)
-        const moved = sections.map((section, index) => index === from ? fitColumn({ ...section, column }, columns) : section)
-        const next = inReadingOrder(arrayMove(moved, from, before > from ? before - 1 : before), columns)
+    // The section being dragged, and the place it would take. It keeps the last one while it is between two places.
+    const [dragging, setDragging] = useState<{ key: string, over: string | null, isStill: boolean } | null>(null)
+    const handleDragStart = ({ active }: DragStartEvent) => setDragging({ key: String(active.id), over: null, isStill: reducesMotion() })
+    const handleDragOver = ({ over }: DragOverEvent) => {
+        if(over) setDragging((current) => current && { ...current, over: String(over.id) })
+    }
+    const handleDragEnd = () => {
+        setDragging(null)
+        if(!dragging) return
+        const next = inReadingOrder(moveSection(sections, columns, dragging.key, dragging.over), columns)
         if(JSON.stringify(next) !== JSON.stringify(sections)) change({ sections: next })
     }
 
@@ -130,10 +143,16 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
         return size.width === undefined ? resized : fitColumn(resized, columns)
     })
 
-    // With room for the size that a section is being dragged to
-    const shownSections = resizing ? resizeSection(resizing.key, resizing.size) : sections
-    const areas = getSectionAreas(shownSections, columns)
-    const { spots, shortestColumn } = placeSections(shownSections, columns)
+    // How it will be when the section that is being resized or dragged is let go, so the others make room already
+    const shownSections = resizing ? resizeSection(resizing.key, resizing.size)
+        : dragging ? moveSection(sections, columns, dragging.key, dragging.over) : sections
+    const shownAreas = getSectionAreas(shownSections, columns)
+    const areas = new Map(shownSections.map((section, index) => [sectionKey(section), shownAreas[index]]))
+    const { spots } = placeSections(shownSections, columns)
+    // What can be dropped on stays where it was, or the places would move away from under the pointer
+    const { spots: targets, shortestColumn } = placeSections(sections, columns)
+    const draggedSection = sections.find((section) => sectionKey(section) === dragging?.key)
+    const draggedChoice = choices.find((choice) => sectionKey(choice) === dragging?.key)
 
     const usedKeys = new Set(sections.map(sectionKey))
     const unused = choices.filter((choice) => !usedKeys.has(sectionKey(choice)))
@@ -173,18 +192,21 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
                     {sections.length === 0
                         ? <Card className='p-8 text-center text-muted-foreground'>No sections. Add one to show a list or a figure on the dashboard.</Card>
                         : (
-                            <DndContext id={dndId} sensors={sensors} collisionDetection={findDropTarget} onDragEnd={handleDragEnd}>
+                            <DndContext id={dndId} sensors={sensors} collisionDetection={findDropTarget} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} onDragCancel={() => setDragging(null)}>
                                 <SortableContext items={sections.map(sectionKey)} strategy={keepInPlace}>
                                     <div className='@container'>
                                         <ul className={gridClass(columns)}>
-                                            {sections.map((section, index) => {
+                                            {/* Before the sections, so those slide over them */}
+                                            {spots.map((spot) => <DashboardSpot key={spotKey(spot)} spot={spot} columns={columns}/>)}
+                                            {targets.map((spot) => <SpotTarget key={`target ${spotKey(spot)}`} id={spotKey(spot)} spot={spot} columns={columns}/>)}
+                                            {sections.map((section) => {
                                                 const key = sectionKey(section)
                                                 const choice = choices.find((choice) => sectionKey(choice) === key)
                                                 return choice && (
                                                     <DashboardTile
                                                       key={key}
                                                       section={section}
-                                                      area={areas[index]}
+                                                      area={areas.get(key)!}
                                                       choice={choice}
                                                       columns={columns}
                                                       disabled={isPending}
@@ -195,10 +217,13 @@ export default function DashboardForm({ dashboard: saved, choices }: DashboardFo
                                                     />
                                                 )
                                             })}
-                                            {spots.map((spot) => <DashboardSpot key={spotKey(spot)} id={spotKey(spot)} spot={spot} columns={columns}/>)}
                                         </ul>
                                     </div>
                                 </SortableContext>
+                                {/* What follows the pointer. It slides to its place when it is let go. */}
+                                <DragOverlay dropAnimation={dragging?.isStill ? null : slide}>
+                                    {draggedSection && draggedChoice && <DraggedTile section={draggedSection} choice={draggedChoice}/>}
+                                </DragOverlay>
                             </DndContext>
                         )}
                     <div className='flex flex-wrap items-center gap-3'>
