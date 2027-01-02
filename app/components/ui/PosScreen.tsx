@@ -104,8 +104,8 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     const { total, taxAmount } = addTax(subtotal, tax)
     // What was sent is paid at the prices of that moment, also when they changed since
     const payTotal = unanswered ? toCents(unanswered.total) ?? total : total
-    // A method can be switched off while the cart is open. What was sent already stays as it was.
-    const usablePayments = unanswered ? chosenPayments : chosenPayments.filter(({ method }) => paymentMethods.some(({ key }) => key === method))
+    // A method can be switched off while the cart is open. Until there is an answer, this shows what was sent.
+    const usablePayments = unanswered ? unanswered.payments : chosenPayments.filter(({ method }) => paymentMethods.some(({ key }) => key === method))
     const payments = usablePayments.length > 0 ? usablePayments : startPayments
     // Without splitting, everything but cash pays the whole total
     const given = isSplit ? payments : payments.map(({ method, amount }) => ({ method, amount: method === cashKey ? amount : formatCents(payTotal) }))
