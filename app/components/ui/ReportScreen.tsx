@@ -26,12 +26,16 @@ function changeFilters(changes: FilterChanges){
 }
 
 // Leaves out what can't be chosen, like an item in a bookmark that was deleted since
-const keepKnown = (filters: ReportFilters, { items, categories, locations }: ReportOptionsData): ReportFilters => ({
-    ...filters,
-    itemId: items.some((item) => item.id === filters.itemId) ? filters.itemId : null,
-    category: filters.category === '' || categories.some((category) => category === filters.category) ? filters.category : null,
-    locationId: locations.some((location) => location.id === filters.locationId) ? filters.locationId : null
-})
+function keepKnown(filters: ReportFilters, { items, categories, locations, expenseCategories }: ReportOptionsData): ReportFilters {
+    // Expenses have categories of their own, and no item or location
+    if(filters.report === 'expenses') return { ...filters, itemId: null, locationId: null, category: expenseCategories?.find((category) => category === filters.category) ?? null }
+    return {
+        ...filters,
+        itemId: items.some((item) => item.id === filters.itemId) ? filters.itemId : null,
+        category: filters.category === '' || categories.some((category) => category === filters.category) ? filters.category : null,
+        locationId: locations.some((location) => location.id === filters.locationId) ? filters.locationId : null
+    }
+}
 
 export default function ReportScreen(){
     const params = useSearchParams()
@@ -40,7 +44,11 @@ export default function ReportScreen(){
     if(hasFailed) return <ListError isLoading={isLoading} onRetry={reload}/>
     if(!options || today === null) return <ReportSkeleton/>
 
-    const filters = keepKnown(parseReportFilters(new URLSearchParams(params)), options)
+    const shownReports = reportNames.filter((name) => name !== 'expenses' || options.expenseCategories !== null)
+    const known = new URLSearchParams(params)
+    // A bookmark can have a report that the role can't see anymore
+    if(!shownReports.some((name) => name === known.get('report'))) known.delete('report')
+    const filters = keepKnown(parseReportFilters(known), options)
     const { from, to } = getPeriodDays(filters, today)
     const isBackwards = filters.report !== 'value' && from !== '' && to !== '' && from > to
     const query = toReportQuery(filters, today)
@@ -51,7 +59,7 @@ export default function ReportScreen(){
                 {/* On a phone the tabs scroll sideways. Only sideways, or the line below a tab makes them scroll down too. */}
                 <div className='max-w-full no-scrollbar overflow-x-auto overflow-y-hidden'>
                     <TabsList aria-label='Reports'>
-                        {reportNames.map((name) => <TabsTrigger key={name} value={name}>{reports[name].label}</TabsTrigger>)}
+                        {shownReports.map((name) => <TabsTrigger key={name} value={name}>{reports[name].label}</TabsTrigger>)}
                     </TabsList>
                 </div>
                 {isBackwards

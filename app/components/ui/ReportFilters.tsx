@@ -52,7 +52,10 @@ type ReportFilterFieldsProps = {
 
 export default function ReportFilterFields({ filters, options, today, onChange }: ReportFilterFieldsProps){
     const groups = reports[filters.report].groups
-    const categoryChoices = [{ value: allValue, label: 'All' }, { value: categoryPrefix, label: 'No category' }, ...options.categories.map((name) => ({ value: categoryPrefix + name, label: name }))]
+    const isAboutItems = filters.report !== 'expenses'
+    const categories = isAboutItems ? options.categories : options.expenseCategories ?? []
+    // Every expense has a category
+    const categoryChoices = [{ value: allValue, label: 'All' }, ...(isAboutItems ? [{ value: categoryPrefix, label: 'No category' }] : []), ...categories.map((name) => ({ value: categoryPrefix + name, label: name }))]
     const locationChoices = [{ value: allValue, label: 'All' }, ...options.locations.map((location) => ({ value: String(location.id), label: location.name }))]
 
     const changePeriod = (period: string) => {
@@ -80,9 +83,11 @@ export default function ReportFilterFields({ filters, options, today, onChange }
                     </Field>
                 </>
             )}
-            <Field id='report-item' label='Item' isWide>
-                <ItemPicker id='report-item' items={options.items} value={filters.itemId === null ? '' : String(filters.itemId)} onChange={(item) => onChange({ item: item || null })}/>
-            </Field>
+            {isAboutItems && (
+                <Field id='report-item' label='Item' isWide>
+                    <ItemPicker id='report-item' items={options.items} value={filters.itemId === null ? '' : String(filters.itemId)} onChange={(item) => onChange({ item: item || null })}/>
+                </Field>
+            )}
             <ChoiceField
               id='report-category'
               label='Category'
@@ -90,7 +95,7 @@ export default function ReportFilterFields({ filters, options, today, onChange }
               value={filters.category === null ? allValue : categoryPrefix + filters.category}
               onChange={(value) => onChange({ category: value === allValue ? null : value.slice(categoryPrefix.length) })}
             />
-            {hasSeveralLocations(options.locations) && (
+            {isAboutItems && hasSeveralLocations(options.locations) && (
                 <ChoiceField
                   id='report-location'
                   label='Location'

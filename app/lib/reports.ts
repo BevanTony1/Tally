@@ -1,11 +1,13 @@
 import 'server-only'
+import { redirect } from 'next/navigation'
 import { and, asc, eq, ne, sql, type SQL } from 'drizzle-orm'
 import { db } from '@/db/index'
-import { itemTable, locationTable, purchaseOrderLineTable, receiptLineTable, receiptTable, returnLineTable, returnTable, saleLineTable, saleTable, stockBatchLineTable, stockBatchTable, stockEntryTable } from '@/db/schema'
+import { expenseCategoryTable, expenseTable, itemTable, locationTable, purchaseOrderLineTable, receiptLineTable, receiptTable, returnLineTable, returnTable, saleLineTable, saleTable, stockBatchLineTable, stockBatchTable, stockEntryTable } from '@/db/schema'
 import { itemBarcodes } from './barcodes'
-import { getLocationOptions, verifyPageAccess, type Transaction } from './dal'
+import { getLocationOptions, getPageAccess, verifyPageAccess, type Transaction } from './dal'
+import { expenseRoute } from './expense-options'
 import { units, type Unit } from './item-options'
-import { reportRoute, type LineGroup, type ReportColumn, type ReportName, type ReportQuery } from './report-options'
+import { reportRoute, type ExpenseGroup, type LineGroup, type ReportColumn, type ReportName, type ReportQuery } from './report-options'
 import { stockEntryTypes, type StockEntryType } from './stock-options'
 
 // Postgres adds everything up, because numbers in JavaScript can't hold every amount exactly
@@ -87,8 +89,8 @@ async function loadLines(tx: Transaction, { query, limit }: ReportOptions, sourc
     }
 }
 
-const loadSales: LoadReport = async (tx, options) => {
-    const { query, items, hasEveryItem } = options
+// What was sold and what came back, as "lines" with their cost and the tax that is in the prices
+function selectSoldLines({ query, items }: Pick<ReportOptions, 'query' | 'items'>){
     const isIncluded = all(isInPeriod(sql`s.date`, query), isAtLocation(sql`s.location_id`, query))
     // What came back counts on the day and at the location it came back, so earlier periods stay the same
     const isReturned = all(isInPeriod(sql`r.date`, query), isAtLocation(sql`r.location_id`, query))
@@ -109,7 +111,7 @@ const loadSales: LoadReport = async (tx, options) => {
         from ${stockEntryTable} e join ${returnTable} p on p.id = e.return_id join ${stockBatchLineTable} l on l.entry_id = e.id join ${stockBatchTable} b on b.entry_id = l.batch_id
         where p.sale_id = d.sale_id and e.item_id = d.item_id and e.return_id <= d.return_id)`
     // Quantities are in the unit of the item, so what was sold in different units can be added up. Amounts go by the unit it was sold in.
-    const source = sql`with sold as (
+    return sql`with sold as (
         select d.item_id, d.sale_id as document_id, d.date, d.sold as quantity, d.amount, ${taxPart(sql`d.tax`, sql`d.position, d.id`, sql`d.sale_id`)} as tax, ${soldCost} as cost
         from (select l.*, l.quantity * l.unit_size as sold, s.date, round(l.quantity * l.price, 2) as amount, case when s.tax_mode = 'included' then s.tax_amount else 0 end as tax
             from ${saleLineTable} l join ${saleTable} s on s.id = l.sale_id where ${isIncluded}) d
@@ -121,10 +123,17 @@ const loadSales: LoadReport = async (tx, options) => {
     ), lines as (
         select l.* from (select * from sold union all select * from returned) l join ${itemTable} on "items"."id" = l.item_id where ${items}
     )`
-    // Without what has no known cost, because that isn't all profit
-    const cost = sql`sum(l.cost)`
-    const profit = sql`sum(l.amount - l.tax - l.cost)`
-    const report = await loadLines(tx, options, source, 'Sales', [{ column: amount('Cost'), cell: toAmount(cost) }, { column: amount('Profit'), cell: toAmount(profit) }])
+}
+
+// Of the lines above. Without what has no known cost, because that isn't all profit.
+const soldCosts = sql`sum(l.cost)`
+const soldProfit = sql`sum(l.amount - l.tax - l.cost)`
+const unknownCosts = sql`(count(*) filter (where l.cost is null))::text as unknown, ${toAmount(sql`coalesce(sum(l.amount) filter (where l.cost is null), 0)`)} as unknown_amount`
+
+const loadSales: LoadReport = async (tx, options) => {
+    const { query, hasEveryItem } = options
+    const source = selectSoldLines(options)
+    const report = await loadLines(tx, options, source, 'Sales', [{ column: amount('Cost'), cell: toAmount(soldCosts) }, { column: amount('Profit'), cell: toAmount(soldProfit) }])
 
     const { returns, returned, sold } = await loadTotals<{ returns: string, returned: string, sold: string }>(tx, sql`${source} select (count(*) filter (where l.document_id is null))::text as returns,
         ${toAmount(sql`coalesce(-sum(l.amount) filter (where l.document_id is null), 0)`)} as returned, ${toAmount(sql`coalesce(sum(l.amount) filter (where l.document_id is not null), 0)`)} as sold from lines l`)
@@ -132,14 +141,15 @@ const loadSales: LoadReport = async (tx, options) => {
     if(returns !== '0') report.totals.splice(1, 0, { label: 'Sold', value: sold, type: 'amount' }, { label: 'Returned', value: returned, type: 'amount' })
 
     const known = await loadTotals<{ tax: string, cost: string | null, profit: string | null, unknown: string, unknown_amount: string }>(tx, sql`${source} select ${toAmount(sql`coalesce(sum(l.tax), 0)`)} as tax,
-        ${toAmount(cost)} as cost, ${toAmount(profit)} as profit,
-        (count(*) filter (where l.cost is null))::text as unknown, ${toAmount(sql`coalesce(sum(l.amount) filter (where l.cost is null), 0)`)} as unknown_amount from lines l`)
+        ${toAmount(soldCosts)} as cost, ${toAmount(soldProfit)} as profit, ${unknownCosts} from lines l`)
     if(Number(known.tax) !== 0) report.totals.push({ label: 'Tax in the amount', value: known.tax, type: 'amount' })
     report.totals.push({ label: 'Cost', value: known.cost, type: 'amount' }, { label: 'Profit', value: known.profit, type: 'amount' })
     if(known.unknown !== '0') report.totals.push({ label: 'Without a known cost', value: known.unknown_amount, type: 'amount' })
 
     // Tax that is included is in the prices already. Tax on top is for a whole sale, so it can't be split over some of the items.
     if(hasEveryItem){
+        const isIncluded = all(isInPeriod(sql`s.date`, query), isAtLocation(sql`s.location_id`, query))
+        const isReturned = all(isInPeriod(sql`r.date`, query), isAtLocation(sql`r.location_id`, query))
         const { tax } = await loadTotals<{ tax: string }>(tx, sql`select ${toAmount(sql`
             (select coalesce(sum(s.tax_amount), 0) from ${saleTable} s where s.tax_mode = 'added' and ${isIncluded})
             - (select coalesce(sum(r.tax_amount), 0) from ${returnTable} r join ${saleTable} s on s.id = r.sale_id where s.tax_mode = 'added' and ${isReturned})`)} as tax`)
@@ -154,6 +164,36 @@ const loadPurchases: LoadReport = (tx, options) => loadLines(tx, options, sql`wi
     from ${receiptLineTable} r join ${receiptTable} d on d.id = r.receipt_id join ${purchaseOrderLineTable} l on l.id = r.order_line_id join ${itemTable} on "items"."id" = l.item_id
     where ${all(options.items, isInPeriod(sql`d.date`, options.query), isAtLocation(sql`d.location_id`, options.query))}
 )`, 'Deliveries')
+
+// Without the item and location, because expenses have none
+const loadExpenses: LoadReport = async (tx, { query, hasEveryItem, limit }) => {
+    const { category, from, to } = query
+    const isIncluded = all(
+        isInPeriod(sql`e.date`, query),
+        category === null ? undefined : sql`c.name = ${category}`,
+        from !== null && to !== null && from > to ? sql`false` : undefined
+    )
+    const source = sql`from ${expenseTable} e join ${expenseCategoryTable} c on c.id = e.category_id where ${isIncluded}`
+    const month = sql`to_char(e.date, 'YYYY-MM')`
+    const groups: Record<ExpenseGroup, { label: string, cell: SQL, rest: SQL }> = {
+        category: { label: 'Category', cell: sql`c.name`, rest: sql`${source} group by c.id order by sum(e.amount) desc, c.name` },
+        day: { label: 'Day', cell: sql`e.date::text`, rest: sql`${source} group by e.date order by e.date desc` },
+        month: { label: 'Month', cell: month, rest: sql`${source} group by ${month} order by ${month} desc` }
+    }
+    const { label, cell, rest } = groups[query.group as ExpenseGroup]
+    const { rows, rowCount } = await loadRows(tx, { source: sql``, cells: [cell, sql`count(*)::text`, toAmount(sql`sum(e.amount)`)], rest, limit })
+    const { spent } = await loadTotals<{ spent: string }>(tx, sql`select ${toAmount(sql`coalesce(sum(e.amount), 0)`)} as spent ${source}`)
+    const report: Report = { columns: [text(label), quantity('Expenses'), amount('Amount')], rows, rowCount, totals: [{ label: 'Expenses', value: spent, type: 'amount' }] }
+
+    // The profit is of everything that was sold, so it only fits next to every expense
+    if(!hasEveryItem) return report
+    const lines = selectSoldLines({ query: { ...query, locationId: null }, items: from !== null && to !== null && from > to ? sql`false` : sql`true` })
+    const sales = await loadTotals<{ profit: string, left: string, unknown: string, unknown_amount: string }>(tx, sql`${lines} select ${toAmount(sql`coalesce(${soldProfit}, 0)`)} as profit,
+        ${toAmount(sql`coalesce(${soldProfit}, 0) - ${spent}::numeric`)} as left, ${unknownCosts} from lines l`)
+    report.totals.push({ label: 'Profit on sales', value: sales.profit, type: 'amount' }, { label: 'Left after expenses', value: sales.left, type: 'amount' })
+    if(sales.unknown !== '0') report.totals.push({ label: 'Sales without a known cost', value: sales.unknown_amount, type: 'amount' })
+    return report
+}
 
 const loadValue: LoadReport = async (tx, { query, items, limit }) => {
     // From is left out, because stock is everything that happened up to a day
@@ -237,10 +277,16 @@ const loadHistory: LoadReport = async (tx, options) => {
     }
 }
 
-const loaders: Record<ReportName, LoadReport> = { sales: loadSales, purchases: loadPurchases, value: loadValue, history: loadHistory }
+const loaders: Record<ReportName, LoadReport> = { sales: loadSales, purchases: loadPurchases, expenses: loadExpenses, value: loadValue, history: loadHistory }
 
-export async function getReport(query: ReportQuery, limit: number | null){
+// Reports alone isn't enough, because expenses can have salaries in them
+const canSeeExpenses = async() => (await getPageAccess(expenseRoute))?.records === 'all'
+
+export async function getReport({ itemId: chosenItemId, ...chosen }: ReportQuery, limit: number | null){
     const { itemFilter } = await verifyPageAccess(reportRoute)
+    if(chosen.report === 'expenses' && !await canSeeExpenses()) redirect('/dashboard')
+    // Expenses are not about items
+    const query: ReportQuery = { ...chosen, itemId: chosen.report === 'expenses' ? null : chosenItemId }
     const { itemId, category, from, to } = query
     const items = all(
         itemFilter,
@@ -257,10 +303,12 @@ export async function getReport(query: ReportQuery, limit: number | null){
 // What the filters can choose from
 export async function getReportOptions(){
     const { itemFilter } = await verifyPageAccess(reportRoute)
-    const [items, categories, locations] = await Promise.all([
+    const [items, categories, locations, expenseCategories] = await Promise.all([
         db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, barcodes: itemBarcodes }).from(itemTable).where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id)),
         db.selectDistinct({ name: itemTable.category }).from(itemTable).where(and(itemFilter, ne(itemTable.category, ''))).orderBy(asc(itemTable.category)),
-        getLocationOptions()
+        getLocationOptions(),
+        // Null for who can't see every expense
+        canSeeExpenses().then((canSee) => canSee ? db.select({ name: expenseCategoryTable.name }).from(expenseCategoryTable).orderBy(asc(sql`lower(${expenseCategoryTable.name})`)) : null)
     ])
-    return { items, categories: categories.map((category) => category.name), locations }
+    return { items, categories: categories.map((category) => category.name), locations, expenseCategories: expenseCategories?.map((category) => category.name) ?? null }
 }

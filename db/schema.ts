@@ -285,6 +285,36 @@ export const billPaymentTable = pgTable('bill_payments', {
     ...timestamps,
 }, (table) => [index().on(table.billId), index().on(table.createdById)])
 
+// What expenses are for, like Rent. Everyone who can open Expenses shares these. The migration add_expenses_page adds the first ones.
+export const expenseCategoryTable = pgTable('expense_categories', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: varchar({ length: 255 }).notNull(),
+    ...timestamps,
+}, (table) => [
+    // So rent and Rent aren't both in the list
+    uniqueIndex('expense_categories_name').on(sql`lower(${table.name})`)
+])
+
+// What was paid for something that isn't an item, like rent or electricity
+export const expenseTable = pgTable('expenses', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't add two
+    expenseKey: uuid('expense_key').notNull().unique(),
+    // The day it was paid
+    date: date({ mode: 'string' }).notNull(),
+    // A category with expenses can't be deleted
+    categoryId: integer('category_id').notNull().references(() => expenseCategoryTable.id),
+    // With the tax in it
+    amount: numeric({ precision: 14, scale: 2 }).notNull(),
+    method: varchar({ length: 50 }).$type<BillPaymentMethod>().notNull(),
+    // Like the landlord, can be empty
+    paidTo: varchar('paid_to', { length: 255 }).notNull().default(''),
+    note: text().notNull().default(''),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [check('expenses_amount_check', sql`${table.amount} > 0`), index().on(table.date), index().on(table.categoryId), index().on(table.createdById)])
+
 // Where stock is, like a store or a warehouse. There is always at least one, the migration adds the first.
 export const locationTable = pgTable('locations', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
