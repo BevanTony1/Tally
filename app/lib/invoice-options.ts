@@ -24,9 +24,10 @@ export const toBillAmounts = ({ total, returned, paid, refunded }: InvoiceAmount
     paid: formatCents(toCents(paid)! - toCents(refunded)!)
 })
 
-export function invoiceStatus(invoice: InvoiceAmounts): InvoiceStatus {
+// isReturned is whether everything came back. That doesn't follow from the amounts, because something can be free.
+export function invoiceStatus(invoice: InvoiceAmounts & { isReturned: boolean }): InvoiceStatus {
     const amounts = toBillAmounts(invoice)
-    return toCents(amounts.amount) === BigInt(0) && toCents(invoice.returned)! > BigInt(0) ? 'returned' : billStatus(amounts) satisfies BillStatus
+    return invoice.isReturned ? 'returned' : billStatus(amounts) satisfies BillStatus
 }
 
 // What a return does to an invoice: first it takes off what is left to pay, and only the rest is given back

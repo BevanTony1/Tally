@@ -586,7 +586,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         usedBy: 'Cashiers and managers',
         tasks: [
             { title: 'Look up a sale', steps: ['Search by number, customer, item or cashier.', 'Open it to see what was sold, the tax, how it was paid, and the change that was given.'] },
-            { title: 'Print a receipt again', steps: ['Press the printer at the end of the row, or open the sale and press Print receipt.'] },
+            { title: 'Print a receipt again', steps: ['Press the printer at the end of the row, or open the sale and press Print receipt. Only sales that were paid at the counter have a receipt.'] },
             { title: 'Take something back', pages: [['/return', 'canCreate']], steps: ['Open the sale and press Return items.'] }
         ],
         notes: [

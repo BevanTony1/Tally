@@ -29,7 +29,7 @@ import { openOrderStatuses } from './purchase-options'
 import { returnRoute, type ReturnState } from './return-options'
 import { shiftRoute } from './shift-options'
 import { invoiceRoute } from './invoice-options'
-import { invoicePaid, invoiceRefunded, invoiceReturned, returnRefunded, selectInvoiceOfSale } from './invoices'
+import { invoiceIsReturned, invoicePaid, invoiceRefunded, invoiceReturned, returnRefunded, selectInvoiceOfSale } from './invoices'
 import { selectShiftTotals } from './shifts'
 import { priorities, priorityNames, todoStatuses, todoStatusNames, type TodoOrder } from './todo-options'
 
@@ -809,7 +809,7 @@ export const getSale = cache(async(saleId: number) => {
 
 const invoiceColumns = {
     id: invoiceTable.id, saleId: invoiceTable.saleId, customer: customerTable.name, date: saleTable.date, dueDate: invoiceTable.dueDate, total: saleTable.total,
-    returned: sql<string>`${invoiceReturned}::text`, paid: sql<string>`${invoicePaid}::text`, refunded: sql<string>`${invoiceRefunded}::text`, location: locationTable.name, createdBy: userTable.name
+    returned: sql<string>`${invoiceReturned}::text`, paid: sql<string>`${invoicePaid}::text`, refunded: sql<string>`${invoiceRefunded}::text`, isReturned: invoiceIsReturned, location: locationTable.name, createdBy: userTable.name
 }
 
 // All that still have to be paid, by when they are due, so none of them is ever missing. After that the newest other ones, up to the limit.

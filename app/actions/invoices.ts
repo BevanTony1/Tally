@@ -43,7 +43,7 @@ const noteSchema = z.string().trim().max(5000, 'Note is too long')
 const dueDateMessage = 'Due date can\'t be before the invoice date'
 
 // What the form sent, before checking what is in it
-const lineInputsSchema = z.array(z.object({ itemId: z.string().max(20), unit: z.string().max(50), quantity: z.string().max(50), price: z.string().max(50) })).max(500)
+const lineInputsSchema = z.array(z.object({ itemId: z.string().max(20), unit: z.string().max(50), quantity: z.string().max(50), price: z.string().max(50), size: z.string().max(50).optional() })).max(500)
 
 const newInvoiceSchema = z.object({
     invoiceKey: z.uuid(),
@@ -55,6 +55,7 @@ const newInvoiceSchema = z.object({
     lines: z.array(z.object({
         itemId: idTextSchema('Choose an item'),
         unit: z.string().transform((unit) => unit || undefined).pipe(z.enum(unitNames, 'Choose a unit').optional()),
+        size: z.string().regex(/^\d{1,11}(\.\d{1,3})?$/).optional(),
         quantity: quantitySchema,
         price: z.string().trim().min(1, 'Price is required').regex(/^\d{1,10}(\.\d{1,2})?$/, 'Price must be a number like 12.50')
     })).min(1, 'Add at least one item').refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length, 'The same item is in here twice')
@@ -117,6 +118,8 @@ export async function createInvoice(prevState: NewInvoiceFormState, formData: Fo
             const prepared = await prepareSale(tx, { lines, itemFilter, canSetPrice: true })
             // Nobody asks for something else than the screen said. Without JavaScript it couldn't say so before.
             if(prepared.total !== toCents(getText('total'))) return { message: `The total is ${formatAmount(formatCents(prepared.total), currency)}. Check it, and press Submit again.` }
+            // A tax that is included in the prices can change without changing the total
+            if(prepared.taxAmount !== toCents(getText('taxAmount'))) return { message: `The tax is ${formatAmount(formatCents(prepared.taxAmount), currency)}. Check it, and press Submit again.` }
 
             const saleId = await insertSale(tx, prepared, { checkoutKey: invoiceKey, locationId: location.id, customerId, date, received: '0', createdById: userId })
             // Last, so an invoice that is refused for its stock doesn't use up a number

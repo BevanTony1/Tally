@@ -79,15 +79,22 @@ function InvoiceForm({ action: saveAction, customers, items, locations, tax, inv
         { label: 'Total', cents: total, isTotal: true },
         ...(tax.mode === 'included' ? [{ label: `Includes ${taxLabel(tax)}`, cents: taxAmount, isTotal: false }] : [])
     ]
+    // With the unit and its size as shown, so the server can check that a box still holds as much as the user saw
+    const sentLines = value.lines.map((line) => {
+        const item = items.find((item) => String(item.id) === line.itemId)
+        const unit = line.unit || item?.unit || ''
+        return { ...line, unit, size: item && (unit === item.unit ? ownSize : item.units.find((other) => other.unit === unit)?.size) }
+    })
     const errorText = (key: keyof InvoiceValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key]}</p>
 
     // The values live in state, so skip the reset React does after a form is submitted
     return(
         <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             <input type='hidden' name='invoiceKey' value={value.invoiceKey}/>
-            <input type='hidden' name='lines' value={JSON.stringify(value.lines)}/>
+            <input type='hidden' name='lines' value={JSON.stringify(sentLines)}/>
             {/* What the screen says, so the server can check that it still applies */}
             <input type='hidden' name='total' value={formatCents(total)}/>
+            <input type='hidden' name='taxAmount' value={formatCents(taxAmount)}/>
             <FormCard>
                 <FormHeader title='New invoice' description='Takes the items out of the stock now, to be paid later. What was sold can&apos;t be changed after this.'>
                     <Button type='submit' disabled={isPending}>{isPending ? 'Submitting...' : 'Submit'}</Button>

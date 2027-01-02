@@ -1,7 +1,7 @@
 import 'server-only'
 import { eq, sql } from 'drizzle-orm'
 import type { db } from '@/db/index'
-import { invoicePaymentTable, invoiceTable, returnTable, saleTable } from '@/db/schema'
+import { invoicePaymentTable, invoiceTable, returnLineTable, returnTable, saleLineTable, saleTable } from '@/db/schema'
 import { billLeft } from './bill-options'
 import type { Transaction } from './dal'
 import { toBillAmounts } from './invoice-options'
@@ -13,6 +13,8 @@ export const returnRefunded = sql<string>`coalesce(${returnTable.refundAmount}, 
 export const invoiceReturned = sql`(select coalesce(sum(r.total), 0.00) from ${returnTable} r where r.sale_id = "invoices"."sale_id")`
 export const invoiceRefunded = sql`(select coalesce(sum(coalesce(r.refund_amount, r.total)), 0.00) from ${returnTable} r where r.sale_id = "invoices"."sale_id")`
 export const invoicePaid = sql`(select coalesce(sum(p.amount), 0.00) from ${invoicePaymentTable} p where p.invoice_id = "invoices"."id")`
+// Whether everything came back, also what was free
+export const invoiceIsReturned = sql<boolean>`not exists (select 1 from ${saleLineTable} l where l.sale_id = "invoices"."sale_id" and l.quantity > (select coalesce(sum(b.quantity), 0) from ${returnLineTable} b where b.sale_line_id = l.id))`
 
 // The invoice of a sale with what is left to pay, or undefined when it was paid at the counter. Lock the sale first to save something that depends on it.
 export async function selectInvoiceOfSale(tx: Transaction | typeof db, saleId: number){

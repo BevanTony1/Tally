@@ -22,7 +22,7 @@ type InvoiceDetailsProps = {
     canOpenSale: boolean
     canReturn: boolean
     invoice: InvoiceAmounts & {
-        id: number, saleId: number, customer: string | null, date: string, dueDate: string, location: string, note: string, createdBy: string | null
+        id: number, saleId: number, customer: string | null, date: string, dueDate: string, isReturned: boolean, location: string, note: string, createdBy: string | null
         taxMode: TaxMode, taxName: string, taxRate: string, taxAmount: string
         lines: { id: number, name: string, unit: Unit, price: string, quantity: string, returned: string, remaining: string }[]
     }
