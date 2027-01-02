@@ -4,13 +4,13 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, expenseCategoryTable, expenseTable, fieldTable, heldSaleLineTable, heldSaleTable, invoicePaymentTable, invoiceTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, paymentMethodTable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, salePaymentTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, expenseCategoryTable, expenseTable, fieldTable, heldSaleLineTable, heldSaleTable, invoicePaymentTable, invoiceTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, paymentMethodTable, purchaseOrderLineTable, purchaseOrderTable, quotationLineTable, quotationTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, salePaymentTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { HeldSale } from './held-sale-options'
 import type { Unit } from './item-options'
 import type { StockByLocation } from './location-options'
 import type { ItemUnit } from './unit-options'
 import { db } from '@/db/index'
-import { and, asc, count, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { selectTax } from './accounting'
 import { itemBarcodes } from './barcodes'
@@ -26,6 +26,7 @@ import { countLineColumns } from './counts'
 import { methodOrder } from './payment-methods'
 import { cashKey, paymentMethodRoute, type PaidPart } from './payment-options'
 import { openOrderStatuses } from './purchase-options'
+import { quotationRoute } from './quotation-options'
 import { returnRoute, type ReturnState } from './return-options'
 import { shiftRoute } from './shift-options'
 import { invoiceRoute } from './invoice-options'
@@ -831,7 +832,7 @@ export const getInvoice = cache(async(invoiceId: number) => {
     // All from the same moment, so what was paid always matches the payments
     return db.transaction(async (tx) => {
         const [invoice] = await tx.select({
-            ...invoiceColumns, note: invoiceTable.note, updatedAt: invoiceTable.updatedAt, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate, taxAmount: saleTable.taxAmount,
+            ...invoiceColumns, quotationId: invoiceTable.quotationId, note: invoiceTable.note, updatedAt: invoiceTable.updatedAt, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate, taxAmount: saleTable.taxAmount,
             customerDetails: { address: customerTable.address, phone: customerTable.phone, email: customerTable.email }, locationAddress: locationTable.address
         }).from(invoiceTable).innerJoin(saleTable, eq(invoiceTable.saleId, saleTable.id)).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id))
             .leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).where(eq(invoiceTable.id, invoiceId)).limit(1)
@@ -845,14 +846,72 @@ export const getInvoice = cache(async(invoiceId: number) => {
     }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 })
 
-// What an invoice can be made of. Only names and prices, so it needs no access to the pages of the customers and items.
-export const getInvoiceOptions = cache(async() => {
-    const { itemFilter } = await verifyPageAccess(invoiceRoute, 'canCreate')
+// The items that can be quoted or invoiced: the ones the user can see, and the ones that are in the quotation already
+export function quotableItem(itemFilter: SQL | undefined, quotationId: number | null){
+    if(!itemFilter || quotationId === null) return itemFilter
+    return or(itemFilter, inArray(itemTable.id, db.select({ id: quotationLineTable.itemId }).from(quotationLineTable).where(eq(quotationLineTable.quotationId, quotationId))))
+}
+
+// Only names and prices, so it needs no access to the pages of the customers and items
+async function selectSellOptions(itemFilter: SQL | undefined){
     const [customers, items] = await Promise.all([
         db.select({ id: customerTable.id, name: customerTable.name, phone: customerTable.phone }).from(customerTable).orderBy(asc(customerTable.name), asc(customerTable.id)),
         db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, barcodes: itemBarcodes, unit: itemTable.unit, price: itemTable.price, units: sellUnits }).from(itemTable).where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id))
     ])
     return { customers, items }
+}
+
+// What an invoice can be made of, with the quotation it is made from
+export const getInvoiceOptions = cache(async(quotationId: number | null) => {
+    const { itemFilter } = await verifyPageAccess(invoiceRoute, 'canCreate')
+    return selectSellOptions(quotableItem(itemFilter, quotationId))
+})
+
+// What a quotation can be made of, or null for a new one
+export const getQuotationOptions = cache(async(quotationId: number | null) => {
+    const { itemFilter } = await verifyPageAccess(quotationRoute, quotationId === null ? 'canCreate' : 'canEdit')
+    return selectSellOptions(quotableItem(itemFilter, quotationId))
+})
+
+const quotationColumns = {
+    id: quotationTable.id, customer: customerTable.name, date: quotationTable.date, validUntil: quotationTable.validUntil, total: quotationTable.total, invoiceId: invoiceTable.id, createdBy: userTable.name
+}
+
+// All that weren't invoiced, so none of them is ever missing. After that the newest invoiced ones, up to the limit.
+export const getQuotations = cache(async(invoicedLimit: number) => {
+    await verifyPageAccess(quotationRoute)
+    // Both from the same moment, so invoicing one in between can't leave it out
+    return db.transaction(async (tx) => {
+        const select = () => tx.select(quotationColumns).from(quotationTable).innerJoin(customerTable, eq(quotationTable.customerId, customerTable.id))
+            .leftJoin(invoiceTable, eq(invoiceTable.quotationId, quotationTable.id)).leftJoin(userTable, eq(quotationTable.createdById, userTable.id))
+        const open = await select().where(isNull(invoiceTable.id)).orderBy(desc(quotationTable.id))
+        const invoiced = await select().where(isNotNull(invoiceTable.id)).orderBy(desc(quotationTable.id)).limit(invoicedLimit)
+        return { open, invoiced }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+})
+
+export const getQuotation = cache(async(quotationId: number) => {
+    await verifyPageAccess(quotationRoute)
+    // From the same moment, so the total always matches the lines
+    return db.transaction(async (tx) => {
+        const [quotation] = await tx.select({
+            ...quotationColumns, customerId: quotationTable.customerId, note: quotationTable.note, updatedAt: quotationTable.updatedAt, taxMode: quotationTable.taxMode, taxName: quotationTable.taxName, taxRate: quotationTable.taxRate, taxAmount: quotationTable.taxAmount,
+            customerDetails: { address: customerTable.address, phone: customerTable.phone, email: customerTable.email }
+        }).from(quotationTable).innerJoin(customerTable, eq(quotationTable.customerId, customerTable.id))
+            .leftJoin(invoiceTable, eq(invoiceTable.quotationId, quotationTable.id)).leftJoin(userTable, eq(quotationTable.createdById, userTable.id)).where(eq(quotationTable.id, quotationId)).limit(1)
+        if(!quotation) return undefined
+        const lines = await tx.select({
+            id: quotationLineTable.id, itemId: quotationLineTable.itemId, name: quotationLineTable.name, unit: quotationLineTable.unit, unitSize: sql<string>`trim_scale(${quotationLineTable.unitSize})::text`,
+            price: quotationLineTable.price, quantity: sql<string>`trim_scale(${quotationLineTable.quantity})::text`
+        }).from(quotationLineTable).where(eq(quotationLineTable.quotationId, quotationId)).orderBy(asc(quotationLineTable.position), asc(quotationLineTable.id))
+        return { ...quotation, lines }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+})
+
+export const getRecentQuotationKeys = cache(async() => {
+    const { userId } = await verifyPageAccess(quotationRoute)
+    const quotations = await db.select({ key: quotationTable.quotationKey }).from(quotationTable).where(eq(quotationTable.createdById, userId)).orderBy(desc(quotationTable.id)).limit(50)
+    return quotations.map(({ key }) => key)
 })
 
 // The keys of what this user added, so a form knows that it was saved

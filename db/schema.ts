@@ -449,12 +449,55 @@ export const saleLineTable = pgTable('sale_lines', {
     ...timestamps,
 }, (table) => [unique().on(table.saleId, table.itemId), index().on(table.itemId)])
 
+// What a customer was offered, before they buy anything. It takes no stock and counts nowhere.
+// Whether it was invoiced follows from invoices.quotation_id. It can't be changed after that.
+export const quotationTable = pgTable('quotations', {
+    // The number of the quotation
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't save it twice
+    quotationKey: uuid('quotation_key').notNull().unique(),
+    customerId: integer('customer_id').notNull().references(() => customerTable.id),
+    date: date({ mode: 'string' }).notNull(),
+    // The last day the prices count
+    validUntil: date('valid_until', { mode: 'string' }).notNull(),
+    // Printed on the quotation
+    note: text().notNull().default(''),
+    // With the tax. That and the tax settings are from when it was saved last.
+    total: numeric({ precision: 30, scale: 2 }).notNull(),
+    taxMode: varchar('tax_mode', { length: 50 }).$type<TaxMode>().notNull(),
+    taxName: varchar('tax_name', { length: 255 }).notNull().default(''),
+    // A percentage
+    taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('0'),
+    taxAmount: numeric('tax_amount', { precision: 30, scale: 2 }).notNull().default('0'),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [index().on(table.customerId), index().on(table.createdById)])
+
+export const quotationLineTable = pgTable('quotation_lines', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    quotationId: integer('quotation_id').notNull().references(() => quotationTable.id, { onDelete: 'cascade' }),
+    // An item in a quotation can't be deleted
+    itemId: integer('item_id').notNull().references(() => itemTable.id),
+    // These as they were when it was saved last
+    name: varchar({ length: 255 }).notNull(),
+    unit: varchar({ length: 50 }).$type<Unit>().notNull(),
+    // How many of the unit of the item were in one
+    unitSize: numeric('unit_size', { precision: 14, scale: 3 }).notNull().default('1'),
+    price: numeric({ precision: 12, scale: 2 }).notNull(),
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    position: integer().notNull().default(0),
+    ...timestamps,
+}, (table) => [unique().on(table.quotationId, table.itemId), index().on(table.itemId)])
+
 // A sale that is paid later. What was sold, the customer and the total are in the sale, which has no sale_payments then, and 0 as received.
 // What is left and whether it is paid follow from the payments and the returns.
 export const invoiceTable = pgTable('invoices', {
     // The number of the invoice
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     saleId: integer('sale_id').notNull().unique().references(() => saleTable.id),
+    // The quotation it was made from, if there was one. Unique, so that gives one invoice at most.
+    quotationId: integer('quotation_id').unique().references(() => quotationTable.id),
     dueDate: date('due_date', { mode: 'string' }).notNull(),
     // Printed on the invoice
     note: text().notNull().default(''),

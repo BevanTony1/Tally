@@ -1,4 +1,4 @@
-import { divideRounded, toCents } from './amounts'
+import { divideRounded, formatCents, toCents } from './amounts'
 
 export const accountingRoute = '/accounting'
 
@@ -42,3 +42,15 @@ export function addTax(subtotal: bigint, { mode, rate }: Pick<Tax, 'mode' | 'rat
 
 // Like "VAT 12%"
 export const taxLabel = ({ name, rate }: Pick<Tax, 'name' | 'rate'>) => `${name || 'Tax'} ${rate.includes('.') ? rate.replace(/\.?0+$/, '') : rate}%`
+
+export type TaxedTotal = { total: string, taxMode: TaxMode, taxName: string, taxRate: string, taxAmount: string }
+
+// The rows below the lines. Tax that is added on top is part of how the total came about, so it comes first.
+export function taxedTotals({ total, taxMode, taxName, taxRate, taxAmount }: TaxedTotal){
+    const label = taxLabel({ name: taxName, rate: taxRate })
+    return [
+        ...(taxMode === 'added' ? [{ label: 'Subtotal', amount: formatCents(toCents(total)! - toCents(taxAmount)!), isTotal: false }, { label, amount: taxAmount, isTotal: false }] : []),
+        { label: 'Total', amount: total, isTotal: true },
+        ...(taxMode === 'included' ? [{ label: `Includes ${label}`, amount: taxAmount, isTotal: false }] : [])
+    ]
+}
