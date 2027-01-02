@@ -140,10 +140,10 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
         setSaleCount((count) => count + 1)
     }
     // From here on it is a sale like any other
-    const resumeSale = (sale: HeldSale) => {
+    const resumeSale = (sale: HeldSale, heldItems: PosItem[]) => {
         clearCart()
         setCart(sale.lines.flatMap(({ itemId, unit, quantity }) => {
-            const item = items.find((item) => item.id === itemId)
+            const item = heldItems.find((item) => item.id === itemId)
             return item ? [{ item, unit, quantity }] : []
         }))
         setCustomerId(sale.customerId)

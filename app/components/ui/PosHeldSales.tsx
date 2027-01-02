@@ -24,7 +24,8 @@ type PosHeldSalesProps = {
     tax: PosListData['tax']
     hasCart: boolean
     disabled: boolean
-    onResume: (sale: HeldSale) => void
+    // With its items as they were when Resume was pressed, because one can be deleted before the answer is there
+    onResume: (sale: HeldSale, items: PosItem[]) => void
 }
 
 // The carts that were set aside. Shows nothing when there are none.
@@ -33,7 +34,7 @@ export default function PosHeldSales({ sales, locationId, items, customers, tax,
     const [isOpen, setIsOpen] = useState(false)
     const [message, setMessage] = useState('')
     // Sent, but the answer never came. It can be off the list already, so it is kept here until that is known.
-    const [unanswered, setUnanswered] = useState<{ sale: HeldSale, key: string, locationId: number } | null>(null)
+    const [unanswered, setUnanswered] = useState<{ sale: HeldSale, items: PosItem[], key: string, locationId: number } | null>(null)
     const [isPending, startResuming] = useTransition()
     const shown = unanswered ? [unanswered.sale] : sales
     if(shown.length === 0 && !isOpen) return null
@@ -48,7 +49,7 @@ export default function PosHeldSales({ sales, locationId, items, customers, tax,
     }
 
     const handleResume = (sale: HeldSale) => {
-        const request = unanswered ?? { sale, key: crypto.randomUUID(), locationId }
+        const request = unanswered ?? { sale, items: items.filter((item) => sale.lines.some((line) => line.itemId === item.id)), key: crypto.randomUUID(), locationId }
         startResuming(async () => {
             setMessage('')
             try {
@@ -58,7 +59,7 @@ export default function PosHeldSales({ sales, locationId, items, customers, tax,
                     setUnanswered(null)
                     if(result.success){
                         setIsOpen(false)
-                        onResume(request.sale)
+                        onResume(request.sale, request.items)
                     } else {
                         setMessage(result.message)
                     }
@@ -98,7 +99,7 @@ export default function PosHeldSales({ sales, locationId, items, customers, tax,
                         {shown.map((sale) => {
                             const customer = customers.find((customer) => customer.id === sale.customerId)
                             const lines = sale.lines.map((line) => {
-                                const item = items.find((item) => item.id === line.itemId)
+                                const item = (unanswered?.items ?? items).find((item) => item.id === line.itemId)
                                 return { ...line, item, option: item && getSellUnits(item).find((option) => option.unit === line.unit) }
                             })
                             const title = [sale.note, customer?.name].filter(Boolean).join(', ') || 'Walk-in'
