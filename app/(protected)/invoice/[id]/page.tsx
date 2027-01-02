@@ -15,6 +15,7 @@ import { invoiceRoute, toBillAmounts } from '@/app/lib/invoice-options'
 import { hasSeveralLocations } from '@/app/lib/location-options'
 import { selectPaymentOptions } from '@/app/lib/payment-methods'
 import { cashKey } from '@/app/lib/payment-options'
+import { quotationRoute } from '@/app/lib/quotation-options'
 import { returnRoute } from '@/app/lib/return-options'
 import { selectOpenShift } from '@/app/lib/shifts'
 
@@ -23,13 +24,13 @@ async function InvoiceContent({ params }: { params: Promise<{ id: string }> }){
     const { id } = await params
     const invoice = /^[1-9]\d{0,8}$/.test(id) ? await getInvoice(Number(id)) : undefined
     if(!invoice) notFound()
-    const [locations, saleAccess, returnAccess] = await Promise.all([getLocationOptions(), getPageAccess('/sale'), getPageAccess(returnRoute)])
+    const [locations, saleAccess, returnAccess, quotationAccess] = await Promise.all([getLocationOptions(), getPageAccess('/sale'), getPageAccess(returnRoute), getPageAccess(quotationRoute)])
     const [usedKeys, methods, shift, needsShift] = access.canEdit ? await Promise.all([getInvoicePaymentKeys(invoice.id), selectPaymentOptions(db, 'forSales'), selectOpenShift(db, userId), selectNeedsShift(db)]) : [[], [], undefined, false]
     const amounts = toBillAmounts(invoice)
 
     return(
         <div className='flex flex-col gap-4'>
-            <InvoiceDetails invoice={invoice} showLocation={hasSeveralLocations(locations)} canEdit={access.canEdit} canOpenSale={saleAccess !== null} canReturn={returnAccess?.canCreate ?? false}/>
+            <InvoiceDetails invoice={invoice} showLocation={hasSeveralLocations(locations)} canEdit={access.canEdit} canOpenSale={saleAccess !== null} canReturn={returnAccess?.canCreate ?? false} canOpenQuotation={quotationAccess !== null}/>
             <InvoicePayments invoice={invoice} canDelete={access.canDelete} canOpenReturns={returnAccess !== null}/>
             {access.canEdit && billStatus(amounts) !== 'paid' && (
                 <PaymentForm

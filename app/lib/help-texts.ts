@@ -71,6 +71,7 @@ export const helpFlows: HelpFlow[] = [
             { page: '/shift', text: 'A cashier can open a shift with the cash in the drawer, and close it by counting that cash.' },
             { page: '/pos', text: 'The cashier adds the items to the cart, takes the payment and completes the sale. A cart can be put on hold to help someone else first.' },
             { page: '/sale', text: 'Every completed sale is listed here.' },
+            { page: '/quotation', text: 'Has the prices a customer was offered. When they say yes, it becomes an invoice.' },
             { page: '/invoice', text: 'For customers who pay later. Has when they have to pay, what they paid and what is left.' },
             { page: '/return', text: 'Has what customers brought back, and how much money they got back.' },
             { page: '/stock', text: 'What was sold is taken off here by itself, with the type Sold. What goes back in stock has the type Returned.' }
@@ -205,6 +206,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'For Stock Counts, Create is for starting and filling in, Edit for finishing and Delete for removing an open one. Finishing changes the stock.', pages: ['/count'] },
             { text: 'For Supplier Bills, Create is for adding bills, Edit for changing them and adding payments, and Delete for removing bills and payments. Whoever can open it sees what the deliveries cost.', pages: ['/bill'] },
             { text: 'For Invoices, Create is for making them, which also takes the items out of the stock. Edit is for adding payments and changing the due date and the note, and Delete for removing payments. Whoever can create them can change the prices.', pages: ['/invoice'] },
+            { text: 'For Quotations, Create is for making them, Edit for changing them and Delete for deleting them. Making an invoice from one needs Create for Invoices.', pages: ['/quotation'] },
             { text: 'Only their own also works for Expenses. Then someone only sees the expenses they added. The tab Expenses in Reports needs both pages on the role, with All under Records for Expenses.', pages: ['/expense'] },
             { text: 'A role with Purchase Orders or Reports sees what things cost and what you earn, also on Items. Other roles don\'t.' },
             { text: 'The figures on the dashboard go by the role too. Today\'s sales, Best sellers and Stock value need Reports, Open purchase orders needs Purchase Orders, and Bills to pay needs Supplier Bills.' },
@@ -350,7 +352,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'An import only adds new items. A row with a SKU that is already there is skipped, and that item stays as it is.', needs: 'canCreate' },
             { text: 'An import adds all new items or nothing, at most 2,000 at once. The opening stock in a file goes to one location.', needs: 'canCreate' },
             { text: 'Write prices in an import like 1200.50, without a comma or currency sign.', needs: 'canCreate' },
-            { text: 'An item that was bought, sold, moved or corrected can\'t be deleted, because the history needs it. One in a held sale can\'t be deleted until that is resumed or deleted.' },
+            { text: 'An item that was bought, sold, moved or corrected can\'t be deleted, because the history needs it. One in a quotation can\'t be deleted either. One in a held sale can\'t be deleted until that is resumed or deleted.' },
             { text: 'Depending on your role, you see every item or only the ones you added.' }
         ],
         related: ['/stock', '/low-stock', '/pos', '/purchase']
@@ -600,11 +602,36 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         related: ['/pos', '/invoice', '/return', '/customer', '/report']
     },
+    '/quotation': {
+        summary: 'Tells customers what something will cost, before they buy it. It becomes an invoice when they say yes.',
+        usedBy: 'Whoever offers prices to customers',
+        tasks: [
+            { title: 'Make a quotation', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the Customer, and fill in until when the prices count under Valid until.', 'Choose or scan the items and fill in how many. Add item adds another line.', 'Check the Price per unit. It starts with the price of the item, and can be changed for this quotation.', 'Check the Total and press Submit.'] },
+            { title: 'Print a quotation or save it as PDF', steps: ['Open the quotation and press Print quotation.', 'Choose your printer, or choose to save as PDF in the print window of your browser.'] },
+            { title: 'Change a quotation', needs: 'canEdit', steps: ['Open the quotation, change it and press Save.'] },
+            { title: 'Make an invoice when the customer says yes', pages: [['/invoice', 'canCreate']], steps: ['Open the quotation and press Create invoice. The customer, the items, the prices and the note are filled in.', 'Fill in the Due date. Change or remove lines when the customer takes something else.', 'Press Submit. Now the items are taken out of the stock.'] },
+            { title: 'See which ones are still open', steps: ['Choose Open or Expired under Status in the list.'] },
+            { title: 'Delete a quotation', needs: 'canDelete', steps: ['Open the quotation and press Delete.'] }
+        ],
+        notes: [
+            { text: 'A quotation takes nothing out of the stock and keeps nothing aside. It isn\'t a sale, so it isn\'t in the reports.' },
+            { text: 'Open can still become an invoice. Expired is the same, but after the date of Valid until. Invoiced has an invoice.' },
+            { text: 'An expired quotation can still become an invoice for the same prices. The form warns you first.', pages: [['/invoice', 'canCreate']] },
+            { text: 'One quotation becomes one invoice. After that it can\'t be changed or deleted.' },
+            { text: 'The prices of the quotation stay, also when the price of an item changes.' },
+            { text: 'The quotation has the tax of when it was saved last, and an invoice has the tax of when it is made. The form tells you when those differ.', pages: [['/invoice', 'canCreate']] },
+            { text: 'Each item can be in a quotation once, in one unit.', needs: 'canCreate' },
+            { text: 'The details of your business on the paper come from Company Settings.', pages: ['/company'] },
+            { text: 'The list has all quotations without an invoice, and after that the 500 newest invoiced ones.' }
+        ],
+        related: ['/invoice', '/customer', '/item']
+    },
     '/invoice': {
         summary: 'Sales that customers pay later. Each invoice has a due date, what was paid and what is left to pay.',
         usedBy: 'Whoever sells to customers that pay later, and bookkeepers',
         tasks: [
             { title: 'Make an invoice', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the Customer, and check the Invoice date and the Due date.', 'Choose or scan the items and fill in how many. Add item adds another line.', 'Check the Price per unit. It starts with the price of the item, and can be changed for this invoice.', 'Check the Total and press Submit. The items are taken out of the stock right away.'] },
+            { title: 'Make an invoice from a quotation', needs: 'canCreate', pages: ['/quotation'], steps: ['Open the quotation and press Create invoice.', 'Check what is filled in, choose the Due date and press Submit.'] },
             { title: 'Print an invoice or save it as PDF', steps: ['Open the invoice and press Print invoice.', 'Choose your printer, or choose to save as PDF in the print window of your browser.'] },
             { title: 'Add a payment', needs: 'canEdit', steps: ['Open the invoice.', 'Fill in the Amount paid under Add a payment. It starts with everything that is left.', 'Choose the date and the Method, and press Submit.'] },
             { title: 'See who has to pay first', steps: ['Open the list. The invoices that are due first are at the top.', 'Choose Overdue under Status for the ones that are late.'] },
@@ -629,7 +656,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'The invoices are not registered with a tax office, so ask your accountant whether you need something else.' },
             { text: 'The list has all invoices that still have to be paid, and after that the 500 newest other ones.' }
         ],
-        related: ['/customer', '/sale', '/return', '/payment-method']
+        related: ['/quotation', '/customer', '/sale', '/return', '/payment-method']
     },
     '/shift': {
         summary: 'Tells whether the cash in the drawer is right. A shift starts with an amount, and ends with counting.',
@@ -665,8 +692,9 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'A sale doesn\'t need a customer.' },
             { text: 'An invoice needs one. Their address, phone and email are printed on it.', pages: ['/invoice'] },
-            { text: 'A customer with sales or a held sale can\'t be deleted.' }
+            { text: 'A quotation needs one too, with the same details on the paper.', pages: ['/quotation'] },
+            { text: 'A customer with sales, a quotation or a held sale can\'t be deleted.' }
         ],
-        related: ['/pos', '/sale', '/invoice']
+        related: ['/pos', '/sale', '/quotation', '/invoice']
     }
 }

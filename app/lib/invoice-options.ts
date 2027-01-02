@@ -1,6 +1,7 @@
 import { formatCents, toCents } from './amounts'
 import { billStatus, billStatuses, type BillStatus } from './bill-options'
 import type { Receipt } from './receipt-options'
+import type { SaleLineValues } from './sale-line-options'
 
 export const invoiceRoute = '/invoice'
 
@@ -37,10 +38,8 @@ export function splitRefund(total: string, left: string){
     return { refund: formatCents(refund), takenOff: formatCents(totalCents - refund) }
 }
 
-// The unit is empty for the one of the item
-export type InvoiceLineValues = { itemId: string, unit: string, quantity: string, price: string }
-
-export type InvoiceValues = { invoiceKey: string, customerId: string, locationId: string, date: string, dueDate: string, note: string, lines: InvoiceLineValues[] }
+// quotationId is empty when it isn't made from a quotation
+export type InvoiceValues = { invoiceKey: string, customerId: string, locationId: string, date: string, dueDate: string, note: string, lines: SaleLineValues[], quotationId: string }
 
 // What can still be changed later
 export type InvoiceEditValues = { dueDate: string, note: string }

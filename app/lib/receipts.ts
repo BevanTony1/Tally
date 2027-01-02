@@ -4,9 +4,10 @@ import { db } from '@/db/index'
 import { customerTable, locationTable, returnTable, saleTable, userTable } from '@/db/schema'
 import { formatCents, lineCents, toCents } from './amounts'
 import { companyFieldKeys, companyRoute, toCurrency } from './company-options'
-import { getInvoice, getLocationOptions, getPageAccess, getReturn, selectSaleLines, selectSalePayments, verifySession } from './dal'
+import { getInvoice, getLocationOptions, getPageAccess, getQuotation, getReturn, selectSaleLines, selectSalePayments, verifySession } from './dal'
 import type { PrintableInvoice } from './invoice-options'
 import { hasSeveralLocations } from './location-options'
+import type { PrintableQuotation } from './quotation-options'
 import type { Receipt, ReceiptType } from './receipt-options'
 import { returnRoute } from './return-options'
 import { toCashPart } from './sale-options'
@@ -89,5 +90,17 @@ export async function getPrintedInvoice(invoiceId: number): Promise<PrintableInv
         ...await getPaper({ name: invoice.location, address: invoice.locationAddress }),
         id, date, dueDate, note, customer: { name: customer ?? '', address: customerDetails?.address ?? '', phone: customerDetails?.phone ?? '', email: customerDetails?.email ?? '' }, total, taxMode, taxName, taxRate, taxAmount, returned, paid, refunded,
         lines: invoice.lines.map(({ id, name, unit, quantity, price }) => ({ id, name, unit, quantity, price, amount: formatCents(lineCents(quantity, price)!) }))
+    }
+}
+
+// The same for who can open the Quotations page. It isn't from a location, so it has the address of the company.
+export async function getPrintedQuotation(quotationId: number): Promise<PrintableQuotation | undefined> {
+    const quotation = await getQuotation(quotationId)
+    if(!quotation) return undefined
+    const { id, date, validUntil, note, customer, customerDetails, total, taxMode, taxName, taxRate, taxAmount } = quotation
+    const { company, currency } = await getPaper({ name: '', address: '' })
+    return {
+        company, currency, id, date, validUntil, note, customer: { name: customer, address: customerDetails.address, phone: customerDetails.phone, email: customerDetails.email }, total, taxMode, taxName, taxRate, taxAmount,
+        lines: quotation.lines.map(({ id, name, unit, quantity, price }) => ({ id, name, unit, quantity, price, amount: formatCents(lineCents(quantity, price)!) }))
     }
 }
