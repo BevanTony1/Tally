@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAmounts } from './CurrencyProvider'
 import FormCard from './FormCard'
-import FormHeader from './FormHeader'
 import ListError from './ListError'
 import LocationField from './LocationField'
 import PosCart, { changeQuantity, type CartLine } from './PosCart'
 import PosCustomer from './PosCustomer'
+import PosHeldSales from './PosHeldSales'
+import PosHold from './PosHold'
 import PosItems, { type PosItem } from './PosItems'
 import PosPayment from './PosPayment'
 import PosShift from './PosShift'
@@ -17,6 +18,7 @@ import PrintReceiptButton from './PrintReceiptButton'
 import { PosSkeleton } from './Skeletons'
 import { completeSale } from '@/app/actions/sales'
 import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
+import type { HeldSale } from '@/app/lib/held-sale-options'
 import type { PosListData } from '@/app/lib/list-data'
 import { unitWord, type Unit } from '@/app/lib/item-options'
 import { hasSeveralLocations } from '@/app/lib/location-options'
@@ -49,7 +51,7 @@ export default function PosScreen(){
     return <Suspense fallback={<PosSkeleton/>}><Register key={data.userId} {...data}/></Suspense>
 }
 
-function Register({ items: allItems, customers, locations, tax, userId, canOpenSales, canAddCustomer, shift, needsShift, canUseShifts }: PosListData){
+function Register({ items: allItems, customers, locations, tax, userId, canOpenSales, canAddCustomer, shift, needsShift, canUseShifts, heldSales }: PosListData){
     const showAmount = useAmounts()
     // Only there when the page was reloaded or left before the outcome was known
     const [unfinished] = useState(() => readUnfinishedSale(userId))
@@ -102,6 +104,9 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     const isShiftMissing = needsShift && !shift
     const canComplete = location !== undefined && !isShiftMissing && lines.length > 0 && lines.every((line) => line.problem === null) && isPaid && !isPending
 
+    // What is out of stock can wait for the next delivery, but what can't be saved has to be corrected first
+    const canHold = lines.length > 0 && !isLocked && !isCustomerGone && lines.every(({ item, quantity }) => (toThousandths(quantity) ?? BigInt(0)) > BigInt(0) && items.some((other) => other.id === item.id))
+
     const addItem = (item: PosItem, unit?: Unit) => {
         setMessage('')
         const line = cart.find((line) => line.item.id === item.id)
@@ -127,6 +132,21 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
         setReceived('')
         setMethod('cash')
         setMessage('')
+    }
+
+    const handleHeld = () => {
+        clearCart()
+        // Starts the search over too
+        setSaleCount((count) => count + 1)
+    }
+    // From here on it is a sale like any other
+    const resumeSale = (sale: HeldSale, heldItems: PosItem[]) => {
+        clearCart()
+        setCart(sale.lines.flatMap(({ itemId, unit, quantity }) => {
+            const item = heldItems.find((item) => item.id === itemId)
+            return item ? [{ item, unit, quantity }] : []
+        }))
+        setCustomerId(sale.customerId)
     }
 
     const handleComplete = () => {
@@ -201,9 +221,15 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
                 <div inert={isLocked} className='contents'>{location ? <PosItems key={saleCount} items={items} onAdd={addItem} searchRef={searchRef}/> : <div className='hidden @2xl:block'/>}</div>
                 <section aria-label='Cart' inert={isPending} className='@2xl:sticky @2xl:top-4'>
                     <FormCard>
-                        <FormHeader title='New sale'>
-                            <Button type='button' size='sm' variant='ghost' disabled={(cart.length === 0 && customerId === null) || isLocked} onClick={clearCart}>Clear</Button>
-                        </FormHeader>
+                        {/* Not a FormHeader, which has no room for both buttons beside the title here */}
+                        <div className='flex items-center justify-between gap-2'>
+                            <h1 className='font-heading font-medium'>New sale</h1>
+                            <div className='flex gap-2'>
+                                {location && <PosHold cart={canHold ? { locationId: location.id, customerId, lines: cart.map(({ item, unit, quantity }) => ({ itemId: item.id, unit, quantity })) } : null} onHeld={handleHeld} searchRef={searchRef}/>}
+                                <Button type='button' size='sm' variant='ghost' disabled={(cart.length === 0 && customerId === null) || isLocked} onClick={clearCart}>Clear</Button>
+                            </div>
+                        </div>
+                        {location && <PosHeldSales key={location.id} sales={heldSales.filter((sale) => sale.locationId === location.id)} locationId={location.id} items={items} customers={customers} tax={tax} hasCart={cart.length > 0 || customerId !== null} disabled={isLocked} onResume={resumeSale}/>}
                         <div inert={isLocked} className='contents'><PosCart lines={lines} onQuantityChange={setQuantity} onUnitChange={setUnit} onRemove={removeItem}/></div>
                         <dl className='grid gap-1 border-t pt-4 tabular-nums'>
                             {tax.mode === 'added' && (

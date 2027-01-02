@@ -4,12 +4,13 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, heldSaleLineTable, heldSaleTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import type { HeldSale } from './held-sale-options'
 import type { Unit } from './item-options'
 import type { StockByLocation } from './location-options'
 import type { ItemUnit } from './unit-options'
 import { db } from '@/db/index'
-import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { selectTax } from './accounting'
 import { itemBarcodes } from './barcodes'
@@ -706,6 +707,17 @@ export const getLatestCustomerId = cache(async() => {
 export const getPosCustomers = cache(async() => {
     await verifyPageAccess('/pos')
     return db.select({ id: customerTable.id, name: customerTable.name, phone: customerTable.phone }).from(customerTable).orderBy(asc(customerTable.name), asc(customerTable.id))
+})
+
+// The carts that were set aside, the oldest first. One with an item the user can't see is left out, because they couldn't sell it.
+export const getHeldSales = cache(async() => {
+    const { itemFilter } = await verifyPageAccess('/pos')
+    return db.select({
+        id: heldSaleTable.id, locationId: heldSaleTable.locationId, customerId: heldSaleTable.customerId, note: heldSaleTable.note, heldBy: userTable.name, heldAt: heldSaleTable.createdAt,
+        lines: sql<HeldSale['lines']>`(select coalesce(json_agg(json_build_object('itemId', l.item_id, 'unit', l.unit, 'quantity', trim_scale(l.quantity)::text) order by l.position, l.id), '[]'::json) from ${heldSaleLineTable} l where l.held_sale_id = "held_sales"."id")`
+    }).from(heldSaleTable).leftJoin(userTable, eq(heldSaleTable.createdById, userTable.id))
+        .where(and(isNull(heldSaleTable.closedAt), itemFilter && sql`not exists (select 1 from ${heldSaleLineTable} l join ${itemTable} on ${itemTable.id} = l.item_id where l.held_sale_id = "held_sales"."id" and (${itemFilter}) is not true)`))
+        .orderBy(asc(heldSaleTable.id))
 })
 
 // The newest sales, with the names of the items

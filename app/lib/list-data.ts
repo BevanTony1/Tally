@@ -3,9 +3,10 @@ import { db } from '@/db/index'
 import { selectNeedsShift, selectTax } from './accounting'
 import { billRoute } from './bill-options'
 import { hasSeveralLocations } from './location-options'
-import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
+import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getHeldSales, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
+import type { HeldSale } from './held-sale-options'
 import { canShowOnDashboard, isListPage } from './page-routes'
 import { parseReportQuery } from './report-options'
 import { getReport, type getReportOptions } from './reports'
@@ -113,12 +114,13 @@ export async function getPosList(){
     // The access check comes first
     const { userId } = await verifyPageAccess('/pos')
     const items = await getPosItems()
-    const [customers, locations, tax, sales, customerAccess, shift, needsShift, shiftAccess] = await Promise.all([
-        getPosCustomers(), getLocationOptions(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer'), selectOpenShift(db, userId), selectNeedsShift(db), getPageAccess(shiftRoute)
+    const [customers, locations, tax, sales, customerAccess, shift, needsShift, shiftAccess, heldSales] = await Promise.all([
+        getPosCustomers(), getLocationOptions(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer'), selectOpenShift(db, userId), selectNeedsShift(db), getPageAccess(shiftRoute), getHeldSales()
     ])
     return {
         items, customers, locations, tax, userId, canOpenSales: sales !== null, canAddCustomer: customerAccess?.canCreate ?? false,
-        shift: shift ? { id: shift.id, locationId: shift.locationId, openedAt: shift.openedAt.toISOString() } : null, needsShift, canUseShifts: shiftAccess?.canCreate ?? false
+        shift: shift ? { id: shift.id, locationId: shift.locationId, openedAt: shift.openedAt.toISOString() } : null, needsShift, canUseShifts: shiftAccess?.canCreate ?? false,
+        heldSales: heldSales.map(({ heldAt, ...sale }): HeldSale => ({ ...sale, heldAt: heldAt.toISOString() }))
     }
 }
 
