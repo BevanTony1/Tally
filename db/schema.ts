@@ -390,6 +390,42 @@ export const saleLineTable = pgTable('sale_lines', {
     ...timestamps,
 }, (table) => [unique().on(table.saleId, table.itemId), index().on(table.itemId)])
 
+// A cart of the POS that was set aside to help someone else. It never changes, so what a cashier sees of it is what they get back.
+// Resuming or deleting closes it: the lines are deleted, and the location and customer emptied, so it doesn't stop those from being deleted.
+// The row stays, so sending the same hold or resume twice is recognized.
+export const heldSaleTable = pgTable('held_sales', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made by the browser for each hold
+    holdKey: uuid('hold_key').notNull().unique(),
+    // Where it can be resumed
+    locationId: integer('location_id').references(() => locationTable.id),
+    // Empty for a walk-in
+    customerId: integer('customer_id').references(() => customerTable.id),
+    // To recognize whose it is, like "Blue jacket"
+    note: varchar({ length: 100 }).notNull().default(''),
+    // These are empty while it is held. The key is made by the browser that resumes or deletes it.
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closeKey: uuid('close_key'),
+    // The cashier who held it. Empty once that user was deleted.
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [
+    check('held_sales_open_location', sql`${table.closedAt} is not null or ${table.locationId} is not null`),
+    index().on(table.locationId), index().on(table.customerId), index().on(table.createdById)
+])
+
+// Without prices, because the ones of the moment it is resumed count
+export const heldSaleLineTable = pgTable('held_sale_lines', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    heldSaleId: integer('held_sale_id').notNull().references(() => heldSaleTable.id, { onDelete: 'cascade' }),
+    // An item that is in a held sale can't be deleted
+    itemId: integer('item_id').notNull().references(() => itemTable.id),
+    unit: varchar({ length: 50 }).$type<Unit>().notNull(),
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    position: integer().notNull().default(0),
+    ...timestamps,
+}, (table) => [unique().on(table.heldSaleId, table.itemId), index().on(table.itemId)])
+
 // What a customer brought back from a sale at one time. History, like the sale, which stays as it was.
 export const returnTable = pgTable('returns', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),

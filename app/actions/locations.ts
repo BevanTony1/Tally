@@ -82,7 +82,7 @@ export async function deleteLocation(locationId: number): Promise<void> {
         if(isDeleted) await setToast('Location deleted')
     } catch (error) {
         if(!isForeignKeyViolation(error)) throw error
-        problem = 'This location was used, so it can\'t be deleted'
+        problem = 'This location was used or has a held sale, so it can\'t be deleted'
     }
     revalidatePath('/', 'layout')
     if(problem){

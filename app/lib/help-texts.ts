@@ -69,7 +69,7 @@ export const helpFlows: HelpFlow[] = [
         steps: [
             { page: '/item', text: 'Has the price of each item. Items without one can\'t be sold.' },
             { page: '/shift', text: 'A cashier can open a shift with the cash in the drawer, and close it by counting that cash.' },
-            { page: '/pos', text: 'The cashier adds the items to the cart, takes the payment and completes the sale.' },
+            { page: '/pos', text: 'The cashier adds the items to the cart, takes the payment and completes the sale. A cart can be put on hold to help someone else first.' },
             { page: '/sale', text: 'Every completed sale is listed here.' },
             { page: '/return', text: 'Has what customers brought back, and how much money they got back.' },
             { page: '/stock', text: 'What was sold is taken off here by itself, with the type Sold. What goes back in stock has the type Returned.' }
@@ -323,7 +323,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'An import only adds new items. A row with a SKU that is already there is skipped, and that item stays as it is.', needs: 'canCreate' },
             { text: 'An import adds all new items or nothing, at most 2,000 at once. The opening stock in a file goes to one location.', needs: 'canCreate' },
             { text: 'Write prices in an import like 1200.50, without a comma or currency sign.', needs: 'canCreate' },
-            { text: 'An item that was bought, sold, moved or corrected can\'t be deleted, because the history needs it.' },
+            { text: 'An item that was bought, sold, moved or corrected can\'t be deleted, because the history needs it. One in a held sale can\'t be deleted until that is resumed or deleted.' },
             { text: 'Depending on your role, you see every item or only the ones you added.' }
         ],
         related: ['/stock', '/low-stock', '/pos', '/purchase']
@@ -357,7 +357,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         notes: [
             { text: 'With one location, the other pages don\'t ask for it. From two on, they do.' },
-            { text: 'A location that was used can\'t be deleted, and there is always at least one.' }
+            { text: 'A location that was used or has a held sale can\'t be deleted, and there is always at least one.' }
         ],
         related: ['/transfer', '/stock']
     },
@@ -500,10 +500,13 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Print a receipt', steps: ['Press Print receipt in the window that shows the change.', 'Choose the receipt printer and print.', 'Press New sale for the next customer.'] },
             { title: 'Add the customer to a sale', steps: ['Search for them under Customer. Leave it empty for a walk-in.'] },
             { title: 'Add a new customer', pages: [['/customer', 'canCreate']], steps: ['Press the button next to the customer field.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
+            { title: 'Help someone else first', steps: ['Press Hold above the cart.', 'Fill in a Note to recognize whose it is, like the color of their jacket, or leave it empty.', 'Press Hold sale. The cart is empty for the next customer.'] },
+            { title: 'Continue a held sale', steps: ['Press Held sales in the cart. It is only there when something is on hold at this location.', 'Find the sale and press Resume. With something in the cart, hold or clear that first.', 'Take the payment and press Complete sale.'] },
+            { title: 'Remove a held sale', steps: ['Press Held sales, and then Delete at the sale that nobody comes back for.'] },
             { title: 'Start over', steps: ['Press Clear above the cart.'] },
             { title: 'Open your shift', pages: [['/shift', 'canCreate']], steps: ['Press Open shift above the items.', 'Fill in the cash that is in the drawer under Starting amount, and press Open shift.'] },
             { title: 'Put cash in the drawer or take it out', pages: [['/shift', 'canCreate']], steps: ['Press Cash in or out.', 'Choose Taken out or Put in, fill in the Amount and the Reason, and press Save.'] },
-            { title: 'Close your shift', pages: [['/shift', 'canCreate']], steps: ['Finish or clear the sale, and press Close shift.', 'Count the cash, fill it in under Counted cash and press Next.', 'Check the amount and press Close shift. The difference is then shown.'] }
+            { title: 'Close your shift', pages: [['/shift', 'canCreate']], steps: ['Finish, hold or clear the sale, and press Close shift.', 'Count the cash, fill it in under Counted cash and press Next.', 'Check the amount and press Close shift. The difference is then shown.'] }
         ],
         notes: [
             { text: 'A completed sale can\'t be changed, so check the cart first.' },
@@ -514,7 +517,11 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Items without a price or without enough stock can\'t be sold.' },
             { text: 'A sale has each item in one unit. For a box and some loose pieces, make two sales or sell it all by the piece. Scanning the other one shows a message and adds nothing.' },
             { text: 'If the connection is lost, press Try again. The sale is never made twice.' },
-            { text: 'Reloading the page empties the cart. A sale that got no answer stays, so you can still press Try again.' }
+            { text: 'A held sale keeps the items, the customer and the note. It has the prices of the moment you resume it, and the payment is filled in then.' },
+            { text: 'Items on hold are not reserved, so someone else can buy them. The cart shows it when there isn\'t enough left.' },
+            { text: 'Everyone who sells at the same location sees its held sales, and can resume or delete them. A sale with items your role can\'t see is left out.' },
+            { text: 'Held sales stay until someone resumes or deletes them, also after closing a shift.' },
+            { text: 'Reloading the page empties the cart, also when it was resumed. Hold it first to keep it. A sale that got no answer stays, so you can still press Try again.' }
         ],
         related: ['/sale', '/return', '/shift', '/customer', '/item']
     },
@@ -568,7 +575,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         notes: [
             { text: 'A sale doesn\'t need a customer.' },
-            { text: 'A customer with sales can\'t be deleted.' }
+            { text: 'A customer with sales or a held sale can\'t be deleted.' }
         ],
         related: ['/pos', '/sale']
     }

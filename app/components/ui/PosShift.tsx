@@ -41,7 +41,7 @@ export default function PosShift({ shift, isNeeded, canUse, location, showLocati
                 <>
                     <CashDialog shiftId={shift.id}/>
                     {/* It is another page, and the cart doesn't come along */}
-                    {hasCart ? <Button type='button' size='sm' variant='outline' disabled title='Finish or clear the sale first'>Close shift</Button>
+                    {hasCart ? <Button type='button' size='sm' variant='outline' disabled title='Finish, hold or clear the sale first'>Close shift</Button>
                         : <Button size='sm' variant='outline' nativeButton={false} render={<Link href={`${shiftRoute}/${shift.id}`}/>}>Close shift</Button>}
                 </>
             )}

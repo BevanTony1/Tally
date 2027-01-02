@@ -71,7 +71,7 @@ export async function deleteCustomer(customerId: number): Promise<void> {
         if(!isForeignKeyViolation(error)) throw error
         // Stays on the customer
         revalidatePath('/', 'layout')
-        await setToast('This customer has sales, so they can\'t be deleted')
+        await setToast('This customer has sales or a held sale, so they can\'t be deleted')
         return
     }
     revalidatePath('/', 'layout')
