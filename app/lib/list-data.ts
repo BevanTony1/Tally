@@ -4,7 +4,7 @@ import { selectNeedsShift, selectTax } from './accounting'
 import { billRoute } from './bill-options'
 import { canManageCategories, expenseRoute } from './expense-options'
 import { hasSeveralLocations } from './location-options'
-import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getExpenseCategories, getExpenses, getFields, getHeldSales, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPaymentMethods, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
+import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getExpenseCategories, getExpenses, getFields, getHeldSales, getInvoices, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPaymentMethods, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import type { HeldSale } from './held-sale-options'
@@ -142,6 +142,11 @@ export async function getSaleList(){
     return { sales: sales.slice(0, historyLimit), hasOlder: sales.length > historyLimit, showLocation }
 }
 
+export async function getInvoiceList(){
+    const [{ open, settled }, showLocation, { userId }] = await Promise.all([getInvoices(historyLimit + 1), getShowLocation(), verifySession()])
+    return { userId, invoices: [...open, ...settled.slice(0, historyLimit)], hasMore: settled.length > historyLimit, showLocation }
+}
+
 export async function getReturnList(){
     const [returns, showLocation] = await Promise.all([getReturns(historyLimit + 1), getShowLocation()])
     return { returns: returns.slice(0, historyLimit), hasOlder: returns.length > historyLimit, showLocation }
@@ -214,6 +219,7 @@ export type ExpenseListData = Awaited<ReturnType<typeof getExpenseList>>
 export type CustomerListData = Awaited<ReturnType<typeof getCustomerList>>
 export type PosListData = Awaited<ReturnType<typeof getPosList>>
 export type SaleListData = Awaited<ReturnType<typeof getSaleList>>
+export type InvoiceListData = Awaited<ReturnType<typeof getInvoiceList>>
 export type ReturnListData = Awaited<ReturnType<typeof getReturnList>>
 export type CountListData = Awaited<ReturnType<typeof getCountList>>
 export type CountSheetData = NonNullable<Awaited<ReturnType<typeof getCountSheet>>>

@@ -27,13 +27,15 @@ export type Receipt = {
     cashier: string | null
     customer: string | null
     lines: { id: number, name: string, unit: Unit, quantity: string, price: string, amount: string }[]
-    // What was paid, or paid back
+    // What was sold or came back
     total: string
+    // The part of a return that was still to be paid on an invoice, so only the rest was given back. Null when there was none.
+    takenOff: string | null
     taxMode: TaxMode
     taxName: string
     taxRate: string
     taxAmount: string
-    // By the name of the method. A return has one.
+    // By the name of the method. A return has one, or none when nothing was given back.
     payments: { name: string, amount: string }[]
     // Only for a sale with cash
     cash: CashPart | null

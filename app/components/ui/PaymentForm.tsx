@@ -9,7 +9,7 @@ import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import MethodField from './MethodField'
 import type { PaymentFormState, PaymentValues } from '@/app/actions/bills'
-import { startMethod, type PaymentOption } from '@/app/lib/payment-options'
+import { cashKey, startMethod, type PaymentOption } from '@/app/lib/payment-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { useFormRound } from '@/hooks/use-form-round'
 import { clearLists } from '@/hooks/use-list'
@@ -23,6 +23,13 @@ type PaymentFormProps = {
     // Usually all of it is paid at once
     left: string
     methods: PaymentOption[]
+    // What the form starts with, when that isn't the usual one for paying someone
+    firstMethod?: string
+    description?: string
+    // Only when cash counts for the drawer of a shift: the open one of the user, or null without one
+    shiftId?: number | null
+    // Cash is refused without an open shift then
+    needsShift?: boolean
 }
 
 type NewPaymentFormProps = PaymentFormProps & {
@@ -39,11 +46,11 @@ export default function NewPaymentForm({ paymentKey, usedKeys, ...props }: NewPa
     return <PaymentForm key={round} paymentKey={key} {...props}/>
 }
 
-function PaymentForm({ action: saveAction, paymentKey, left, methods }: PaymentFormProps){
+function PaymentForm({ action: saveAction, paymentKey, left, methods, firstMethod, description = 'Records that you paid the supplier. The app doesn\'t send any money.', shiftId, needsShift }: PaymentFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
     const { value, change } = useFormHistory<Draft>({
-        saved: { paymentKey, date: '', amount: null, method: startMethod(methods), note: '' },
+        saved: { paymentKey, date: '', amount: null, method: firstMethod ?? startMethod(methods), note: '' },
         // Without JavaScript the page reloads, so what was typed comes back from the server
         initial: data && !data.success ? data.inputs : undefined
     })
@@ -53,8 +60,10 @@ function PaymentForm({ action: saveAction, paymentKey, left, methods }: PaymentF
     return(
         <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             <input type='hidden' name='paymentKey' value={value.paymentKey}/>
+            {/* What the screen says, so the server can check that it still applies */}
+            {shiftId !== undefined && <input type='hidden' name='shiftId' value={shiftId ?? ''}/>}
             <FormCard>
-                <FormHeader level={2} title='Add a payment' description='Records that you paid the supplier. The app doesn&apos;t send any money.'>
+                <FormHeader level={2} title='Add a payment' description={description}>
                     <Button type='submit' disabled={isPending}>{isPending ? 'Submitting...' : 'Submit'}</Button>
                 </FormHeader>
                 {data?.message && <p role='alert' className='text-red-500 text-sm'>{data.message}</p>}
@@ -65,7 +74,10 @@ function PaymentForm({ action: saveAction, paymentKey, left, methods }: PaymentF
                         <DatePicker id='payment-date' name='date' labelId='payment-date-label' value={value.date || today || ''} onChange={(date) => change({ date })}/>
                         {errorText('date')}
                     </div>
-                    <MethodField id='payment-method' name='method' methods={methods} value={value.method} onChange={(method) => change({ method })}>{errorText('method')}</MethodField>
+                    <MethodField id='payment-method' name='method' methods={methods} value={value.method} onChange={(method) => change({ method })}>
+                        {shiftId !== undefined && value.method === cashKey && <p className='text-sm text-muted-foreground'>{shiftId !== null ? `The cash counts for your shift #${shiftId}.` : needsShift ? 'Open a shift before you take cash.' : 'You have no open shift, so the cash isn\'t counted in one.'}</p>}
+                        {errorText('method')}
+                    </MethodField>
                     <div className='grid content-start gap-2'>
                         <Label htmlFor='payment-note'>Note</Label>
                         <Input id='payment-note' name='note' type='text' placeholder='Like the number of the check' value={value.note} onChange={(event) => change({ note: event.target.value }, 'note')} autoComplete='off' maxLength={255}/>

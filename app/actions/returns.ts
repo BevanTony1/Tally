@@ -8,7 +8,9 @@ import { db } from '@/db/index'
 import { paymentMethodTable, returnLineTable, returnTable, saleTable } from '@/db/schema'
 import { formatAmount, toCents, toThousandths } from '@/app/lib/amounts'
 import { getCompany } from '@/app/lib/company'
-import { selectSaleLines, selectSalePayments, verifyPageAccess } from '@/app/lib/dal'
+import { selectPaidParts, selectSaleLines, verifyPageAccess } from '@/app/lib/dal'
+import { splitRefund } from '@/app/lib/invoice-options'
+import { selectInvoiceOfSale } from '@/app/lib/invoices'
 import { locationIdSchema } from '@/app/lib/location-options'
 import { findLocation } from '@/app/lib/locations'
 import { lockPaymentMethods } from '@/app/lib/payment-methods'
@@ -69,7 +71,7 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
 
     const { returnKey, saleId, locationId, refundMethod, note, quantities } = parsedData.data
     const { currency } = await getCompany()
-    let result: { id: number, total: string, method: PaymentOption } | { problem: string }
+    let result: { id: number, total: string, refundAmount: string | null, method: PaymentOption } | { problem: string }
     try {
         result = await db.transaction(async (tx): Promise<typeof result> => {
             // Locked, so two people can't return the same things
@@ -77,7 +79,7 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
             if(!sale) return { problem: 'This sale no longer exists' }
 
             // The same form can arrive twice, when the answer to the first one got lost
-            const [earlier] = await tx.select({ id: returnTable.id, total: returnTable.total, method: { key: paymentMethodTable.key, name: paymentMethodTable.name }, saleId: returnTable.saleId, createdById: returnTable.createdById }).from(returnTable)
+            const [earlier] = await tx.select({ id: returnTable.id, total: returnTable.total, refundAmount: returnTable.refundAmount, method: { key: paymentMethodTable.key, name: paymentMethodTable.name }, saleId: returnTable.saleId, createdById: returnTable.createdById }).from(returnTable)
                 .innerJoin(paymentMethodTable, eq(returnTable.refundMethod, paymentMethodTable.key)).where(eq(returnTable.returnKey, returnKey)).limit(1)
             if(earlier) return earlier.saleId === saleId && earlier.createdById === userId ? earlier : { problem: 'Could not save. Open the sale again.' }
 
@@ -99,22 +101,30 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
             // Nobody gives back something else than the screen said. Without JavaScript it couldn't say so before.
             if(toCents(getText('total')) !== toCents(total)) return { problem: `The refund is ${formatAmount(total, currency)}. Check it, and press Submit again.` }
 
+            // What is left to pay on an invoice goes down first. The sale is locked, so no payment comes in between.
+            const invoice = await selectInvoiceOfSale(tx, saleId)
+            const refundAmount = invoice ? splitRefund(total, invoice.left).refund : null
+            if(refundAmount !== null && toCents(getText('refund')) !== toCents(refundAmount)) return { problem: `A payment of this invoice was changed meanwhile. ${formatAmount(refundAmount, currency)} has to be given back. Check it, and press Submit again.` }
+            // Without money the method means nothing, and it doesn't count for a shift
+            const hasRefund = refundAmount === null || toCents(refundAmount) !== BigInt(0)
+            const usedMethod = hasRefund ? refundMethod : cashKey
+
             // What the sale was paid with can always be used to pay it back
-            const methods = await lockPaymentMethods(tx, 'forSales', [refundMethod], (await selectSalePayments(tx, saleId)).map(({ method }) => method))
+            const methods = await lockPaymentMethods(tx, 'forSales', [usedMethod], [cashKey, ...(await selectPaidParts(tx, saleId)).map(({ method }) => method)])
             if(!methods) return { problem: methodGoneMessage }
 
             // Locked, so it can't be closed until this is saved
-            const shift = await selectOpenShift(tx, userId, true)
+            const shift = hasRefund ? await selectOpenShift(tx, userId, true) : undefined
             // The form said whether the cash counts for a drawer. One from before there were shifts didn't.
-            if(refundMethod === cashKey && formData.has('shiftId') && getText('shiftId') !== String(shift?.id ?? '')) return { problem: shiftChangedMessage }
+            if(hasRefund && usedMethod === cashKey && formData.has('shiftId') && getText('shiftId') !== String(shift?.id ?? '')) return { problem: shiftChangedMessage }
 
             const location = await findLocation(tx, locationId)
-            const [{ id }] = await tx.insert(returnTable).values({ returnKey, saleId, locationId: location.id, date, refundMethod, total, taxAmount, note, shiftId: shift?.locationId === location.id ? shift.id : null, createdById: userId }).returning({ id: returnTable.id })
+            const [{ id }] = await tx.insert(returnTable).values({ returnKey, saleId, locationId: location.id, date, refundMethod: usedMethod, total, refundAmount, taxAmount, note, shiftId: shift?.locationId === location.id ? shift.id : null, createdById: userId }).returning({ id: returnTable.id })
             await tx.insert(returnLineTable).values(checked.map(({ line, quantity, isRestocked }) => ({ returnId: id, saleLineId: line.id, quantity, amount: lineAmounts[line.id], isRestocked })))
             await addStockEntries(tx, checked.filter(({ isRestocked }) => isRestocked).map(({ line, quantity }) => ({
                 itemId: line.itemId, locationId: location.id, type: 'return' as const, quantity: toOwnQuantity(quantity, line.unitSize)!, date, reason: `Return #${id} of sale #${saleId}`, returnId: id, createdById: userId
             })))
-            return { id, total, method: methods[0] }
+            return { id, total, refundAmount, method: methods[0] }
         })
     } catch (error) {
         if(!(error instanceof StockError)) throw error
@@ -125,6 +135,7 @@ export async function createReturn(prevState: ReturnFormState, formData: FormDat
     revalidatePath('/', 'layout')
     if('problem' in result) return { message: result.problem, inputs }
     // What was saved, which isn't what was sent now when the form arrived twice
-    await setToast(`Give back ${formatAmount(result.total, currency)} ${refundWords(result.method)}`)
+    const refunded = result.refundAmount ?? result.total
+    await setToast(result.refundAmount !== null && toCents(refunded) === BigInt(0) ? `${formatAmount(result.total, currency)} taken off the invoice` : `Give back ${formatAmount(refunded, currency)} ${refundWords(result.method)}`)
     redirect(`${returnRoute}/${result.id}`)
 }

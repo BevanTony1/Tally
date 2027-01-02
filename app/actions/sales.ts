@@ -1,24 +1,23 @@
 'use server'
 
 import * as z from 'zod'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db/index'
-import { customerTable, itemTable, itemUnitTable, saleLineTable, salePaymentTable, saleTable } from '@/db/schema'
-import { selectNeedsShift, selectTax } from '@/app/lib/accounting'
-import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
+import { saleLineTable, salePaymentTable, saleTable } from '@/db/schema'
+import { selectNeedsShift } from '@/app/lib/accounting'
+import { formatCents, toCents, toThousandths } from '@/app/lib/amounts'
 import { selectSalePayments, verifyPageAccess } from '@/app/lib/dal'
 import { unitNames } from '@/app/lib/item-options'
 import { findLocation } from '@/app/lib/locations'
 import { lockPaymentMethods } from '@/app/lib/payment-methods'
 import { methodGoneMessage, paymentProblems, settlePayments } from '@/app/lib/payment-options'
 import { customerGoneMessage, toCashPart, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
+import { insertSale, lockCustomer, prepareSale, SaleError, saleChangedMessage } from '@/app/lib/sales'
 import { shiftChangedMessage } from '@/app/lib/shift-options'
 import { selectOpenShift } from '@/app/lib/shifts'
-import { addStockEntries, StockError } from '@/app/lib/stock'
+import { StockError } from '@/app/lib/stock'
 import { pastDateSchema, quantitySchema } from '@/app/lib/stock-schemas'
-import { addTax } from '@/app/lib/tax-options'
-import { inexactMessage, ownSize, toOwnQuantity } from '@/app/lib/unit-options'
 
 const amountSchema = z.string().regex(/^\d{1,27}(\.\d{1,2})?$/)
 
@@ -40,17 +39,12 @@ const checkoutSchema = z.object({
 
 export type SaleResult = { success: true, sale: CompletedSale } | { success: false, message: string, isOtherCashier?: boolean, isCustomerGone?: boolean }
 
-// Thrown to undo everything, with words for the cashier
-class SaleError extends Error {}
-
 // For a checkout of someone else who used this browser before. It may be sold already, so this doesn't say.
 const otherCashierResult: SaleResult = { success: false, message: 'This sale is from another cashier. Only they can finish it.', isOtherCashier: true }
 
 class OtherCashierError extends Error {}
 
 class CustomerGoneError extends Error {}
-
-const changedMessage = 'A price, the tax or an item was changed meanwhile. Check the new total and try again.'
 
 export async function completeSale(checkout: Checkout): Promise<SaleResult> {
     const { userId, itemFilter } = await verifyPageAccess('/pos')
@@ -93,32 +87,12 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
             const location = await findLocation(tx, locationId)
             // The money goes in the drawer of the shift
             if(shift && shift.locationId !== location.id) throw new SaleError(`Shift #${shift.id} is at another location. Close it before you sell here.`)
-            if(customerId !== null){
-                // Locked, so they can't be deleted until this is saved
-                const [customer] = await tx.select({ id: customerTable.id }).from(customerTable).where(eq(customerTable.id, customerId)).for('key share')
-                if(!customer) throw new CustomerGoneError()
-            }
+            if(customerId !== null && !await lockCustomer(tx, customerId)) throw new CustomerGoneError()
 
-            // Locked in the same order as addStockEntries does, so prices and stock stay the same until this is saved
-            const items = await tx.select({ id: itemTable.id, name: itemTable.name, unit: itemTable.unit, price: itemTable.price, cost: itemTable.cost, hasStock: itemTable.hasStock }).from(itemTable)
-                .where(and(inArray(itemTable.id, lines.map((line) => line.itemId)), itemFilter)).orderBy(asc(itemTable.id)).for('update')
-            // These only change together with their item, which is locked
-            const itemUnits = await tx.select().from(itemUnitTable).where(inArray(itemUnitTable.itemId, lines.map((line) => line.itemId)))
-            const sold = lines.map((line) => {
-                const item = items.find((item) => item.id === line.itemId)
-                const option = !item || line.unit === undefined || line.unit === item.unit ? item && { unit: item.unit, size: ownSize, price: item.price } : itemUnits.find((other) => other.itemId === item.id && other.unit === line.unit)
-                if(!item || !option || option.price === null || toCents(option.price) !== toCents(line.price)) throw new SaleError(changedMessage)
-                // A box that holds more or less than the cashier saw takes something else from the stock, also for the same price
-                if(line.size !== undefined && toThousandths(option.size) !== toThousandths(line.size)) throw new SaleError(changedMessage)
-                const ownQuantity = toOwnQuantity(line.quantity, option.size)
-                if(ownQuantity === null) throw new SaleError(`${item.name}: ${inexactMessage(line.quantity, option.unit, item.unit)}`)
-                return { ...item, unit: option.unit, unitSize: option.size, price: option.price, quantity: line.quantity, ownQuantity, cents: lineCents(line.quantity, option.price)! }
-            })
-
-            const tax = await selectTax(tx)
-            const { total, taxAmount } = addTax(sold.reduce((sum, line) => sum + line.cents, BigInt(0)), tax)
+            const prepared = await prepareSale(tx, { lines, itemFilter, canSetPrice: false })
+            const { total, taxAmount } = prepared
             // The customer never pays something else than the screen said
-            if(total !== toCents(shown.total) || taxAmount !== toCents(shown.taxAmount)) throw new SaleError(changedMessage)
+            if(total !== toCents(shown.total) || taxAmount !== toCents(shown.taxAmount)) throw new SaleError(saleChangedMessage)
 
             const settled = settlePayments(total, payments)
             if(settled.problem !== null) throw new SaleError(paymentProblems[settled.problem])
@@ -127,16 +101,8 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
             const paid = settled.parts.map(({ method, cents }) => ({ method, name: methods.find(({ key }) => key === method)!.name, amount: formatCents(cents) }))
             const amounts = { total: formatCents(total), received: formatCents(settled.received) }
 
-            const [{ id }] = await tx.insert(saleTable).values({
-                checkoutKey: key, locationId: location.id, customerId, date, ...amounts, taxMode: tax.mode, taxName: tax.name, taxRate: tax.rate, taxAmount: formatCents(taxAmount),
-                shiftId: shift?.id, createdById: userId
-            }).returning({ id: saleTable.id })
-            await tx.insert(saleLineTable).values(sold.map((line, position) => ({ saleId: id, itemId: line.id, name: line.name, unit: line.unit, unitSize: line.unitSize, price: line.price, cost: line.hasStock ? null : line.cost, quantity: line.quantity, position })))
+            const id = await insertSale(tx, prepared, { checkoutKey: key, locationId: location.id, customerId, date, received: amounts.received, shiftId: shift?.id, createdById: userId })
             await tx.insert(salePaymentTable).values(paid.map(({ method, amount }, position) => ({ saleId: id, method, amount, position })))
-            // Services can be sold too, but have no stock
-            await addStockEntries(tx, sold.filter((line) => line.hasStock).map((line) => ({
-                itemId: line.id, locationId: location.id, type: 'sale' as const, quantity: `-${line.ownQuantity}`, date, reason: `Sale #${id}`, saleId: id, createdById: userId
-            })))
             return { id, total: amounts.total, payments: paid, cash: toCashPart(amounts, paid), isEarlier: false }
         })
         // No toast and no redirect: the POS shows the change, and stays open for the next customer

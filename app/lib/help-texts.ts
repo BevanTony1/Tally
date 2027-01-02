@@ -71,6 +71,7 @@ export const helpFlows: HelpFlow[] = [
             { page: '/shift', text: 'A cashier can open a shift with the cash in the drawer, and close it by counting that cash.' },
             { page: '/pos', text: 'The cashier adds the items to the cart, takes the payment and completes the sale. A cart can be put on hold to help someone else first.' },
             { page: '/sale', text: 'Every completed sale is listed here.' },
+            { page: '/invoice', text: 'For customers who pay later. Has when they have to pay, what they paid and what is left.' },
             { page: '/return', text: 'Has what customers brought back, and how much money they got back.' },
             { page: '/stock', text: 'What was sold is taken off here by itself, with the type Sold. What goes back in stock has the type Returned.' }
         ]
@@ -203,6 +204,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.', pages: ['/shift'] },
             { text: 'For Stock Counts, Create is for starting and filling in, Edit for finishing and Delete for removing an open one. Finishing changes the stock.', pages: ['/count'] },
             { text: 'For Supplier Bills, Create is for adding bills, Edit for changing them and adding payments, and Delete for removing bills and payments. Whoever can open it sees what the deliveries cost.', pages: ['/bill'] },
+            { text: 'For Invoices, Create is for making them, which also takes the items out of the stock. Edit is for adding payments and changing the due date and the note, and Delete for removing payments. Whoever can create them can change the prices.', pages: ['/invoice'] },
             { text: 'Only their own also works for Expenses. Then someone only sees the expenses they added. The tab Expenses in Reports needs both pages on the role, with All under Records for Expenses.', pages: ['/expense'] },
             { text: 'A role with Purchase Orders or Reports sees what things cost and what you earn, also on Items. Other roles don\'t.' },
             { text: 'The figures on the dashboard go by the role too. Today\'s sales, Best sellers and Stock value need Reports, Open purchase orders needs Purchase Orders, and Bills to pay needs Supplier Bills.' },
@@ -254,6 +256,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'Everyone who is signed in sees the name, the logo and the currency. The other details are only on this page and on receipts, so whoever can print those sees them too.' },
             { text: 'Receipts always have the details as they are now, also when an older sale is printed again.' },
+            { text: 'Invoices have these details too, but not the Receipt text.', pages: ['/invoice'] },
             { text: 'With more than one location, a receipt has the name of the location, and its address when that is filled in.', pages: ['/location'] },
             { text: 'The receipts are for a printer with paper of 80 mm. They are not registered with a tax office, so ask your accountant whether you need something else.' },
             { text: 'Currency can only be changed as long as there are no items with a price, purchase orders, sales, shifts or expenses. Amounts are never converted.' },
@@ -273,6 +276,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         notes: [
             { text: 'The refund is what the customer paid, with the price and the tax of that sale. It can\'t be typed.' },
+            { text: 'For an invoice, what came back is taken off what is left to pay first. Only what the customer paid too much is given back.', pages: ['/invoice'] },
             { text: 'Never more can come back than was sold. A sale can be returned in parts.' },
             { text: 'What comes back is counted in the unit it was sold in. Half a box is 0.5.' },
             { text: 'When only a part of the same item is damaged, make two returns: one with Back in stock and one without.', needs: 'canCreate' },
@@ -308,6 +312,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Filling in or correcting a cost also changes the profit of earlier sales.' },
             { text: 'The profit on sales is without tax, and expenses are what was paid, with tax. Sales without a known cost are not in the profit. The tab Expenses then shows how much that is.', pages: ['/expense'] },
             { text: 'Profit on sales and Left after expenses are hidden when you choose a category, or when your role only sees its own items.', pages: ['/expense'] },
+            { text: 'Invoices count as sales on their invoice date, also while they aren\'t paid.', pages: ['/invoice'] },
             { text: 'The value at price always uses today\'s price.' },
             { text: 'The screen shows at most 500 rows. The totals and the export have all of them.' },
             { text: 'The filters are in the address, so you can bookmark a report.' },
@@ -586,13 +591,45 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         notes: [
             { text: 'Sales can\'t be changed or deleted.' },
+            { text: 'A sale on an invoice has the number of that invoice under Payment. What was paid for it is on the Invoices page, where it can be printed too.', pages: ['/invoice'] },
             { text: 'Partly returned and Returned tell that something came back. The sale itself keeps its total, and shows for each item what came back and what is left.' },
             { text: 'Each sale keeps the prices and the tax of that moment.' },
             { text: 'A receipt shows the sale as it was, also after something came back. The return has a receipt of its own.', pages: ['/return'] },
             { text: 'The list shows the newest 500 sales.' },
             { text: 'Use Reports for older ones, added up.', pages: ['/report'] }
         ],
-        related: ['/pos', '/return', '/customer', '/report']
+        related: ['/pos', '/invoice', '/return', '/customer', '/report']
+    },
+    '/invoice': {
+        summary: 'Sales that customers pay later. Each invoice has a due date, what was paid and what is left to pay.',
+        usedBy: 'Whoever sells to customers that pay later, and bookkeepers',
+        tasks: [
+            { title: 'Make an invoice', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the Customer, and check the Invoice date and the Due date.', 'Choose or scan the items and fill in how many. Add item adds another line.', 'Check the Price per unit. It starts with the price of the item, and can be changed for this invoice.', 'Check the Total and press Submit. The items are taken out of the stock right away.'] },
+            { title: 'Print an invoice or save it as PDF', steps: ['Open the invoice and press Print invoice.', 'Choose your printer, or choose to save as PDF in the print window of your browser.'] },
+            { title: 'Add a payment', needs: 'canEdit', steps: ['Open the invoice.', 'Fill in the Amount paid under Add a payment. It starts with everything that is left.', 'Choose the date and the Method, and press Submit.'] },
+            { title: 'See who has to pay first', steps: ['Open the list. The invoices that are due first are at the top.', 'Choose Overdue under Status for the ones that are late.'] },
+            { title: 'Change the due date or the note', needs: 'canEdit', steps: ['Open the invoice, change it under Due date and note, and press Save.'] },
+            { title: 'Take something back, or correct a mistake', pages: [['/return', 'canCreate']], steps: ['Open the invoice and press Return items.', 'Fill in what came back and press Submit. It is taken off what is left to pay first, and only what was paid too much is given back.'] },
+            { title: 'Remove a payment that was a mistake', needs: 'canDelete', steps: ['Open the invoice and press Remove next to the payment.'] }
+        ],
+        notes: [
+            { text: 'An invoice counts as a sale on its invoice date, also while it isn\'t paid. It is in Sales too.', pages: ['/sale'] },
+            { text: 'Reports count an invoice on its invoice date, also while it isn\'t paid.', pages: ['/report'] },
+            { text: 'What was sold on an invoice can\'t be changed, and an invoice can\'t be deleted.' },
+            { text: 'An invoice is overdue from the day after its due date, until all of it is paid. The date is red then.' },
+            { text: 'Returned tells that everything came back, so there is nothing to pay.' },
+            { text: 'You can\'t add more than what is left to pay. The app only records payments.', needs: 'canEdit' },
+            { text: 'A cash payment counts for your open shift. The form says which one it is. When a shift is needed to sell, it is needed to take cash for an invoice too.', needs: 'canEdit' },
+            { text: 'A payment can\'t be removed once its shift was closed, or when its money was given back with a return.', needs: 'canDelete' },
+            { text: 'The tax comes from Accounting Settings. Each invoice keeps the tax it was made with.', pages: ['/accounting'] },
+            { text: 'An item without a price can be sold here by typing one. Other units of an item need a price of their own.', needs: 'canCreate' },
+            { text: 'With more than one location, you choose where the items are taken from.', needs: 'canCreate' },
+            { text: 'The details of your business on the paper come from Company Settings.', pages: ['/company'] },
+            { text: 'The address, phone and email of the customer are printed when they are filled in on the Customers page.', pages: ['/customer'] },
+            { text: 'The invoices are not registered with a tax office, so ask your accountant whether you need something else.' },
+            { text: 'The list has all invoices that still have to be paid, and after that the 500 newest other ones.' }
+        ],
+        related: ['/customer', '/sale', '/return', '/payment-method']
     },
     '/shift': {
         summary: 'Tells whether the cash in the drawer is right. A shift starts with an amount, and ends with counting.',
@@ -605,7 +642,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Look up a shift', steps: ['Search by number, cashier, date or difference.', 'Open it to see how the expected amount is made up.'] }
         ],
         notes: [
-            { text: 'Expected is the starting amount, with cash sales and cash put in added, and cash refunds and cash taken out subtracted.' },
+            { text: 'Expected is the starting amount, with cash sales, cash for invoices and cash put in added, and cash refunds and cash taken out subtracted.' },
             { text: 'An expense that was paid with cash from the drawer isn\'t taken off by itself. Add it with Cash in or out.', needs: 'canCreate', pages: ['/expense'] },
             { text: 'Short means there was less cash than expected, and over means there was more.' },
             { text: 'Only cash counts for the drawer. Of a split payment that is the cash part. A closed shift shows the other payment methods separately.' },
@@ -627,8 +664,9 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         notes: [
             { text: 'A sale doesn\'t need a customer.' },
+            { text: 'An invoice needs one. Their address, phone and email are printed on it.', pages: ['/invoice'] },
             { text: 'A customer with sales or a held sale can\'t be deleted.' }
         ],
-        related: ['/pos', '/sale']
+        related: ['/pos', '/sale', '/invoice']
     }
 }

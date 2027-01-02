@@ -1,4 +1,4 @@
-import { formatCents, formatThousandths, lineCents, toThousandths } from './amounts'
+import { formatCents, formatThousandths, lineCents, toCents, toThousandths } from './amounts'
 import type { Unit } from './item-options'
 import { cashKey, type PaymentOption } from './payment-options'
 import { addTax, type Tax } from './tax-options'
@@ -16,6 +16,9 @@ export type ReturnState = keyof typeof returnStates
 
 // How the customer gets the money, after "Give back ₱50.00"
 export const refundWords = ({ key, name }: PaymentOption) => key === cashKey ? 'in cash' : `by ${name}`
+
+// How a saved return was paid back. Nothing was when all of it was still to be paid on an invoice.
+export const refundedByText = ({ refundedBy, refunded, total }: { refundedBy: string, refunded: string, total: string }) => toCents(refunded) === BigInt(0) && toCents(total) !== BigInt(0) ? 'Taken off the invoice' : refundedBy
 
 // A line of a sale, with what came back before
 export type ReturnableLine = { id: number, itemId: number, name: string, unit: Unit, price: string, quantity: string, returned: string, remaining: string, canRestock: boolean }

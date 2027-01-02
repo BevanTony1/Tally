@@ -21,8 +21,8 @@ type ShiftDetailsProps = {
         // Empty while it is open
         expected: string | null, counted: string | null, difference: string | null
         totals: {
-            saleCount: number, cashSales: string, cashRefunds: string, cashIn: string, cashOut: string
-            // By payment method, without cash
+            saleCount: number, cashSales: string, cashInvoices: string, cashRefunds: string, cashIn: string, cashOut: string
+            // By payment method, without cash. What was paid on invoices is in the sales.
             others: { key: string, name: string, sales: string, refunds: string }[]
         } | null
         movements: { id: number, amount: string, reason: string, createdAt: string, createdBy: string | null }[]
@@ -53,6 +53,7 @@ export default function ShiftDetails({ shift, showLocation, showNote }: ShiftDet
                     <Amounts rows={[
                         { label: 'Starting amount', text: showAmount(shift.startingAmount) },
                         { label: 'Cash sales', text: `+ ${showAmount(totals.cashSales)}` },
+                        ...(Number(totals.cashInvoices) > 0 ? [{ label: 'Cash for invoices', text: `+ ${showAmount(totals.cashInvoices)}` }] : []),
                         { label: 'Cash refunds', text: `- ${showAmount(totals.cashRefunds)}` },
                         { label: 'Cash put in', text: `+ ${showAmount(totals.cashIn)}` },
                         { label: 'Cash taken out', text: `- ${showAmount(totals.cashOut)}` },
@@ -65,7 +66,7 @@ export default function ShiftDetails({ shift, showLocation, showNote }: ShiftDet
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Payment</TableHead>
-                                    <TableHead className='text-right'>Sales</TableHead>
+                                    <TableHead className='text-right'>Sales and invoices</TableHead>
                                     <TableHead className='text-right'>Refunds</TableHead>
                                 </TableRow>
                             </TableHeader>
