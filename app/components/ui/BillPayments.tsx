@@ -7,13 +7,13 @@ import FormHeader from './FormHeader'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { removePayment } from '@/app/actions/bills'
-import { billLeft, billPaymentMethods, type BillPaymentMethod } from '@/app/lib/bill-options'
+import { billLeft } from '@/app/lib/bill-options'
 import { cn } from '@/lib/utils'
 
 type BillPaymentsProps = {
     bill: {
         amount: string, paid: string
-        payments: { id: number, date: string, amount: string, method: BillPaymentMethod, note: string, createdBy: string | null }[]
+        payments: { id: number, date: string, amount: string, method: string, note: string, createdBy: string | null }[]
     }
     canDelete: boolean
 }
@@ -51,7 +51,7 @@ export default function BillPayments({ bill, canDelete }: BillPaymentsProps){
                             <TableIndexCell index={index}/>
                             <TableCell className='tabular-nums'>{payment.date}</TableCell>
                             <TableCell className='text-right tabular-nums'>{showAmount(payment.amount)}</TableCell>
-                            <TableCell>{billPaymentMethods[payment.method].label}</TableCell>
+                            <TableCell className='max-w-48 truncate'>{payment.method}</TableCell>
                             <TableCell className='min-w-24 whitespace-normal wrap-anywhere'>{payment.note}</TableCell>
                             <TableCell className='max-w-48 truncate text-muted-foreground'>{payment.createdBy}</TableCell>
                             {canDelete && (

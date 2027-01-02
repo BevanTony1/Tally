@@ -10,7 +10,6 @@ import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { groupThousands } from '@/app/lib/amounts'
-import { billPaymentMethods } from '@/app/lib/bill-options'
 import { categoriesRoute, expenseRoute } from '@/app/lib/expense-options'
 import type { ExpenseListData } from '@/app/lib/list-data'
 import { useSavedFilter } from '@/hooks/use-saved-filter'
@@ -24,7 +23,7 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
     { key: 'category', label: 'Category', getText: (expense) => expense.category },
     { key: 'paidTo', label: 'Paid to', getText: (expense) => expense.paidTo },
     { key: 'amount', label: 'Amount', getText: (expense) => [showAmount(expense.amount), groupThousands(expense.amount), expense.amount] },
-    { key: 'method', label: 'Method', getText: (expense) => billPaymentMethods[expense.method].label },
+    { key: 'method', label: 'Method', getText: (expense) => expense.method },
     { key: 'createdBy', label: 'Added by', getText: (expense) => expense.createdBy ?? '' }
 ]
 
@@ -83,7 +82,7 @@ export default function ExpenseList({ userId, expenses, hasOlder, categories, ca
                                 <TableCell className='max-w-48 truncate'>{expense.category}</TableCell>
                                 <TableCell className='max-w-64 truncate'>{expense.paidTo}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{showAmount(expense.amount)}</TableCell>
-                                <TableCell>{billPaymentMethods[expense.method].label}</TableCell>
+                                <TableCell className='max-w-48 truncate'>{expense.method}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{expense.createdBy}</TableCell>
                             </TableRow>
                         ))}

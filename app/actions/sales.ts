@@ -4,13 +4,15 @@ import * as z from 'zod'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db/index'
-import { customerTable, itemTable, itemUnitTable, saleLineTable, saleTable } from '@/db/schema'
+import { customerTable, itemTable, itemUnitTable, saleLineTable, salePaymentTable, saleTable } from '@/db/schema'
 import { selectNeedsShift, selectTax } from '@/app/lib/accounting'
 import { formatCents, lineCents, toCents, toThousandths } from '@/app/lib/amounts'
-import { verifyPageAccess } from '@/app/lib/dal'
+import { selectSalePayments, verifyPageAccess } from '@/app/lib/dal'
 import { unitNames } from '@/app/lib/item-options'
 import { findLocation } from '@/app/lib/locations'
-import { customerGoneMessage, paymentMethodNames, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
+import { lockPaymentMethods } from '@/app/lib/payment-methods'
+import { methodGoneMessage, paymentProblems, settlePayments } from '@/app/lib/payment-options'
+import { customerGoneMessage, toCashPart, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
 import { shiftChangedMessage } from '@/app/lib/shift-options'
 import { selectOpenShift } from '@/app/lib/shifts'
 import { addStockEntries, StockError } from '@/app/lib/stock'
@@ -32,8 +34,8 @@ const checkoutSchema = z.object({
         .refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length),
     total: amountSchema,
     taxAmount: amountSchema,
-    paymentMethod: z.enum(paymentMethodNames),
-    received: z.string().trim().max(20)
+    payments: z.array(z.object({ method: z.string().min(1).max(50), amount: z.string().trim().max(20) })).min(1).max(100)
+        .refine((payments) => new Set(payments.map((payment) => payment.method)).size === payments.length)
 })
 
 export type SaleResult = { success: true, sale: CompletedSale } | { success: false, message: string, isOtherCashier?: boolean, isCustomerGone?: boolean }
@@ -59,24 +61,28 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
         // Only these can go wrong on the screen
         return { success: false, message: path[0] === 'lines' && (path.length === 1 || path[2] === 'quantity') ? message : 'Could not complete the sale' }
     }
-    const { key, cashierId, locationId, customerId, shiftId, date, lines, paymentMethod, ...shown } = parsedData.data
+    const { key, cashierId, locationId, customerId, shiftId, date, lines, payments, ...shown } = parsedData.data
     if(cashierId !== userId) return otherCashierResult
 
     try {
         const sale = await db.transaction(async (tx): Promise<CompletedSale> => {
             // The same checkout can arrive twice, when the answer to the first one got lost. The second one waits here for the first.
             await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
-            const [earlier] = await tx.select({ id: saleTable.id, total: saleTable.total, received: saleTable.received, paymentMethod: saleTable.paymentMethod, customerId: saleTable.customerId, locationId: saleTable.locationId, createdById: saleTable.createdById })
+            const [earlier] = await tx.select({ id: saleTable.id, total: saleTable.total, received: saleTable.received, customerId: saleTable.customerId, locationId: saleTable.locationId, createdById: saleTable.createdById })
                 .from(saleTable).where(eq(saleTable.checkoutKey, key)).limit(1)
             if(earlier){
                 if(earlier.createdById !== userId) throw new OtherCashierError()
                 const { id, total, received } = earlier
+                const earlierPayments = await selectSalePayments(tx, id)
+                const sent = settlePayments(toCents(total)!, payments)
+                const isSamePaid = sent.problem === null && sent.received === toCents(received) && sent.parts.length === earlierPayments.length
+                    && sent.parts.every((part) => earlierPayments.some(({ method, amount }) => method === part.method && toCents(amount) === part.cents))
                 // After changing the cart it is another sale, so don't pretend that one went through
                 const earlierLines = await tx.select({ itemId: saleLineTable.itemId, unit: saleLineTable.unit, quantity: saleLineTable.quantity }).from(saleLineTable).where(eq(saleLineTable.saleId, id))
-                const isSame = (locationId === null || earlier.locationId === locationId) && earlier.customerId === customerId && earlier.paymentMethod === paymentMethod && (paymentMethod !== 'cash' || toCents(received) === toCents(shown.received)) && earlierLines.length === lines.length
+                const isSame = (locationId === null || earlier.locationId === locationId) && earlier.customerId === customerId && isSamePaid && earlierLines.length === lines.length
                     && lines.every((line) => earlierLines.some(({ itemId, unit, quantity }) => itemId === line.itemId && (line.unit === undefined || unit === line.unit) && toThousandths(quantity) === toThousandths(line.quantity)))
                 if(!isSame) throw new SaleError(`Sale #${id} already went through before you changed this. Press Clear, and only sell what is not in it yet.`)
-                return { id, total, received, change: formatCents(toCents(received)! - toCents(total)!), paymentMethod: earlier.paymentMethod, isEarlier: true }
+                return { id, total, payments: earlierPayments, cash: toCashPart(earlier, earlierPayments), isEarlier: true }
             }
 
             // Locked, so it can't be closed until this is saved
@@ -114,20 +120,24 @@ export async function completeSale(checkout: Checkout): Promise<SaleResult> {
             // The customer never pays something else than the screen said
             if(total !== toCents(shown.total) || taxAmount !== toCents(shown.taxAmount)) throw new SaleError(changedMessage)
 
-            const received = paymentMethod === 'cash' ? toCents(shown.received) : total
-            if(received === null) throw new SaleError('Fill in the amount received, like 500 or 500.50')
-            if(received < total) throw new SaleError('The amount received is less than the total')
+            const settled = settlePayments(total, payments)
+            if(settled.problem !== null) throw new SaleError(paymentProblems[settled.problem])
+            const methods = await lockPaymentMethods(tx, 'forSales', payments.map((payment) => payment.method))
+            if(!methods) throw new SaleError(methodGoneMessage)
+            const paid = settled.parts.map(({ method, cents }) => ({ method, name: methods.find(({ key }) => key === method)!.name, amount: formatCents(cents) }))
+            const amounts = { total: formatCents(total), received: formatCents(settled.received) }
 
             const [{ id }] = await tx.insert(saleTable).values({
-                checkoutKey: key, locationId: location.id, customerId, date, total: formatCents(total), taxMode: tax.mode, taxName: tax.name, taxRate: tax.rate, taxAmount: formatCents(taxAmount),
-                paymentMethod, received: formatCents(received), shiftId: shift?.id, createdById: userId
+                checkoutKey: key, locationId: location.id, customerId, date, ...amounts, taxMode: tax.mode, taxName: tax.name, taxRate: tax.rate, taxAmount: formatCents(taxAmount),
+                shiftId: shift?.id, createdById: userId
             }).returning({ id: saleTable.id })
             await tx.insert(saleLineTable).values(sold.map((line, position) => ({ saleId: id, itemId: line.id, name: line.name, unit: line.unit, unitSize: line.unitSize, price: line.price, cost: line.hasStock ? null : line.cost, quantity: line.quantity, position })))
+            await tx.insert(salePaymentTable).values(paid.map(({ method, amount }, position) => ({ saleId: id, method, amount, position })))
             // Services can be sold too, but have no stock
             await addStockEntries(tx, sold.filter((line) => line.hasStock).map((line) => ({
                 itemId: line.id, locationId: location.id, type: 'sale' as const, quantity: `-${line.ownQuantity}`, date, reason: `Sale #${id}`, saleId: id, createdById: userId
             })))
-            return { id, total: formatCents(total), received: formatCents(received), change: formatCents(received - total), paymentMethod, isEarlier: false }
+            return { id, total: amounts.total, payments: paid, cash: toCashPart(amounts, paid), isEarlier: false }
         })
         // No toast and no redirect: the POS shows the change, and stays open for the next customer
         revalidatePath('/', 'layout')

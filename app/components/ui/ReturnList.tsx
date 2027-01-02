@@ -8,7 +8,6 @@ import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import { groupThousands } from '@/app/lib/amounts'
 import type { ReturnListData } from '@/app/lib/list-data'
-import { paymentMethods } from '@/app/lib/sale-options'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
 const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<ReturnListData['returns'][number]>[] => [
@@ -18,7 +17,7 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
     { key: 'customer', label: 'Customer', getText: (row) => row.customer ?? '' },
     { key: 'location', label: 'Location', getText: (row) => row.location },
     { key: 'items', label: 'Items', getText: (row) => row.items },
-    { key: 'method', label: 'Refunded by', getText: (row) => paymentMethods[row.refundMethod].label },
+    { key: 'method', label: 'Refunded by', getText: (row) => row.refundedBy },
     { key: 'total', label: 'Refund', getText: (row) => [showAmount(row.total), groupThousands(row.total), row.total] },
     { key: 'createdBy', label: 'Added by', getText: (row) => row.createdBy ?? '' }
 ]
@@ -56,7 +55,7 @@ export default function ReturnList({ returns, hasOlder, showLocation }: ReturnLi
                                 <TableCell className='max-w-48 truncate'>{row.customer}</TableCell>
                                 {showLocation && <TableCell className='max-w-48 truncate'>{row.location}</TableCell>}
                                 <TableCell className='max-w-64 truncate'>{row.items}</TableCell>
-                                <TableCell>{paymentMethods[row.refundMethod].label}</TableCell>
+                                <TableCell className='max-w-48 truncate'>{row.refundedBy}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{showAmount(row.total)}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{row.createdBy}</TableCell>
                             </TableRow>

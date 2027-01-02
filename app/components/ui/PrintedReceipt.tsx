@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom'
 import { formatAmount, formatCents, toCents } from '@/app/lib/amounts'
 import { logoUrl } from '@/app/lib/company-options'
 import { quantityText, receiptTypes, type Receipt } from '@/app/lib/receipt-options'
-import { paymentMethods } from '@/app/lib/sale-options'
 import { taxLabel } from '@/app/lib/tax-options'
 import { cn } from '@/lib/utils'
 
@@ -74,7 +73,7 @@ export default function PrintedReceipt({ receipt, onDone }: { receipt: Receipt, 
     const { company, cash, currency, lines, taxMode, total } = receipt
     const showAmount = (amount: string) => formatAmount(amount, currency)
     const isReturn = receipt.type === 'return'
-    const payment = paymentMethods[receipt.paymentMethod].label
+    const isSplit = receipt.payments.length > 1
     const tax = taxLabel({ name: receipt.taxName, rate: receipt.taxRate })
     const details = [
         ...(receipt.saleId === null ? [] : [{ label: 'From', text: `${receiptTypes.sale.label} #${receipt.saleId}` }]),
@@ -116,8 +115,8 @@ export default function PrintedReceipt({ receipt, onDone }: { receipt: Receipt, 
                 {taxMode === 'added' && <Row label={tax} text={showAmount(receipt.taxAmount)} isAmount/>}
                 <Row label={isReturn ? 'Refund' : 'Total'} text={showAmount(total)} isAmount isTotal/>
                 {taxMode === 'included' && <Row label={`Includes ${tax}`} text={showAmount(receipt.taxAmount)} isAmount/>}
-                <Row label={isReturn ? 'Refunded by' : 'Paid with'} text={payment}/>
-                {cash && <Row label='Received' text={showAmount(cash.received)} isAmount/>}
+                {isSplit ? receipt.payments.map(({ name, amount }, index) => <Row key={index} label={name} text={showAmount(amount)} isAmount/>) : <Row label={isReturn ? 'Refunded by' : 'Paid with'} text={receipt.payments[0].name}/>}
+                {cash && <Row label={isSplit ? 'Cash received' : 'Received'} text={showAmount(cash.received)} isAmount/>}
                 {cash && <Row label='Change' text={showAmount(cash.change)} isAmount/>}
             </dl>
             {company.text && <p className='text-center whitespace-pre-line wrap-anywhere'>{company.text}</p>}

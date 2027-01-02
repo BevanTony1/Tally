@@ -4,11 +4,13 @@ import { selectNeedsShift, selectTax } from './accounting'
 import { billRoute } from './bill-options'
 import { canManageCategories, expenseRoute } from './expense-options'
 import { hasSeveralLocations } from './location-options'
-import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getExpenseCategories, getExpenses, getFields, getHeldSales, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
+import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getExpenseCategories, getExpenses, getFields, getHeldSales, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPaymentMethods, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import type { HeldSale } from './held-sale-options'
 import { canShowOnDashboard, isListPage } from './page-routes'
+import { selectPaymentOptions } from './payment-methods'
+import { paymentMethodRoute } from './payment-options'
 import { parseReportQuery } from './report-options'
 import { getReport, type getReportOptions } from './reports'
 import { shiftRoute } from './shift-options'
@@ -75,6 +77,11 @@ export async function getLocationList(){
     return { locations, canEdit: access?.canEdit ?? false }
 }
 
+export async function getPaymentMethodList(){
+    const [methods, access] = await Promise.all([getPaymentMethods(), getPageAccess(paymentMethodRoute)])
+    return { methods, canEdit: access?.canEdit ?? false }
+}
+
 export async function getTransferList(){
     const transfers = await getTransfers(historyLimit + 1)
     return { transfers: transfers.slice(0, historyLimit), hasOlder: transfers.length > historyLimit }
@@ -120,11 +127,11 @@ export async function getPosList(){
     // The access check comes first
     const { userId } = await verifyPageAccess('/pos')
     const items = await getPosItems()
-    const [customers, locations, tax, sales, customerAccess, shift, needsShift, shiftAccess, heldSales] = await Promise.all([
-        getPosCustomers(), getLocationOptions(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer'), selectOpenShift(db, userId), selectNeedsShift(db), getPageAccess(shiftRoute), getHeldSales()
+    const [customers, locations, tax, sales, customerAccess, shift, needsShift, shiftAccess, heldSales, paymentMethods] = await Promise.all([
+        getPosCustomers(), getLocationOptions(), selectTax(db), getPageAccess('/sale'), getPageAccess('/customer'), selectOpenShift(db, userId), selectNeedsShift(db), getPageAccess(shiftRoute), getHeldSales(), selectPaymentOptions(db, 'forSales')
     ])
     return {
-        items, customers, locations, tax, userId, canOpenSales: sales !== null, canAddCustomer: customerAccess?.canCreate ?? false,
+        items, customers, locations, tax, paymentMethods, userId, canOpenSales: sales !== null, canAddCustomer: customerAccess?.canCreate ?? false,
         shift: shift ? { id: shift.id, locationId: shift.locationId, openedAt: shift.openedAt.toISOString() } : null, needsShift, canUseShifts: shiftAccess?.canCreate ?? false,
         heldSales: heldSales.map(({ heldAt, ...sale }): HeldSale => ({ ...sale, heldAt: heldAt.toISOString() }))
     }
@@ -197,6 +204,7 @@ export type ReportListData = Awaited<ReturnType<typeof getReportList>>
 export type ReportOptionsData = Awaited<ReturnType<typeof getReportOptions>>
 export type StockListData = Awaited<ReturnType<typeof getStockList>>
 export type LocationListData = Awaited<ReturnType<typeof getLocationList>>
+export type PaymentMethodListData = Awaited<ReturnType<typeof getPaymentMethodList>>
 export type TransferListData = Awaited<ReturnType<typeof getTransferList>>
 export type SupplierListData = Awaited<ReturnType<typeof getSupplierList>>
 export type PurchaseListData = Awaited<ReturnType<typeof getPurchaseList>>

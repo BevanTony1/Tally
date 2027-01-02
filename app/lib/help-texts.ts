@@ -225,6 +225,23 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         related: ['/company', '/pos', '/sale', '/shift']
     },
+    '/payment-method': {
+        summary: 'The ways to pay, like cash, card or a bank transfer. Each one can be for sales and returns, for bills and expenses, or for both.',
+        usedBy: 'Owners and bookkeepers',
+        tasks: [
+            { title: 'Add a payment method', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in a Name, like GCash.', 'Tick under Can be chosen for where it is used.', 'Press Submit.'] },
+            { title: 'Rename a payment method', needs: 'canEdit', steps: ['Open it, change the Name and press Save. What was saved with it gets the new name too, also on receipts that are printed again.'] },
+            { title: 'Stop using a payment method', needs: 'canEdit', steps: ['Open it.', 'Take the tick away at Sales and returns, Bills and expenses, or both.', 'Press Save. What was saved with it stays the same.'] },
+            { title: 'Delete a payment method', needs: 'canDelete', steps: ['Open it and press Delete. That only works when it was never used.'] }
+        ],
+        notes: [
+            { text: 'Cash can\'t be changed or deleted, because the cash drawer and the change depend on it.' },
+            { text: 'The app only writes down how something was paid. It doesn\'t take or send any money.' },
+            { text: 'A sale can still be refunded with the method it was paid with, also after that was switched off.', pages: ['/return'] },
+            { text: 'Cashiers don\'t need this page to use the payment methods.' }
+        ],
+        related: ['/pos', '/return', '/shift', '/bill', '/expense']
+    },
     '/company': {
         summary: 'Has the details of your business: the name, logo, address, phone, email and tax number, the currency, and the text on receipts.',
         usedBy: 'Owners',
@@ -259,7 +276,8 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Never more can come back than was sold. A sale can be returned in parts.' },
             { text: 'What comes back is counted in the unit it was sold in. Half a box is 0.5.' },
             { text: 'When only a part of the same item is damaged, make two returns: one with Back in stock and one without.', needs: 'canCreate' },
-            { text: 'Card and e-wallet refunds are only written down. Pay the money back on your own device.', needs: 'canCreate' },
+            { text: 'Every refund but cash is only written down. Pay the money back on your own device.', needs: 'canCreate' },
+            { text: 'A return is paid back in one way. For a sale with a split payment, the form shows how it was paid and starts with what paid the most. To pay back in two ways, make two returns.', needs: 'canCreate' },
             { text: 'A cash refund counts for the open shift of whoever records it, when that is at the same location. Without one it isn\'t counted for a drawer. The form says which it is.', needs: 'canCreate' },
             { text: 'Services have no stock, so nothing goes back for those.' },
             { text: 'With more than one location, you choose where it came back. It starts with where it was sold.', needs: 'canCreate' },
@@ -492,6 +510,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Cash from a drawer isn\'t taken off the shift by itself. Add it there with Cash in or out.', pages: [['/shift', 'canCreate']] },
             { text: 'With payment terms on the supplier, the due date is filled in.', pages: ['/supplier'] },
             { text: 'The dashboard can show what is left to pay. An administrator adds that with Edit dashboard.' },
+            { text: 'Payment Methods has what can be chosen under Method.', pages: ['/payment-method'] },
             { text: 'The list has all bills to pay, and after that the 500 newest paid ones.' }
         ],
         related: ['/receiving', '/supplier', '/purchase']
@@ -516,6 +535,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Your role can be limited to your own expenses. Then you only see the ones you added.' },
             { text: 'Changing or deleting an expense also changes the reports of that period.', pages: ['/report'] },
             { text: 'The tab Expenses in Reports adds them up, and shows what is left of the profit on sales. It is there when you can see every expense.', pages: ['/report'] },
+            { text: 'Payment Methods has what can be chosen under Method.', pages: ['/payment-method'] },
             { text: 'The list shows the newest 500 expenses.' }
         ],
         related: ['/report', '/bill', '/shift']
@@ -524,7 +544,8 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'The checkout. Sells items at the counter and takes them off the stock.',
         usedBy: 'Cashiers',
         tasks: [
-            { title: 'Sell something', steps: ['Tap the items, or scan their barcode or SKU. The barcode of a box adds a box.', 'Change the quantity in the cart if needed. For an item that is sold in several units, choose the unit there too, like a box.', 'Choose Cash, Card or E-wallet.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
+            { title: 'Sell something', steps: ['Tap the items, or scan their barcode or SKU. The barcode of a box adds a box.', 'Change the quantity in the cart if needed. For an item that is sold in several units, choose the unit there too, like a box.', 'Choose under Payment how the customer pays, like Cash or Card.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
+            { title: 'Split a payment', steps: ['Press Split payment, and choose every way the customer pays with.', 'Fill in the amount of each. Rest fills in what is left.', 'For cash, fill in what you got under Cash received. The change is shown.', 'Press Complete sale.'] },
             { title: 'Print a receipt', steps: ['Press Print receipt in the window that shows the change.', 'Choose the receipt printer and print.', 'Press New sale for the next customer.'] },
             { title: 'Add the customer to a sale', steps: ['Search for them under Customer. Leave it empty for a walk-in.'] },
             { title: 'Add a new customer', pages: [['/customer', 'canCreate']], steps: ['Press the button next to the customer field.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
@@ -539,7 +560,9 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         notes: [
             { text: 'A completed sale can\'t be changed, so check the cart first.' },
             { text: 'To correct a sale, return the items and sell them again.', pages: [['/return', 'canCreate']] },
-            { text: 'Card and e-wallet payments are only written down. Take the payment on your own device.' },
+            { text: 'Everything but cash is only written down. Take the payment on your own device.' },
+            { text: 'The payments have to add up to the total. Only cash can be more, because that gives change.' },
+            { text: 'Payment Methods has the ways to pay that can be chosen here.', pages: ['/payment-method'] },
             { text: 'With more than one location, choose where you are selling. This device remembers it. During a shift you sell at the location of that shift.' },
             { text: 'When it says that selling needs an open shift and there is no button to open one, an administrator has to add Shifts to your role, with the right to create.' },
             { text: 'Items without a price or without enough stock can\'t be sold.' },
@@ -557,7 +580,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'Everything that was sold, with the items, the payment and who sold it.',
         usedBy: 'Cashiers and managers',
         tasks: [
-            { title: 'Look up a sale', steps: ['Search by number, customer, item or cashier.', 'Open it to see what was sold, the tax, and the change that was given.'] },
+            { title: 'Look up a sale', steps: ['Search by number, customer, item or cashier.', 'Open it to see what was sold, the tax, how it was paid, and the change that was given.'] },
             { title: 'Print a receipt again', steps: ['Press the printer at the end of the row, or open the sale and press Print receipt.'] },
             { title: 'Take something back', pages: [['/return', 'canCreate']], steps: ['Open the sale and press Return items.'] }
         ],
@@ -585,7 +608,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Expected is the starting amount, with cash sales and cash put in added, and cash refunds and cash taken out subtracted.' },
             { text: 'An expense that was paid with cash from the drawer isn\'t taken off by itself. Add it with Cash in or out.', needs: 'canCreate', pages: ['/expense'] },
             { text: 'Short means there was less cash than expected, and over means there was more.' },
-            { text: 'Card and e-wallet payments don\'t count for the drawer. A closed shift shows them separately.' },
+            { text: 'Only cash counts for the drawer. Of a split payment that is the cash part. A closed shift shows the other payment methods separately.' },
             { text: 'While a shift is open, nobody sees here what should be in the drawer. That keeps the count honest.' },
             { text: 'You can have one open shift at a time, at one location. Two people who share a drawer each need their own shift, one after the other.', needs: 'canCreate' },
             { text: 'A closed shift can\'t be opened again, and cash in or out can\'t be changed. Correct a mistake with the same amount the other way, before closing.', needs: 'canCreate' },

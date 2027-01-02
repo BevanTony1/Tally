@@ -7,10 +7,11 @@ import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { expenseCategoryTable, expenseTable } from '@/db/schema'
 import { positiveAmountSchema } from '@/app/lib/amount-schema'
-import { billPaymentMethodNames, type BillPaymentMethod } from '@/app/lib/bill-options'
 import { verifyPageAccess, visibleExpense, type Transaction } from '@/app/lib/dal'
 import { isUniqueViolation } from '@/app/lib/db-errors'
 import { canDeleteCategories, canRenameCategories, cleanCategoryName, expenseRoute, maxCategoryName } from '@/app/lib/expense-options'
+import { lockPaymentMethods } from '@/app/lib/payment-methods'
+import { methodGoneMessage } from '@/app/lib/payment-options'
 import { pastDateSchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
 
@@ -20,7 +21,7 @@ const goneMessage = 'This expense no longer exists'
 const outdatedMessage = 'Could not save. Reload the page and try again.'
 
 // The category is its name, because a new one has no id yet
-export type ExpenseValues = { amount: string, date: string, category: string, method: BillPaymentMethod, paidTo: string, note: string }
+export type ExpenseValues = { amount: string, date: string, category: string, method: string, paidTo: string, note: string }
 
 export type ExpenseFormState = {
     success?: boolean
@@ -37,13 +38,13 @@ const expenseSchema = z.object({
     amount: positiveAmountSchema,
     date: pastDateSchema,
     category: categoryNameSchema,
-    method: z.enum(billPaymentMethodNames, 'Choose how it was paid'),
+    method: z.string().min(1, 'Choose how it was paid').max(50, 'Choose how it was paid'),
     paidTo: z.string().trim().max(255, 'Paid to is too long'),
     note: z.string().trim().max(5000, 'Note is too long')
 })
 
 function readExpense(formData: FormData){
-    const sent = {
+    const inputs: ExpenseValues = {
         amount: String(formData.get('amount') ?? ''),
         date: String(formData.get('date') ?? ''),
         category: String(formData.get('category') ?? ''),
@@ -52,8 +53,7 @@ function readExpense(formData: FormData){
         // Forms send line breaks as \r\n
         note: String(formData.get('note') ?? '').replaceAll('\r\n', '\n')
     }
-    const inputs: ExpenseValues = { ...sent, method: billPaymentMethodNames.find((name) => name === sent.method) ?? 'bank' }
-    const parsed = expenseSchema.safeParse(sent)
+    const parsed = expenseSchema.safeParse(inputs)
     if(parsed.success) return { inputs, values: parsed.data }
     // Only the first problem of each input
     const errors: { [Key in keyof ExpenseValues]?: string } = {}
@@ -83,16 +83,18 @@ export async function createExpense(prevState: ExpenseFormState, formData: FormD
     if(!values) return { errors, inputs }
 
     const { category, ...data } = values
-    const result = await db.transaction(async (tx): Promise<{ id: number, isChanged: boolean } | null> => {
+    const result = await db.transaction(async (tx): Promise<{ id: number, isChanged: boolean } | 'outdated' | 'method'> => {
         // The same form can arrive twice at once, so the second one waits for the first
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`expense-${parsedKey.data}`}, 0))`)
         const [earlier] = await tx.select({ expense: expenseTable, category: expenseCategoryTable.name }).from(expenseTable)
             .innerJoin(expenseCategoryTable, eq(expenseTable.categoryId, expenseCategoryTable.id)).where(eq(expenseTable.expenseKey, parsedKey.data)).limit(1)
         if(earlier){
-            if(earlier.expense.createdById !== userId) return null
+            if(earlier.expense.createdById !== userId) return 'outdated'
             const isSame = (Object.keys(data) as (keyof typeof data)[]).every((key) => earlier.expense[key] === data[key]) && earlier.category.toLowerCase() === category.toLowerCase()
             return { id: earlier.expense.id, isChanged: !isSame }
         }
+        // First, so it doesn't add a category when this can't be saved
+        if(!await lockPaymentMethods(tx, 'forPurchases', [data.method])) return 'method'
         const categoryId = await findOrAddCategory(tx, category)
         const [expense] = await tx.insert(expenseTable).values({ ...data, categoryId, expenseKey: parsedKey.data, createdById: userId }).returning({ id: expenseTable.id })
         return { id: expense.id, isChanged: false }
@@ -100,7 +102,8 @@ export async function createExpense(prevState: ExpenseFormState, formData: FormD
 
     // Also after a problem, because what is on the screen can be out of date
     revalidatePath('/', 'layout')
-    if(!result) return { message: outdatedMessage, inputs }
+    if(result === 'outdated') return { message: outdatedMessage, inputs }
+    if(result === 'method') return { errors: { method: methodGoneMessage }, inputs }
     // Changed after sending it, so don't pretend that this was saved
     await setToast(result.isChanged ? 'This expense was added already, without your last changes' : 'Expense added')
     redirect(`${expenseRoute}/${result.id}`)
@@ -116,18 +119,20 @@ export async function saveExpense(expenseId: number, prevState: ExpenseFormState
     if(!values) return { errors, inputs, startCategory }
 
     const { category, ...data } = values
-    const isSaved = await db.transaction(async (tx) => {
+    const problem = await db.transaction(async (tx): Promise<'gone' | 'method' | null> => {
         // First, so an expense that is gone doesn't add a category
-        const [expense] = await tx.select({ id: expenseTable.id }).from(expenseTable).where(visibleExpense(parsedId.data, userId, access)).for('update')
-        if(!expense) return false
+        const [expense] = await tx.select({ id: expenseTable.id, method: expenseTable.method }).from(expenseTable).where(visibleExpense(parsedId.data, userId, access)).for('update')
+        if(!expense) return 'gone'
+        if(!await lockPaymentMethods(tx, 'forPurchases', [data.method], [expense.method])) return 'method'
         // Left alone when it wasn't changed here. It can be renamed since the form was opened, and looking up the old name would add that again.
         const categoryId = category === startCategory ? undefined : await findOrAddCategory(tx, category)
         await tx.update(expenseTable).set({ ...data, categoryId }).where(eq(expenseTable.id, expense.id))
-        return true
+        return null
     })
 
     revalidatePath('/', 'layout')
-    if(!isSaved) return { message: goneMessage, inputs }
+    if(problem === 'gone') return { message: goneMessage, inputs }
+    if(problem === 'method') return { errors: { method: methodGoneMessage }, inputs, startCategory }
     await setToast('Expense saved')
     return { success: true, inputs }
 }

@@ -9,7 +9,6 @@ import FormHeader from './FormHeader'
 import PrintReceiptButton from './PrintReceiptButton'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { units, type Unit } from '@/app/lib/item-options'
-import { paymentMethods, type PaymentMethod } from '@/app/lib/sale-options'
 import { taxLabel, type TaxMode } from '@/app/lib/tax-options'
 
 type ReturnDetailsProps = {
@@ -17,7 +16,7 @@ type ReturnDetailsProps = {
     showLocation: boolean
     canOpenSale: boolean
     details: {
-        id: number, saleId: number, date: string, customer: string | null, location: string, refundMethod: PaymentMethod, total: string
+        id: number, saleId: number, date: string, customer: string | null, location: string, refundedBy: string, total: string
         taxMode: TaxMode, taxName: string, taxRate: string, taxAmount: string, note: string, createdBy: string | null
         lines: { id: number, name: string, unit: Unit, price: string, quantity: string, amount: string, isRestocked: boolean }[]
     }
@@ -43,7 +42,7 @@ export default function ReturnDetails({ details, showLocation, canOpenSale }: Re
                 { label: 'Date', text: details.date },
                 { label: 'Customer', text: details.customer },
                 ...(showLocation ? [{ label: 'Location', text: details.location }] : []),
-                { label: 'Refunded by', text: paymentMethods[details.refundMethod].label },
+                { label: 'Refunded by', text: details.refundedBy },
                 { label: 'Added by', text: details.createdBy },
                 { label: 'Note', text: details.note }
             ]}/>

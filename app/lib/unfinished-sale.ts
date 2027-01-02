@@ -1,4 +1,5 @@
 import type { PosItem } from '@/app/components/ui/PosItems'
+import { cashKey } from './payment-options'
 import type { Checkout } from './sale-options'
 
 // A checkout from right before it is sent until its outcome is on the screen. After reloading or leaving the page,
@@ -8,9 +9,19 @@ export type UnfinishedSale = { checkout: Checkout, items: PosItem[] }
 // Each cashier has their own, because only the one who sent it can ask for the outcome
 const storageKey = (userId: number) => `unfinished-sale-${userId}`
 
+// One that was kept from before a sale could have several payments
+type OldCheckout = Omit<Checkout, 'payments'> & { paymentMethod: string, received: string }
+
+function withPayments(checkout: Checkout | OldCheckout): Checkout {
+    if('payments' in checkout) return checkout
+    const { paymentMethod, received, ...rest } = checkout
+    return { ...rest, payments: [{ method: paymentMethod, amount: paymentMethod === cashKey ? received : checkout.total }] }
+}
+
 export function readUnfinishedSale(userId: number): UnfinishedSale | null {
     try {
-        return JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? 'null')
+        const sale = JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? 'null')
+        return sale && { ...sale, checkout: withPayments(sale.checkout) }
     } catch {
         return null
     }

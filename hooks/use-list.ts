@@ -12,6 +12,7 @@ export const listKeys = {
     reportOptions: '/api/lists/report-options',
     lowStock: '/api/lists/low-stock',
     locations: '/api/lists/locations',
+    paymentMethods: '/api/lists/payment-methods',
     transfers: '/api/lists/transfers',
     counts: '/api/lists/counts',
     count: (countId: number) => `/api/lists/count?id=${countId}`,

@@ -4,10 +4,9 @@ import DeleteExpenseButton from './DeleteExpenseButton'
 import DetailList from './DetailList'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
-import { billPaymentMethods, type BillPaymentMethod } from '@/app/lib/bill-options'
 
 type ExpenseDetailsProps = {
-    expense: { id: number, amount: string, date: string, category: string, method: BillPaymentMethod, paidTo: string, note: string, createdBy: string | null }
+    expense: { id: number, amount: string, date: string, category: string, method: string, paidTo: string, note: string, createdBy: string | null }
     canDelete: boolean
 }
 
@@ -22,7 +21,7 @@ export default function ExpenseDetails({ expense, canDelete }: ExpenseDetailsPro
                 { label: 'Amount', text: showAmount(expense.amount) },
                 { label: 'Date', text: expense.date },
                 { label: 'Category', text: expense.category },
-                { label: 'Method', text: billPaymentMethods[expense.method].label },
+                { label: 'Method', text: expense.method },
                 { label: 'Paid to', text: expense.paidTo },
                 { label: 'Added by', text: expense.createdBy },
                 { label: 'Note', text: expense.note }

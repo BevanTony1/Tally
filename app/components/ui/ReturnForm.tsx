@@ -4,20 +4,20 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAmounts } from './CurrencyProvider'
 import DatePicker from './DatePicker'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import LocationField from './LocationField'
+import MethodField from './MethodField'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import type { ReturnFormState, ReturnValues } from '@/app/actions/returns'
 import { units } from '@/app/lib/item-options'
 import { hasSeveralLocations, type LocationOption } from '@/app/lib/location-options'
+import { cashKey, largestPayment, type PaidPart, type PaymentOption } from '@/app/lib/payment-options'
 import { quantityPrefix } from '@/app/lib/purchase-options'
 import { calculateRefund, restockPrefix, type ReturnableLine } from '@/app/lib/return-options'
-import { paymentMethodNames, paymentMethods, type PaymentMethod } from '@/app/lib/sale-options'
 import { taxLabel, type TaxMode } from '@/app/lib/tax-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
@@ -26,24 +26,23 @@ import { cn } from '@/lib/utils'
 
 type ReturnFormProps = {
     action: (prevState: ReturnFormState, formData: FormData) => Promise<ReturnFormState>
-    sale: { id: number, date: string, locationId: number, paymentMethod: PaymentMethod, taxMode: TaxMode, taxName: string, taxRate: string, lines: ReturnableLine[] }
+    sale: { id: number, date: string, locationId: number, payments: PaidPart[], taxMode: TaxMode, taxName: string, taxRate: string, lines: ReturnableLine[] }
     locations: LocationOption[]
+    methods: PaymentOption[]
     // The open shift of the user
     shift: { id: number, locationId: number } | null
     // Another one for each form, so sending the same one twice doesn't refund twice
     returnKey: string
 }
 
-const methodItems = paymentMethodNames.map((name) => ({ value: name, label: paymentMethods[name].label }))
-
 // Only creates, because what came back is history
-export default function ReturnForm({ action: saveAction, sale, locations, shift, returnKey }: ReturnFormProps){
+export default function ReturnForm({ action: saveAction, sale, locations, methods, shift, returnKey }: ReturnFormProps){
     const showAmount = useAmounts()
     const [result, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
     const { value, change } = useFormHistory<ReturnValues>({
         saved: {
-            returnKey, saleId: String(sale.id), locationId: String(sale.locationId), date: '', refundMethod: sale.paymentMethod, note: '', quantities: {},
+            returnKey, saleId: String(sale.id), locationId: String(sale.locationId), date: '', refundMethod: largestPayment(sale.payments)?.method ?? cashKey, note: '', quantities: {},
             restock: Object.fromEntries(sale.lines.map((line) => [line.id, line.canRestock]))
         },
         // Without JavaScript the page reloads, so what was typed comes back from the server
@@ -129,21 +128,11 @@ export default function ReturnForm({ action: saveAction, sale, locations, shift,
                     </dl>
                 </div>
                 <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
-                    <div className='grid content-start gap-2'>
-                        <Label htmlFor='return-method'>Refunded by</Label>
-                        <Select name='refundMethod' items={methodItems} value={value.refundMethod} onValueChange={(refundMethod) => refundMethod && change({ refundMethod })}>
-                            <SelectTrigger id='return-method' className='w-full'>
-                                <SelectValue/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    {methodItems.map((method) => <SelectItem key={method.value} value={method.value}>{method.label}</SelectItem>)}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                        <p className='text-sm text-muted-foreground'>{value.refundMethod === 'cash' ? `From the cash drawer. ${drawerText}` : 'Pay it back on your own device. The app only writes it down.'}</p>
+                    <MethodField id='return-method' name='refundMethod' label='Refunded by' methods={methods} value={value.refundMethod} onChange={(refundMethod) => change({ refundMethod })}>
+                        {sale.payments.length > 1 && <p className='text-sm text-muted-foreground wrap-anywhere'>Paid with {sale.payments.map(({ name, amount }) => `${name} ${showAmount(amount)}`).join(', ')}.</p>}
+                        <p className='text-sm text-muted-foreground'>{value.refundMethod === cashKey ? `From the cash drawer. ${drawerText}` : 'Pay it back on your own device. The app only writes it down.'}</p>
                         {errorText('refundMethod')}
-                    </div>
+                    </MethodField>
                     <div className='grid content-start gap-2'>
                         <Label id='return-date-label' htmlFor='return-date'>Date</Label>
                         <DatePicker id='return-date' name='date' labelId='return-date-label' value={value.date || today || ''} onChange={(date) => change({ date })}/>

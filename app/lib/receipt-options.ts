@@ -1,6 +1,6 @@
 import { unitWord, type Unit } from './item-options'
 import type { Currency } from './company-options'
-import type { PaymentMethod } from './sale-options'
+import type { CashPart } from './sale-options'
 import type { TaxMode } from './tax-options'
 
 // What a receipt can be of
@@ -33,9 +33,10 @@ export type Receipt = {
     taxName: string
     taxRate: string
     taxAmount: string
-    paymentMethod: PaymentMethod
-    // Only for a sale in cash
-    cash: { received: string, change: string } | null
+    // By the name of the method. A return has one.
+    payments: { name: string, amount: string }[]
+    // Only for a sale with cash
+    cash: CashPart | null
 }
 
 // Like "2.5 kg". Pieces go without a unit.
