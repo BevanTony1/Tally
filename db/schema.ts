@@ -67,6 +67,8 @@ export const rolePageTable = pgTable('role_pages', {
     canCreate: boolean('can_create').notNull().default(false),
     canEdit: boolean('can_edit').notNull().default(false),
     canDelete: boolean('can_delete').notNull().default(false),
+    // Only for pages where something can wait for approval, see page-access.ts
+    canApprove: boolean('can_approve').notNull().default(false),
     ...timestamps,
 }, (table) => [primaryKey({ columns: [table.roleId, table.pageId] }), index().on(table.pageId)])
 
@@ -202,8 +204,15 @@ export const purchaseOrderTable = pgTable('purchase_orders', {
     status: varchar({ length: 50 }).$type<OrderStatus>().notNull().default('draft'),
     notes: text().notNull().default(''),
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    // Who sent it for approval and who approved it, and when. Empty for orders that didn't need it, and again once it is a draft.
+    submittedById: integer('submitted_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    approvedById: integer('approved_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    // Why it is a draft again, until it is placed or sent again
+    rejectionReason: text('rejection_reason').notNull().default(''),
     ...timestamps,
-}, (table) => [index().on(table.supplierId), index().on(table.createdById)])
+}, (table) => [index().on(table.supplierId), index().on(table.createdById), index().on(table.submittedById), index().on(table.approvedById)])
 
 export const purchaseOrderLineTable = pgTable('purchase_order_lines', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),

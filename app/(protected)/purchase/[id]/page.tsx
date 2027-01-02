@@ -24,6 +24,8 @@ async function PurchaseContent({ params }: { params: Promise<{ id: string }> }){
         orderDate: order.orderDate,
         expectedDate: order.expectedDate ?? '',
         notes: order.notes,
+        needsApproval: order.needsApproval,
+        rejectionReason: order.rejectionReason,
         lines: order.lines.map(({ itemId, orderedUnit, quantity, cost }) => ({ itemId: String(itemId), unit: orderedUnit ?? '', quantity, cost })),
         savedSizes: order.lines.map(({ itemId, orderedUnit, unitSize }) => ({ itemId: String(itemId), unit: orderedUnit ?? '', size: unitSize }))
     }

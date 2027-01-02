@@ -4,6 +4,8 @@ import { formatCents, lineCents } from './amounts'
 export const orderStatuses = {
     // The only one that can still be edited
     draft: { label: 'Draft', variant: 'outline' },
+    // Costs more than someone can order alone, see approval-options.ts
+    waiting: { label: 'Waiting for approval', variant: 'orange' },
     ordered: { label: 'Ordered', variant: 'secondary' },
     partial: { label: 'Partly received', variant: 'orange' },
     received: { label: 'Received', variant: 'default' },
@@ -17,14 +19,16 @@ export const orderStatusNames = Object.keys(orderStatuses) as OrderStatus[]
 // Something can still arrive
 export const openOrderStatuses: OrderStatus[] = ['ordered', 'partial']
 
-// What a user can change the status to, and from which ones. Receiving sets the others.
+// What a user can change the status to, and from which ones. Placing, approving and rejecting have their own actions, and receiving sets the others.
 export const orderStatusChanges = {
-    ordered: { from: ['draft'], message: 'Order placed' },
-    draft: { from: ['ordered'], message: 'Order is a draft again' },
+    draft: { from: ['waiting', 'ordered'], message: 'Order is a draft again' },
     cancelled: { from: ['ordered', 'partial'], message: 'Order cancelled' }
 } satisfies Partial<Record<OrderStatus, { from: OrderStatus[], message: string }>>
 
 export type OrderStatusChange = keyof typeof orderStatusChanges
+
+// For why an order is rejected
+export const maxReasonLength = 500
 
 // The unit is empty for the one of the item
 export type OrderLineValues = { itemId: string, unit: string, quantity: string, cost: string }

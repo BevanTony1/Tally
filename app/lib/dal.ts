@@ -12,7 +12,8 @@ import type { ItemUnit } from './unit-options'
 import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { selectTax } from './accounting'
+import { selectApprovalAmount, selectTax } from './accounting'
+import { findApprovalProblem, needsApproval } from './approval-options'
 import { itemBarcodes } from './barcodes'
 import { billRoute } from './bill-options'
 import type { MarginTax } from './cost-options'
@@ -25,7 +26,7 @@ import { countRoute } from './count-options'
 import { countLineColumns } from './counts'
 import { methodOrder } from './payment-methods'
 import { cashKey, paymentMethodRoute, type PaidPart } from './payment-options'
-import { openOrderStatuses } from './purchase-options'
+import { openOrderStatuses, orderTotal } from './purchase-options'
 import { returnRoute, type ReturnState } from './return-options'
 import { shiftRoute } from './shift-options'
 import { invoiceRoute } from './invoice-options'
@@ -79,7 +80,7 @@ export const isSuperAdmin = cache(async() => (await verifyUser()).roleKey === ro
 const getRoleAccess = cache(async() => {
     const { roleId } = await verifyUser()
     if(roleId === null) return new Map<string, PageAccess>()
-    const pages = await db.select({ route: pagetable.route, records: rolePageTable.records, canCreate: rolePageTable.canCreate, canEdit: rolePageTable.canEdit, canDelete: rolePageTable.canDelete })
+    const pages = await db.select({ route: pagetable.route, records: rolePageTable.records, canCreate: rolePageTable.canCreate, canEdit: rolePageTable.canEdit, canDelete: rolePageTable.canDelete, canApprove: rolePageTable.canApprove })
         .from(rolePageTable).innerJoin(pagetable, eq(rolePageTable.pageId, pagetable.id)).where(eq(rolePageTable.roleId, roleId))
     return new Map(pages.map(({ route, ...access }) => [route, toPageAccess(route, access)]))
 })
@@ -149,7 +150,7 @@ export const getRole = cache(async(roleId: number) => {
     const [role] = await db.select({ id: roleTable.id, name: roleTable.name, key: roleTable.key, updatedAt: roleTable.updatedAt }).from(roleTable).where(eq(roleTable.id, roleId)).limit(1)
     if(!role) return undefined
     const [pages, [{ userCount }]] = await Promise.all([
-        db.select({ pageId: rolePageTable.pageId, records: rolePageTable.records, canCreate: rolePageTable.canCreate, canEdit: rolePageTable.canEdit, canDelete: rolePageTable.canDelete }).from(rolePageTable).where(eq(rolePageTable.roleId, roleId)),
+        db.select({ pageId: rolePageTable.pageId, records: rolePageTable.records, canCreate: rolePageTable.canCreate, canEdit: rolePageTable.canEdit, canDelete: rolePageTable.canDelete, canApprove: rolePageTable.canApprove }).from(rolePageTable).where(eq(rolePageTable.roleId, roleId)),
         db.select({ userCount: count() }).from(userTable).where(eq(userTable.roleId, roleId))
     ])
     return { ...role, pages, userCount }
@@ -485,6 +486,22 @@ export const getPurchaseOrders = cache(async(limit: number) => {
         .orderBy(desc(purchaseOrderTable.id)).limit(limit)
 })
 
+// The orders that wait for approval, the ones that wait longest first
+export const getWaitingPurchaseOrders = cache(async(limit: number) => {
+    await verifyPageAccess('/purchase')
+    const rows = await db.select({
+        id: purchaseOrderTable.id, supplier: supplierTable.name, createdBy: userTable.name, total: orderTotalText,
+        // Of all waiting orders, also the ones past the limit
+        orderCount: sql<number>`(count(*) over ())::int`, amount: sql<string>`(sum((${orderTotalText})::numeric) over ())::text`
+    }).from(purchaseOrderTable).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(purchaseOrderTable.createdById, userTable.id))
+        .where(eq(purchaseOrderTable.status, 'waiting')).orderBy(asc(purchaseOrderTable.submittedAt), asc(purchaseOrderTable.id)).limit(limit)
+    return {
+        orders: rows.map(({ id, supplier, createdBy, total }) => ({ id, supplier, createdBy, total })),
+        orderCount: rows[0]?.orderCount ?? 0,
+        amount: rows[0]?.amount ?? '0.00'
+    }
+})
+
 // The orders that something can still arrive for, with what that costs. The ones that are expected first go first.
 export const getOpenPurchaseOrders = cache(async(limit: number) => {
     await verifyPageAccess('/purchase')
@@ -522,14 +539,28 @@ export function selectOrderLines(tx: Transaction | typeof db, orderIds: number[]
         .where(inArray(purchaseOrderLineTable.orderId, orderIds)).orderBy(asc(purchaseOrderLineTable.position), asc(purchaseOrderLineTable.id))
 }
 
+// needsApproval is whether placing the draft sends it for approval. canApprove is the right to approve or reject while it waits, and approvalProblem is why this user still can't approve this one.
 export const getPurchaseOrder = cache(async(orderId: number) => {
-    await verifyPageAccess('/purchase')
+    const { userId, access } = await verifyPageAccess('/purchase')
+    const submitter = alias(userTable, 'submitter')
+    const approver = alias(userTable, 'approver')
     const [order] = await db.select({
         id: purchaseOrderTable.id, supplierId: purchaseOrderTable.supplierId, supplier: supplierTable.name, orderDate: purchaseOrderTable.orderDate, expectedDate: purchaseOrderTable.expectedDate,
-        status: purchaseOrderTable.status, notes: purchaseOrderTable.notes, createdBy: userTable.name, updatedAt: purchaseOrderTable.updatedAt
+        status: purchaseOrderTable.status, notes: purchaseOrderTable.notes, createdBy: userTable.name, updatedAt: purchaseOrderTable.updatedAt,
+        createdById: purchaseOrderTable.createdById, submittedById: purchaseOrderTable.submittedById, submittedBy: submitter.name, submittedAt: purchaseOrderTable.submittedAt,
+        approvedBy: approver.name, approvedAt: purchaseOrderTable.approvedAt, rejectionReason: purchaseOrderTable.rejectionReason
     }).from(purchaseOrderTable).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(purchaseOrderTable.createdById, userTable.id))
+        .leftJoin(submitter, eq(purchaseOrderTable.submittedById, submitter.id)).leftJoin(approver, eq(purchaseOrderTable.approvedById, approver.id))
         .where(eq(purchaseOrderTable.id, orderId)).limit(1)
-    return order && { ...order, lines: await selectOrderLines(db, [orderId]) }
+    if(!order) return undefined
+    const [lines, approvalAmount, isAdmin] = await Promise.all([selectOrderLines(db, [orderId]), order.status === 'draft' ? selectApprovalAmount(db) : null, isSuperAdmin()])
+    const { submittedAt, approvedAt, ...shown } = order
+    return {
+        ...shown, lines, submittedAt: submittedAt?.toISOString() ?? null, approvedAt: approvedAt?.toISOString() ?? null,
+        needsApproval: needsApproval(orderTotal(lines), approvalAmount),
+        canApprove: order.status === 'waiting' && access.canApprove,
+        approvalProblem: isAdmin ? null : findApprovalProblem(order, userId)
+    }
 })
 
 export const getLatestPurchaseOrderId = cache(async() => {

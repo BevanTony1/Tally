@@ -6,9 +6,11 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/db/index'
 import { itemTable, itemUnitTable, purchaseOrderLineTable, purchaseOrderTable, supplierTable } from '@/db/schema'
-import { orderableItem, verifyPageAccess } from '@/app/lib/dal'
+import { selectApprovalAmount } from '@/app/lib/accounting'
+import { findApprovalProblem, needsApproval } from '@/app/lib/approval-options'
+import { isSuperAdmin, orderableItem, selectOrderLines, verifyPageAccess, type Transaction } from '@/app/lib/dal'
 import { unitNames, units } from '@/app/lib/item-options'
-import { orderStatusChanges, type OrderStatus, type OrderStatusChange, type OrderValues } from '@/app/lib/purchase-options'
+import { maxReasonLength, orderStatusChanges, orderTotal, type OrderStatus, type OrderStatusChange, type OrderValues } from '@/app/lib/purchase-options'
 import { dateSchema, quantitySchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
 import { inexactMessage, ownSize, toOwnCost, toOwnQuantity } from '@/app/lib/unit-options'
@@ -130,10 +132,78 @@ export async function changeOrderStatus(orderId: number, status: OrderStatusChan
     const newStatus = z.enum(Object.keys(orderStatusChanges) as OrderStatusChange[]).parse(status)
     const { from, message }: { from: OrderStatus[], message: string } = orderStatusChanges[newStatus]
     // Someone else can have changed it meanwhile
-    const updated = await db.update(purchaseOrderTable).set({ status: newStatus })
+    const updated = await db.update(purchaseOrderTable).set(newStatus === 'draft' ? { status: newStatus, ...noApproval } : { status: newStatus })
         .where(and(eq(purchaseOrderTable.id, id), inArray(purchaseOrderTable.status, from))).returning({ id: purchaseOrderTable.id })
     revalidatePath('/', 'layout')
-    await setToast(updated.length > 0 ? message : 'This order was changed meanwhile, so nothing was done')
+    await setToast(updated.length > 0 ? message : changedMessage)
+}
+
+const changedMessage = 'This order was changed meanwhile, so nothing was done'
+
+// An approval is only for the order as it was, so a draft has none
+const noApproval = { submittedById: null, submittedAt: null, approvedById: null, approvedAt: null }
+
+// Places a draft, or sends it for approval when it costs more than the amount in Accounting Settings
+export async function placeOrder(orderId: number): Promise<void> {
+    const { userId } = await verifyPageAccess('/purchase', 'canEdit')
+
+    const id = idSchema.parse(orderId)
+    const message = await db.transaction(async (tx) => {
+        // Locked, so the lines stay the same until this is saved
+        const [order] = await tx.select({ status: purchaseOrderTable.status }).from(purchaseOrderTable).where(eq(purchaseOrderTable.id, id)).for('update')
+        if(order?.status !== 'draft') return changedMessage
+        const mustWait = needsApproval(orderTotal(await selectOrderLines(tx, [id])), await selectApprovalAmount(tx))
+        await tx.update(purchaseOrderTable).set({
+            ...noApproval, rejectionReason: '',
+            ...(mustWait ? { status: 'waiting' as const, submittedById: userId, submittedAt: new Date() } : { status: 'ordered' as const })
+        }).where(eq(purchaseOrderTable.id, id))
+        return mustWait ? 'Order sent for approval' : 'Order placed'
+    })
+    revalidatePath('/', 'layout')
+    await setToast(message)
+}
+
+// Locks an order that waits for approval, or gives nothing when it isn't the version that was on screen anymore.
+// It can't be changed while it waits, so the moment it was sent tells which version it is.
+async function lockWaitingOrder(tx: Transaction, orderId: number, submittedAt: string){
+    const [order] = await tx.select({ status: purchaseOrderTable.status, createdById: purchaseOrderTable.createdById, submittedById: purchaseOrderTable.submittedById, submittedAt: purchaseOrderTable.submittedAt })
+        .from(purchaseOrderTable).where(eq(purchaseOrderTable.id, orderId)).for('update')
+    return order?.status === 'waiting' && order.submittedAt?.toISOString() === submittedAt ? order : undefined
+}
+
+// Also places it
+export async function approveOrder(orderId: number, submittedAt: string): Promise<void> {
+    const { userId } = await verifyPageAccess('/purchase', 'canApprove')
+
+    const id = idSchema.parse(orderId)
+    const sentAt = z.iso.datetime().parse(submittedAt)
+    const isAdmin = await isSuperAdmin()
+    const message = await db.transaction(async (tx) => {
+        const order = await lockWaitingOrder(tx, id, sentAt)
+        if(!order) return changedMessage
+        const problem = isAdmin ? null : findApprovalProblem(order, userId)
+        if(problem) return problem
+        await tx.update(purchaseOrderTable).set({ status: 'ordered', approvedById: userId, approvedAt: new Date() }).where(eq(purchaseOrderTable.id, id))
+        return 'Order approved and placed'
+    })
+    revalidatePath('/', 'layout')
+    await setToast(message)
+}
+
+// Makes it a draft again, with the reason on it
+export async function rejectOrder(orderId: number, submittedAt: string, reason: string): Promise<void> {
+    await verifyPageAccess('/purchase', 'canApprove')
+
+    const id = idSchema.parse(orderId)
+    const sentAt = z.iso.datetime().parse(submittedAt)
+    const rejectionReason = z.string().trim().min(1).max(maxReasonLength).parse(reason)
+    const message = await db.transaction(async (tx) => {
+        if(!await lockWaitingOrder(tx, id, sentAt)) return changedMessage
+        await tx.update(purchaseOrderTable).set({ status: 'draft', ...noApproval, rejectionReason }).where(eq(purchaseOrderTable.id, id))
+        return 'Order rejected, it is a draft again'
+    })
+    revalidatePath('/', 'layout')
+    await setToast(message)
 }
 
 // Only drafts, because the others are history

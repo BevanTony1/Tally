@@ -27,7 +27,8 @@ const scopeItems = recordScopeNames.map((name) => ({ value: name, label: recordS
 const actions: { key: PageAction, label: string }[] = [
     { key: 'canCreate', label: 'Create' },
     { key: 'canEdit', label: 'Edit' },
-    { key: 'canDelete', label: 'Delete' }
+    { key: 'canDelete', label: 'Delete' },
+    { key: 'canApprove', label: 'Approve' }
 ]
 
 type PageRowProps = {
@@ -186,7 +187,7 @@ export default function RoleForm({ action: saveAction, pages, role }: RoleFormPr
                                 const page = pages.find((page) => page.id === rolePage.pageId)
                                 return page && <PageRow key={page.id} page={page} rolePage={rolePage} onChange={(changes) => changePage(page.id, changes)} onRemove={() => removePage(page.id)}/>
                             })}
-                            {value.pages.length === 0 && <TableEmptyRow colSpan={6}>No pages yet.</TableEmptyRow>}
+                            {value.pages.length === 0 && <TableEmptyRow colSpan={actions.length + 3}>No pages yet.</TableEmptyRow>}
                         </TableBody>
                     </Table>
                 </div>

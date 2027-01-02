@@ -9,16 +9,22 @@ import DeleteOrderButton from './DeleteOrderButton'
 import DetailList from './DetailList'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import LocalTime from './LocalTime'
 import OrderStatusBadge from './OrderStatusBadge'
 import OrderStatusButton from './OrderStatusButton'
+import RejectOrderButton from './RejectOrderButton'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import UnitCell from './UnitCell'
+import { approveOrder, changeOrderStatus } from '@/app/actions/purchases'
 import type { Unit } from '@/app/lib/item-options'
 import { lineAmount, openOrderStatuses, orderTotal, type OrderStatus } from '@/app/lib/purchase-options'
 
 type PurchaseDetailsProps = {
     order: {
         id: number, supplier: string, orderDate: string, expectedDate: string | null, status: OrderStatus, notes: string, createdBy: string | null
+        submittedBy: string | null, submittedAt: string | null, approvedBy: string | null, approvedAt: string | null, rejectionReason: string
+        // Whether this user can approve or reject it now, and why they still can't approve this one
+        canApprove: boolean, approvalProblem: string | null
         lines: { id: number, item: string, sku: string, unit: Unit, ownUnit: Unit, unitSize: string, quantity: string, cost: string, received: string }[]
     }
     canEdit: boolean
@@ -26,9 +32,10 @@ type PurchaseDetailsProps = {
     canReceive: boolean
 }
 
-// An order that was placed, or a draft for users who can't edit it
+// An order that was placed or waits for approval, or a draft for users who can't edit it
 export default function PurchaseDetails({ order, canEdit, canDelete, canReceive }: PurchaseDetailsProps){
     const showAmount = useAmounts()
+    const { submittedAt, approvedAt } = order
     const isOpen = openOrderStatuses.includes(order.status)
 
     return(
@@ -37,15 +44,21 @@ export default function PurchaseDetails({ order, canEdit, canDelete, canReceive 
                 <ButtonGroup aria-label='Purchase order actions'>
                     {canDelete && order.status === 'draft' && <DeleteOrderButton orderId={order.id}/>}
                     {canEdit && isOpen && <CancelOrderButton orderId={order.id}/>}
-                    {canEdit && order.status === 'ordered' && <OrderStatusButton orderId={order.id} status='draft' label='Back to draft'/>}
+                    {canEdit && (order.status === 'ordered' || order.status === 'waiting') && <OrderStatusButton label='Back to draft' onChange={() => changeOrderStatus(order.id, 'draft')}/>}
+                    {order.canApprove && submittedAt && <RejectOrderButton orderId={order.id} submittedAt={submittedAt}/>}
+                    {order.canApprove && submittedAt && !order.approvalProblem && <OrderStatusButton label='Approve' variant='default' onChange={() => approveOrder(order.id, submittedAt)}/>}
                     {canReceive && isOpen && <Button nativeButton={false} render={<Link href={`/receiving/new?order=${order.id}`}/>}>Receive</Button>}
                 </ButtonGroup>
             </FormHeader>
+            {order.canApprove && order.approvalProblem && <p className='text-sm text-muted-foreground'>{order.approvalProblem}</p>}
             <DetailList details={[
                 { label: 'Supplier', text: order.supplier },
                 { label: 'Added by', text: order.createdBy },
                 { label: 'Order date', text: order.orderDate },
                 { label: 'Expected date', text: order.expectedDate },
+                ...(submittedAt ? [{ label: 'Sent for approval', text: <>{order.submittedBy && `${order.submittedBy}, `}<LocalTime value={submittedAt}/></> }] : []),
+                ...(approvedAt ? [{ label: 'Approved', text: <>{order.approvedBy && `${order.approvedBy}, `}<LocalTime value={approvedAt}/></> }] : []),
+                ...(order.rejectionReason ? [{ label: 'Rejected because', text: order.rejectionReason }] : []),
                 { label: 'Notes', text: order.notes }
             ]}/>
             <Table>

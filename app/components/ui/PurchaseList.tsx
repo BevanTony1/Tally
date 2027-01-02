@@ -42,7 +42,7 @@ export default function PurchaseList({ userId, orders, hasOlder }: PurchaseListD
                 <div className='flex items-center gap-2'>
                     <Label htmlFor='status-filter'>Status</Label>
                     <Select items={filterItems} value={statusFilter} onValueChange={setStatusFilter}>
-                        <SelectTrigger id='status-filter' className='w-40'>
+                        <SelectTrigger id='status-filter' className='w-48'>
                             <SelectValue/>
                         </SelectTrigger>
                         <SelectContent>

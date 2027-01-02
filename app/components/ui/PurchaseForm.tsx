@@ -17,7 +17,7 @@ import RecordPicker from './RecordPicker'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import UndoResetButtons from './UndoResetButtons'
 import UnitSelect from './UnitSelect'
-import type { OrderFormState } from '@/app/actions/purchases'
+import { placeOrder, type OrderFormState } from '@/app/actions/purchases'
 import type { ItemBarcode } from '@/app/lib/barcode-options'
 import { units, type Unit } from '@/app/lib/item-options'
 import { lineAmount, orderTotal, type OrderLineValues, type OrderValues } from '@/app/lib/purchase-options'
@@ -36,14 +36,15 @@ type PurchaseFormProps = {
     items: { id: number, name: string, sku: string, barcodes: ItemBarcode[], unit: Unit, units: { unit: Unit, size: string }[] }[]
     // The saved draft, or nothing when creating one
     // savedSizes is how many were in each unit when it was saved, which is what receiving uses
-    order?: OrderValues & { id: number, supplier: string, savedSizes: { itemId: string, unit: string, size: string }[] }
+    // needsApproval is about what was saved, and rejectionReason is empty unless it was sent back
+    order?: OrderValues & { id: number, supplier: string, needsApproval: boolean, rejectionReason: string, savedSizes: { itemId: string, unit: string, size: string }[] }
     canDelete?: boolean
 }
 
 export default function PurchaseForm({ action: saveAction, suppliers, items, order, canDelete }: PurchaseFormProps){
     const showAmount = useAmounts()
     const [data, action, isPending] = useActionState(saveAction, null)
-    const { isPending: isPlacing, changeStatus } = useOrderStatus(order?.id)
+    const { isPending: isPlacing, changeStatus } = useOrderStatus()
     const isBusy = isPending || isPlacing
     const today = useToday()
     const { value, previous, isChanged, change, undo, reset } = useFormHistory<OrderValues>({
@@ -87,7 +88,7 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
             <FormCard>
                 <FormHeader
                   title={order ? `Purchase order #${order.id}` : 'New purchase order'}
-                  description={order ? `Draft for ${order.supplier}, not placed yet.` : 'Starts as a draft, so you can still change it.'}
+                  description={order ? `Draft for ${order.supplier}, not placed yet.${order.needsApproval ? ' It needs approval, because of what it costs.' : ''}` : 'Starts as a draft, so you can still change it.'}
                   isUpdated={Boolean(order) && isChanged}
                 >
                     <ButtonGroup aria-label='Purchase order actions'>
@@ -96,7 +97,7 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                                 {canDelete && <DeleteOrderButton orderId={order.id} disabled={isBusy}/>}
                                 <UndoResetButtons canUndo={Boolean(previous) && !isBusy} canReset={isChanged && !isBusy} onUndo={undo} onReset={handleReset}/>
                                 {/* Places what was saved, so changes have to be saved first */}
-                                <Button type='button' variant='outline' disabled={isBusy || isChanged} onClick={() => changeStatus('ordered')}>Place order</Button>
+                                <Button type='button' variant='outline' disabled={isBusy || isChanged} onClick={() => changeStatus(() => placeOrder(order.id))}>{order.needsApproval ? 'Send for approval' : 'Place order'}</Button>
                             </>
                         )}
                         {/* A saved order can only be saved again once something changed, here or in the units of its items */}
@@ -104,6 +105,7 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                     </ButtonGroup>
                 </FormHeader>
                 {result?.message && <p className='text-red-500 text-sm'>{result.message}</p>}
+                {order?.rejectionReason && <p className='text-sm whitespace-pre-wrap wrap-anywhere'><span className='font-medium'>Rejected because:</span> {order.rejectionReason}</p>}
                 {/* Placing the order replaces this form, so anything changed meanwhile would be lost */}
                 <div inert={isPlacing} className='contents'>
                     <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>

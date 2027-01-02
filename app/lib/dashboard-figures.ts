@@ -9,6 +9,7 @@ export const figures = {
     sales_today: { label: 'Today\'s sales', icon: 'cash', route: '/report' },
     best_sellers: { label: 'Best sellers', icon: 'star', route: '/report' },
     open_orders: { label: 'Open purchase orders', icon: 'truck', route: '/purchase' },
+    orders_to_approve: { label: 'Orders to approve', icon: 'truck', route: '/purchase' },
     bills_to_pay: { label: 'Bills to pay', icon: 'file', route: billRoute },
     stock_value: { label: 'Stock value', icon: 'box', route: '/report' }
 } satisfies Record<string, Figure>
