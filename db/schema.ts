@@ -1,11 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
-import type { BillPaymentMethod } from '@/app/lib/bill-options'
 import type { DocumentData, FieldType } from '@/app/lib/field-types'
 import type { Unit } from '@/app/lib/item-options'
 import type { RecordScope } from '@/app/lib/page-access'
 import type { OrderStatus } from '@/app/lib/purchase-options'
-import type { PaymentMethod } from '@/app/lib/sale-options'
 import type { RoleKey } from '@/app/lib/roles'
 import type { StockEntryType } from '@/app/lib/stock-options'
 import type { TaxMode } from '@/app/lib/tax-options'
@@ -271,6 +269,24 @@ export const billReceiptTable = pgTable('bill_receipts', {
 }, (table) => [index().on(table.billId)])
 
 // A bill with payments can't be deleted
+// How customers pay, and how suppliers and expenses are paid. The migration payment_methods adds the first ones.
+export const paymentMethodTable = pgTable('payment_methods', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // What the payments have, so it never changes. The app knows cash by it, see app/lib/payment-options.ts.
+    key: varchar({ length: 50 }).notNull().unique(),
+    name: varchar({ length: 255 }).notNull(),
+    // Whether it can be chosen for sales and returns, and for bills and expenses. What was saved with it stays.
+    forSales: boolean('for_sales').notNull().default(true),
+    forPurchases: boolean('for_purchases').notNull().default(true),
+    // Empty for the first ones, and once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [
+    // So card and Card aren't both in the list
+    uniqueIndex('payment_methods_name').on(sql`lower(${table.name})`),
+    index().on(table.createdById)
+])
+
 export const billPaymentTable = pgTable('bill_payments', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     // Made with each form, so sending the same one twice doesn't pay twice
@@ -278,12 +294,12 @@ export const billPaymentTable = pgTable('bill_payments', {
     billId: integer('bill_id').notNull().references(() => billTable.id),
     date: date({ mode: 'string' }).notNull(),
     amount: numeric({ precision: 14, scale: 2 }).notNull(),
-    method: varchar({ length: 50 }).$type<BillPaymentMethod>().notNull(),
+    method: varchar({ length: 50 }).notNull().references(() => paymentMethodTable.key),
     // Like the number of the check
     note: varchar({ length: 255 }).notNull().default(''),
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.billId), index().on(table.createdById)])
+}, (table) => [index().on(table.billId), index().on(table.method), index().on(table.createdById)])
 
 // What expenses are for, like Rent. Everyone who can open Expenses shares these. The migration add_expenses_page adds the first ones.
 export const expenseCategoryTable = pgTable('expense_categories', {
@@ -306,14 +322,14 @@ export const expenseTable = pgTable('expenses', {
     categoryId: integer('category_id').notNull().references(() => expenseCategoryTable.id),
     // With the tax in it
     amount: numeric({ precision: 14, scale: 2 }).notNull(),
-    method: varchar({ length: 50 }).$type<BillPaymentMethod>().notNull(),
+    method: varchar({ length: 50 }).notNull().references(() => paymentMethodTable.key),
     // Like the landlord, can be empty
     paidTo: varchar('paid_to', { length: 255 }).notNull().default(''),
     note: text().notNull().default(''),
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [check('expenses_amount_check', sql`${table.amount} > 0`), index().on(table.date), index().on(table.categoryId), index().on(table.createdById)])
+}, (table) => [check('expenses_amount_check', sql`${table.amount} > 0`), index().on(table.date), index().on(table.categoryId), index().on(table.method), index().on(table.createdById)])
 
 // Where stock is, like a store or a warehouse. There is always at least one, the migration adds the first.
 export const locationTable = pgTable('locations', {
@@ -392,8 +408,9 @@ export const saleTable = pgTable('sales', {
     // A percentage
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('0'),
     taxAmount: numeric('tax_amount', { precision: 30, scale: 2 }).notNull().default('0'),
-    paymentMethod: varchar('payment_method', { length: 50 }).$type<PaymentMethod>().notNull(),
-    // More than the total when there was change
+    // Not used anymore, sale_payments replaced it. Still here with what was saved before that.
+    paymentMethod: varchar('payment_method', { length: 50 }),
+    // Everything the customer handed over. More than the total when there was change, which is always from the cash.
     received: numeric({ precision: 30, scale: 2 }).notNull(),
     // The shift of the cashier, or empty when they had none open
     shiftId: integer('shift_id').references(() => shiftTable.id),
@@ -401,6 +418,18 @@ export const saleTable = pgTable('sales', {
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
 }, (table) => [index().on(table.createdById), index().on(table.customerId), index().on(table.locationId), index().on(table.shiftId)])
+
+// How a sale was paid. The amounts add up to its total, so the change isn't in them.
+export const salePaymentTable = pgTable('sale_payments', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    saleId: integer('sale_id').notNull().references(() => saleTable.id, { onDelete: 'cascade' }),
+    // One that was used can't be deleted
+    method: varchar({ length: 50 }).notNull().references(() => paymentMethodTable.key),
+    // 0 when everything in the sale was free
+    amount: numeric({ precision: 30, scale: 2 }).notNull(),
+    position: integer().notNull().default(0),
+    ...timestamps,
+}, (table) => [unique().on(table.saleId, table.method), index().on(table.method), check('sale_payments_amount_check', sql`${table.amount} >= 0`)])
 
 export const saleLineTable = pgTable('sale_lines', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -466,7 +495,7 @@ export const returnTable = pgTable('returns', {
     locationId: integer('location_id').notNull().references(() => locationTable.id),
     // The day in the time zone of the user
     date: date({ mode: 'string' }).notNull(),
-    refundMethod: varchar('refund_method', { length: 50 }).$type<PaymentMethod>().notNull(),
+    refundMethod: varchar('refund_method', { length: 50 }).notNull().references(() => paymentMethodTable.key),
     // What the customer got back, with the tax
     total: numeric({ precision: 30, scale: 2 }).notNull(),
     // The part of the total that is tax, by the tax of the sale
@@ -477,7 +506,7 @@ export const returnTable = pgTable('returns', {
     // Empty once that user was deleted
     createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
     ...timestamps,
-}, (table) => [index().on(table.saleId), index().on(table.locationId), index().on(table.createdById), index().on(table.shiftId)])
+}, (table) => [index().on(table.saleId), index().on(table.locationId), index().on(table.refundMethod), index().on(table.createdById), index().on(table.shiftId)])
 
 export const returnLineTable = pgTable('return_lines', {
     returnId: integer('return_id').notNull().references(() => returnTable.id, { onDelete: 'cascade' }),

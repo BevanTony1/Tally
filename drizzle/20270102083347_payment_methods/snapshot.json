@@ -1,0 +1,934 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5122f7be-8d5a-4100-a4fe-d4fbf063c781",
+  "prevIds": [
+    "c203fced-4734-4419-b692-1fd8c2e47111"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_methods"
+      ],
+      "writes": [
+        "s|tbl|public.payment_methods",
+        "n|tbl|public.payment_methods",
+        "e|tbl|public.payment_methods",
+        "n|rel|public.payment_methods",
+        "n|type|public.payment_methods",
+        "n|rel|public.payment_methods_pkey",
+        "n|rel|public.payment_methods_key_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "sale_payments"
+      ],
+      "writes": [
+        "s|tbl|public.sale_payments",
+        "n|tbl|public.sale_payments",
+        "e|tbl|public.sale_payments",
+        "n|rel|public.sale_payments",
+        "n|type|public.sale_payments",
+        "n|rel|public.sale_payments_pkey",
+        "n|rel|public.sale_payments_sale_id_method_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sales",
+        "payment_method"
+      ],
+      "writes": [
+        "s|colprop|public.sales.payment_method.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.sales",
+        "n|sch|public",
+        "n|col|public.sales.payment_method"
+      ],
+      "sqlHash": "974712b5bd68b45c"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bill_payments",
+        "bill_payments_method_index"
+      ],
+      "writes": [
+        "s|idx|public.bill_payments_method_index",
+        "n|idx|public.bill_payments_method_index",
+        "e|idx|public.bill_payments_method_index",
+        "n|rel|public.bill_payments_method_index"
+      ],
+      "reads": [
+        "n|tbl|public.bill_payments",
+        "n|sch|public",
+        "n|col|public.bill_payments.method"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "expenses",
+        "expenses_method_index"
+      ],
+      "writes": [
+        "s|idx|public.expenses_method_index",
+        "n|idx|public.expenses_method_index",
+        "e|idx|public.expenses_method_index",
+        "n|rel|public.expenses_method_index"
+      ],
+      "reads": [
+        "n|tbl|public.expenses",
+        "n|sch|public",
+        "n|col|public.expenses.method"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "payment_methods",
+        "payment_methods_name"
+      ],
+      "writes": [
+        "s|idx|public.payment_methods_name",
+        "n|idx|public.payment_methods_name",
+        "e|idx|public.payment_methods_name",
+        "n|rel|public.payment_methods_name"
+      ],
+      "reads": [
+        "n|tbl|public.payment_methods",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "payment_methods",
+        "payment_methods_created_by_id_index"
+      ],
+      "writes": [
+        "s|idx|public.payment_methods_created_by_id_index",
+        "n|idx|public.payment_methods_created_by_id_index",
+        "e|idx|public.payment_methods_created_by_id_index",
+        "n|rel|public.payment_methods_created_by_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.payment_methods",
+        "n|sch|public",
+        "n|col|public.payment_methods.created_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "returns",
+        "returns_refund_method_index"
+      ],
+      "writes": [
+        "s|idx|public.returns_refund_method_index",
+        "n|idx|public.returns_refund_method_index",
+        "e|idx|public.returns_refund_method_index",
+        "n|rel|public.returns_refund_method_index"
+      ],
+      "reads": [
+        "n|tbl|public.returns",
+        "n|sch|public",
+        "n|col|public.returns.refund_method"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sale_payments",
+        "sale_payments_method_index"
+      ],
+      "writes": [
+        "s|idx|public.sale_payments_method_index",
+        "n|idx|public.sale_payments_method_index",
+        "e|idx|public.sale_payments_method_index",
+        "n|rel|public.sale_payments_method_index"
+      ],
+      "reads": [
+        "n|tbl|public.sale_payments",
+        "n|sch|public",
+        "n|col|public.sale_payments.method"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill_payments"
+      ],
+      "writes": [
+        "s|fk|public.bill_payments.bill_payments_method_payment_methods_key_fkey",
+        "n|fk|public.bill_payments.bill_payments_method_payment_methods_key_fkey",
+        "e|fk|public.bill_payments.bill_payments_method_payment_methods_key_fkey",
+        "n|con|public.bill_payments.bill_payments_method_payment_methods_key_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill_payments",
+        "n|sch|public",
+        "n|tbl|public.payment_methods",
+        "n|sch|public",
+        "n|col|public.bill_payments.method",
+        "n|col|public.payment_methods.key",
+        "e|uniqueness|public.payment_methods.key"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "expenses"
+      ],
+      "writes": [
+        "s|fk|public.expenses.expenses_method_payment_methods_key_fkey",
+        "n|fk|public.expenses.expenses_method_payment_methods_key_fkey",
+        "e|fk|public.expenses.expenses_method_payment_methods_key_fkey",
+        "n|con|public.expenses.expenses_method_payment_methods_key_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.expenses",
+        "n|sch|public",
+        "n|tbl|public.payment_methods",
+        "n|sch|public",
+        "n|col|public.expenses.method",
+        "n|col|public.payment_methods.key",
+        "e|uniqueness|public.payment_methods.key"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_methods"
+      ],
+      "writes": [
+        "s|fk|public.payment_methods.payment_methods_created_by_id_users_id_fkey",
+        "n|fk|public.payment_methods.payment_methods_created_by_id_users_id_fkey",
+        "e|fk|public.payment_methods.payment_methods_created_by_id_users_id_fkey",
+        "n|con|public.payment_methods.payment_methods_created_by_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.payment_methods",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.payment_methods.created_by_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "returns"
+      ],
+      "writes": [
+        "s|fk|public.returns.returns_refund_method_payment_methods_key_fkey",
+        "n|fk|public.returns.returns_refund_method_payment_methods_key_fkey",
+        "e|fk|public.returns.returns_refund_method_payment_methods_key_fkey",
+        "n|con|public.returns.returns_refund_method_payment_methods_key_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.returns",
+        "n|sch|public",
+        "n|tbl|public.payment_methods",
+        "n|sch|public",
+        "n|col|public.returns.refund_method",
+        "n|col|public.payment_methods.key",
+        "e|uniqueness|public.payment_methods.key"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sale_payments"
+      ],
+      "writes": [
+        "s|fk|public.sale_payments.sale_payments_sale_id_sales_id_fkey",
+        "n|fk|public.sale_payments.sale_payments_sale_id_sales_id_fkey",
+        "e|fk|public.sale_payments.sale_payments_sale_id_sales_id_fkey",
+        "n|con|public.sale_payments.sale_payments_sale_id_sales_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sale_payments",
+        "n|sch|public",
+        "n|tbl|public.sales",
+        "n|sch|public",
+        "n|col|public.sale_payments.sale_id",
+        "n|col|public.sales.id",
+        "e|uniqueness|public.sales.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sale_payments"
+      ],
+      "writes": [
+        "s|fk|public.sale_payments.sale_payments_method_payment_methods_key_fkey",
+        "n|fk|public.sale_payments.sale_payments_method_payment_methods_key_fkey",
+        "e|fk|public.sale_payments.sale_payments_method_payment_methods_key_fkey",
+        "n|con|public.sale_payments.sale_payments_method_payment_methods_key_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sale_payments",
+        "n|sch|public",
+        "n|tbl|public.payment_methods",
+        "n|sch|public",
+        "n|col|public.sale_payments.method",
+        "n|col|public.payment_methods.key",
+        "e|uniqueness|public.payment_methods.key"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "payment_methods",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "sale_payments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "payment_methods_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "key",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "name",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "for_sales",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "for_purchases",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "created_by_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "sale_payments_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "sale_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "method",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "amount",
+        "type": "numeric(30,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_payments_method_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "method",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "expenses",
+        "name": "expenses_method_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "method",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "payment_methods_name",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "payment_methods_created_by_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "returns",
+        "name": "returns_refund_method_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "refund_method",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "sale_payments_method_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "method",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill_payments",
+        "name": "bill_payments_method_payment_methods_key_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "method"
+        ],
+        "schemaTo": "public",
+        "tableTo": "payment_methods",
+        "columnsTo": [
+          "key"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "expenses",
+        "name": "expenses_method_payment_methods_key_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "method"
+        ],
+        "schemaTo": "public",
+        "tableTo": "payment_methods",
+        "columnsTo": [
+          "key"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "payment_methods_created_by_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "returns",
+        "name": "returns_refund_method_payment_methods_key_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "refund_method"
+        ],
+        "schemaTo": "public",
+        "tableTo": "payment_methods",
+        "columnsTo": [
+          "key"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "sale_payments_sale_id_sales_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "sale_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "sales",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "sale_payments_method_payment_methods_key_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "method"
+        ],
+        "schemaTo": "public",
+        "tableTo": "payment_methods",
+        "columnsTo": [
+          "key"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "payment_methods_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "sale_payments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "sale_payments_sale_id_method_unique",
+        "nameExplicit": false,
+        "columns": [
+          "sale_id",
+          "method"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_methods",
+        "name": "payment_methods_key_key",
+        "nameExplicit": false,
+        "columns": [
+          "key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sale_payments",
+        "name": "sale_payments_amount_check",
+        "value": "\"amount\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"sales\",\"payment_method\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

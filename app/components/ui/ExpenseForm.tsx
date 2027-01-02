@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import AmountField from './AmountField'
 import DatePicker from './DatePicker'
@@ -12,9 +11,10 @@ import DeleteExpenseButton from './DeleteExpenseButton'
 import ExpenseCategoryField from './ExpenseCategoryField'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import MethodField from './MethodField'
 import UndoResetButtons from './UndoResetButtons'
 import type { ExpenseFormState, ExpenseValues } from '@/app/actions/expenses'
-import { billPaymentMethodNames, billPaymentMethods } from '@/app/lib/bill-options'
+import { startMethod, type PaymentOption } from '@/app/lib/payment-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { useFormRound } from '@/hooks/use-form-round'
 import { clearLists } from '@/hooks/use-list'
@@ -24,6 +24,7 @@ type ExpenseFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
     action: (prevState: ExpenseFormState, formData: FormData) => Promise<ExpenseFormState>
     categories: string[]
+    methods: PaymentOption[]
     // Only for a new one. Another one for each form, so sending the same one twice doesn't add two.
     expenseKey?: string
     // The saved expense, or nothing when adding one
@@ -31,20 +32,18 @@ type ExpenseFormProps = {
     canDelete?: boolean
 }
 
-type NewExpenseFormProps = Pick<ExpenseFormProps, 'action' | 'categories'> & {
+type NewExpenseFormProps = Pick<ExpenseFormProps, 'action' | 'categories' | 'methods'> & {
     expenseKey: string
     // Of the expenses this user added. Several, because another tab can add one at the same moment.
     usedKeys: string[]
 }
-
-const methodItems = billPaymentMethodNames.map((name) => ({ value: name, label: billPaymentMethods[name].label }))
 
 export function NewExpenseForm({ expenseKey, usedKeys, ...props }: NewExpenseFormProps){
     const { key, round } = useFormRound(expenseKey, usedKeys)
     return <ExpenseForm key={round} expenseKey={key} {...props}/>
 }
 
-export default function ExpenseForm({ action: saveAction, categories, expenseKey, expense, canDelete = false }: ExpenseFormProps){
+export default function ExpenseForm({ action: saveAction, categories, methods, expenseKey, expense, canDelete = false }: ExpenseFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
     const { value, previous, isChanged, change, undo, reset } = useFormHistory<ExpenseValues>({
@@ -52,7 +51,7 @@ export default function ExpenseForm({ action: saveAction, categories, expenseKey
             amount: expense?.amount ?? '',
             date: expense?.date ?? '',
             category: expense?.category ?? '',
-            method: expense?.method ?? 'bank',
+            method: expense?.method ?? startMethod(methods),
             paidTo: expense?.paidTo ?? '',
             note: expense?.note ?? ''
         },
@@ -103,20 +102,7 @@ export default function ExpenseForm({ action: saveAction, categories, expenseKey
                         {errorText('date')}
                     </div>
                     <ExpenseCategoryField categories={categories} startCategory={startCategory} value={value.category} onChange={(category) => change({ category })} error={result?.errors?.category}/>
-                    <div className='grid content-start gap-2'>
-                        <Label htmlFor='expense-method'>Method</Label>
-                        <Select name='method' items={methodItems} value={value.method} onValueChange={(method) => method && change({ method })}>
-                            <SelectTrigger id='expense-method' className='w-full min-w-0'>
-                                <SelectValue/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    {methodItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                        {errorText('method')}
-                    </div>
+                    <MethodField id='expense-method' name='method' methods={methods} value={value.method} onChange={(method) => change({ method })}>{errorText('method')}</MethodField>
                     <div className='col-span-full grid content-start gap-2'>
                         <Label htmlFor='expense-paid-to'>Paid to</Label>
                         <Input id='expense-paid-to' name='paidTo' type='text' placeholder='Like the landlord' value={value.paidTo} onChange={(event) => change({ paidTo: event.target.value }, 'paidTo')} autoComplete='off' maxLength={255}/>

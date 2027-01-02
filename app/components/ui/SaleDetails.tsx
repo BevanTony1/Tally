@@ -11,7 +11,8 @@ import ReturnStateBadge from './ReturnStateBadge'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { formatCents, lineCents, toCents } from '@/app/lib/amounts'
 import { units, type Unit } from '@/app/lib/item-options'
-import { paymentMethods, type PaymentMethod } from '@/app/lib/sale-options'
+import type { PaidPart } from '@/app/lib/payment-options'
+import { toCashPart } from '@/app/lib/sale-options'
 import { taxLabel, type TaxMode } from '@/app/lib/tax-options'
 
 type SaleDetailsProps = {
@@ -22,15 +23,17 @@ type SaleDetailsProps = {
     canReturn: boolean
     sale: {
         id: number, date: string, total: string, taxMode: TaxMode, taxName: string, taxRate: string, taxAmount: string
-        paymentMethod: PaymentMethod, received: string, customer: string | null, location: string, createdBy: string | null
+        payments: PaidPart[], received: string, customer: string | null, location: string, createdBy: string | null
         lines: { id: number, name: string, unit: Unit, price: string, quantity: string, returned: string, remaining: string }[]
-        returns: { id: number, date: string, refundMethod: PaymentMethod, total: string }[]
+        returns: { id: number, date: string, refundedBy: string, total: string }[]
     }
 }
 
 export default function SaleDetails({ sale, showLocation, canOpenReturns, canReturn }: SaleDetailsProps){
     const showAmount = useAmounts()
     const total = toCents(sale.total)!
+    const cash = toCashPart(sale, sale.payments)
+    const isSplit = sale.payments.length > 1
     const hasReturns = sale.returns.length > 0
     const hasLeft = sale.lines.some((line) => line.remaining !== '0')
     const tax = taxLabel({ name: sale.taxName, rate: sale.taxRate })
@@ -51,10 +54,10 @@ export default function SaleDetails({ sale, showLocation, canOpenReturns, canRet
                 ...(showLocation ? [{ label: 'Location', text: sale.location }] : []),
                 { label: 'Customer', text: sale.customer },
                 { label: 'Cashier', text: sale.createdBy },
-                { label: 'Payment', text: paymentMethods[sale.paymentMethod].label },
-                ...(sale.paymentMethod === 'cash' ? [
-                    { label: 'Received', text: showAmount(sale.received) },
-                    { label: 'Change', text: showAmount(formatCents(toCents(sale.received)! - total)) }
+                { label: 'Payment', text: sale.payments.map(({ name, amount }) => isSplit ? `${name} ${showAmount(amount)}` : name).join(', ') },
+                ...(cash ? [
+                    { label: isSplit ? 'Cash received' : 'Received', text: showAmount(cash.received) },
+                    { label: 'Change', text: showAmount(cash.change) }
                 ] : [])
             ]}/>
             <Table>
@@ -112,7 +115,7 @@ export default function SaleDetails({ sale, showLocation, canOpenReturns, canRet
                                     <TableIndexCell index={index}/>
                                     <TableCell className='font-medium'>{canOpenReturns ? <Link href={`/return/${row.id}`} className='hover:underline'>#{row.id}</Link> : `#${row.id}`}</TableCell>
                                     <TableCell className='tabular-nums'>{row.date}</TableCell>
-                                    <TableCell>{paymentMethods[row.refundMethod].label}</TableCell>
+                                    <TableCell className='max-w-48 truncate'>{row.refundedBy}</TableCell>
                                     <TableCell className='text-right tabular-nums'>{showAmount(row.total)}</TableCell>
                                 </TableRow>
                             ))}

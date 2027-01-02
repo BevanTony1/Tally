@@ -1,6 +1,6 @@
 import { formatCents, formatThousandths, lineCents, toThousandths } from './amounts'
 import type { Unit } from './item-options'
-import type { PaymentMethod } from './sale-options'
+import { cashKey, type PaymentOption } from './payment-options'
 import { addTax, type Tax } from './tax-options'
 
 export const returnRoute = '/return'
@@ -15,7 +15,7 @@ export const returnStates = {
 export type ReturnState = keyof typeof returnStates
 
 // How the customer gets the money, after "Give back ₱50.00"
-export const refundWords: Record<PaymentMethod, string> = { cash: 'in cash', card: 'by card', ewallet: 'by e-wallet' }
+export const refundWords = ({ key, name }: PaymentOption) => key === cashKey ? 'in cash' : `by ${name}`
 
 // A line of a sale, with what came back before
 export type ReturnableLine = { id: number, itemId: number, name: string, unit: Unit, price: string, quantity: string, returned: string, remaining: string, canRestock: boolean }

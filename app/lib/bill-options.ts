@@ -3,20 +3,6 @@ import { formatCents, toCents } from './amounts'
 
 export const billRoute = '/bill'
 
-// How a supplier or an expense is paid. The key is what gets saved in bill_payments.method and expenses.method, so don't rename keys that are in use.
-// Apart from the payment methods of sales, because customers can't pay with all of these.
-export const billPaymentMethods = {
-    cash: { label: 'Cash' },
-    bank: { label: 'Bank transfer' },
-    check: { label: 'Check' },
-    card: { label: 'Card' },
-    ewallet: { label: 'E-wallet' }
-}
-
-export type BillPaymentMethod = keyof typeof billPaymentMethods
-
-export const billPaymentMethodNames = Object.keys(billPaymentMethods) as BillPaymentMethod[]
-
 // Never saved, because it follows from the payments
 export const billStatuses = {
     unpaid: { label: 'Unpaid', variant: 'outline' },

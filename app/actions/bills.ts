@@ -8,10 +8,12 @@ import { db } from '@/db/index'
 import { billPaymentTable, billReceiptTable, billTable, purchaseOrderTable, receiptTable, supplierTable } from '@/db/schema'
 import { amountSchema, positiveAmountSchema } from '@/app/lib/amount-schema'
 import { formatAmount, formatCents, toCents } from '@/app/lib/amounts'
-import { billPaymentMethodNames, billRoute, receiptPrefix, type BillPaymentMethod } from '@/app/lib/bill-options'
+import { billRoute, receiptPrefix } from '@/app/lib/bill-options'
 import { getCompany } from '@/app/lib/company'
 import { verifyPageAccess, type Transaction } from '@/app/lib/dal'
 import { isUniqueViolation } from '@/app/lib/db-errors'
+import { lockPaymentMethods } from '@/app/lib/payment-methods'
+import { methodGoneMessage } from '@/app/lib/payment-options'
 import { dateSchema, pastDateSchema } from '@/app/lib/stock-schemas'
 import { setToast } from '@/app/lib/toast'
 
@@ -192,7 +194,7 @@ export async function deleteBill(billId: number): Promise<void> {
     redirect(billRoute)
 }
 
-export type PaymentValues = { paymentKey: string, date: string, amount: string, method: BillPaymentMethod, note: string }
+export type PaymentValues = { paymentKey: string, date: string, amount: string, method: string, note: string }
 
 export type PaymentFormState = {
     success?: boolean
@@ -205,24 +207,23 @@ const paymentSchema = z.object({
     paymentKey: z.uuid(),
     date: pastDateSchema,
     amount: positiveAmountSchema,
-    method: z.enum(billPaymentMethodNames, 'Choose how it was paid'),
+    method: z.string().min(1, 'Choose how it was paid').max(50, 'Choose how it was paid'),
     note: z.string().trim().max(255, 'Note is too long')
 })
 
 export async function addPayment(billId: number, prevState: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
     const { userId } = await verifyPageAccess(billRoute, 'canEdit')
 
-    const sent = {
+    const inputs: PaymentValues = {
         paymentKey: String(formData.get('paymentKey') ?? ''),
         date: String(formData.get('date') ?? ''),
         amount: String(formData.get('amount') ?? ''),
         method: String(formData.get('method') ?? ''),
         note: String(formData.get('note') ?? '')
     }
-    const inputs: PaymentValues = { ...sent, method: billPaymentMethodNames.find((name) => name === sent.method) ?? 'cash' }
     const parsedId = idSchema.safeParse(billId)
     if(!parsedId.success) return { message: 'Could not save', inputs }
-    const parsedData = paymentSchema.safeParse(sent)
+    const parsedData = paymentSchema.safeParse(inputs)
     if(!parsedData.success){
         const errors = toErrors<PaymentValues>(parsedData.error)
         return { message: errors.paymentKey ? 'Could not save' : undefined, errors, inputs }
@@ -245,6 +246,7 @@ export async function addPayment(billId: number, prevState: PaymentFormState, fo
         const left = toCents(bill.amount)! - toCents(bill.paid)!
         if(left <= BigInt(0)) return { toast: 'This bill is paid already' }
         if(toCents(values.amount)! > left) return { errors: { amount: `Only ${formatAmount(formatCents(left), currency)} is left to pay` } }
+        if(!await lockPaymentMethods(tx, 'forPurchases', [values.method])) return { errors: { method: methodGoneMessage } }
         await tx.insert(billPaymentTable).values({ ...values, billId: bill.id, createdById: userId })
         return null
     })

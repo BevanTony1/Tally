@@ -7,8 +7,8 @@ import DifferenceBadge from './DifferenceBadge'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import LocalTime from './LocalTime'
+import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
-import { paymentMethods } from '@/app/lib/sale-options'
 import { cn } from '@/lib/utils'
 
 type ShiftDetailsProps = {
@@ -21,7 +21,9 @@ type ShiftDetailsProps = {
         // Empty while it is open
         expected: string | null, counted: string | null, difference: string | null
         totals: {
-            saleCount: number, cashSales: string, cardSales: string, ewalletSales: string, cashRefunds: string, cardRefunds: string, ewalletRefunds: string, cashIn: string, cashOut: string
+            saleCount: number, cashSales: string, cashRefunds: string, cashIn: string, cashOut: string
+            // By payment method, without cash
+            others: { key: string, name: string, sales: string, refunds: string }[]
         } | null
         movements: { id: number, amount: string, reason: string, createdAt: string, createdBy: string | null }[]
     }
@@ -68,16 +70,14 @@ export default function ShiftDetails({ shift, showLocation, showNote }: ShiftDet
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                <TableRow>
-                                    <TableCell>{paymentMethods.card.label}</TableCell>
-                                    <TableCell className='text-right tabular-nums'>{showAmount(totals.cardSales)}</TableCell>
-                                    <TableCell className='text-right tabular-nums'>{showAmount(totals.cardRefunds)}</TableCell>
-                                </TableRow>
-                                <TableRow>
-                                    <TableCell>{paymentMethods.ewallet.label}</TableCell>
-                                    <TableCell className='text-right tabular-nums'>{showAmount(totals.ewalletSales)}</TableCell>
-                                    <TableCell className='text-right tabular-nums'>{showAmount(totals.ewalletRefunds)}</TableCell>
-                                </TableRow>
+                                {totals.others.map(({ key, name, sales, refunds }) => (
+                                    <TableRow key={key}>
+                                        <TableCell className='min-w-32 whitespace-normal wrap-anywhere'>{name}</TableCell>
+                                        <TableCell className='text-right tabular-nums'>{showAmount(sales)}</TableCell>
+                                        <TableCell className='text-right tabular-nums'>{showAmount(refunds)}</TableCell>
+                                    </TableRow>
+                                ))}
+                                {totals.others.length === 0 && <TableEmptyRow colSpan={3}>Only cash was used.</TableEmptyRow>}
                             </TableBody>
                         </Table>
                         <p className='text-sm text-muted-foreground'>{totals.saleCount === 1 ? '1 sale' : `${totals.saleCount} sales`} in this shift, with every payment.</p>

@@ -3,13 +3,13 @@ import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import AmountField from './AmountField'
 import DatePicker from './DatePicker'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
+import MethodField from './MethodField'
 import type { PaymentFormState, PaymentValues } from '@/app/actions/bills'
-import { billPaymentMethodNames, billPaymentMethods } from '@/app/lib/bill-options'
+import { startMethod, type PaymentOption } from '@/app/lib/payment-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { useFormRound } from '@/hooks/use-form-round'
 import { clearLists } from '@/hooks/use-list'
@@ -22,6 +22,7 @@ type PaymentFormProps = {
     paymentKey: string
     // Usually all of it is paid at once
     left: string
+    methods: PaymentOption[]
 }
 
 type NewPaymentFormProps = PaymentFormProps & {
@@ -32,19 +33,17 @@ type NewPaymentFormProps = PaymentFormProps & {
 // The amount is null while it wasn't typed. Then it is what is left.
 type Draft = Omit<PaymentValues, 'amount'> & { amount: string | null }
 
-const methodItems = billPaymentMethodNames.map((name) => ({ value: name, label: billPaymentMethods[name].label }))
-
 // Only records a payment, the app doesn't send any money
 export default function NewPaymentForm({ paymentKey, usedKeys, ...props }: NewPaymentFormProps){
     const { key, round } = useFormRound(paymentKey, usedKeys)
     return <PaymentForm key={round} paymentKey={key} {...props}/>
 }
 
-function PaymentForm({ action: saveAction, paymentKey, left }: PaymentFormProps){
+function PaymentForm({ action: saveAction, paymentKey, left, methods }: PaymentFormProps){
     const [data, action, isPending] = useActionState(saveAction, null)
     const today = useToday()
     const { value, change } = useFormHistory<Draft>({
-        saved: { paymentKey, date: '', amount: null, method: 'bank', note: '' },
+        saved: { paymentKey, date: '', amount: null, method: startMethod(methods), note: '' },
         // Without JavaScript the page reloads, so what was typed comes back from the server
         initial: data && !data.success ? data.inputs : undefined
     })
@@ -66,20 +65,7 @@ function PaymentForm({ action: saveAction, paymentKey, left }: PaymentFormProps)
                         <DatePicker id='payment-date' name='date' labelId='payment-date-label' value={value.date || today || ''} onChange={(date) => change({ date })}/>
                         {errorText('date')}
                     </div>
-                    <div className='grid content-start gap-2'>
-                        <Label htmlFor='payment-method'>Method</Label>
-                        <Select name='method' items={methodItems} value={value.method} onValueChange={(method) => method && change({ method })}>
-                            <SelectTrigger id='payment-method' className='w-full min-w-0'>
-                                <SelectValue/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    {methodItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                        {errorText('method')}
-                    </div>
+                    <MethodField id='payment-method' name='method' methods={methods} value={value.method} onChange={(method) => change({ method })}>{errorText('method')}</MethodField>
                     <div className='grid content-start gap-2'>
                         <Label htmlFor='payment-note'>Note</Label>
                         <Input id='payment-note' name='note' type='text' placeholder='Like the number of the check' value={value.note} onChange={(event) => change({ note: event.target.value }, 'note')} autoComplete='off' maxLength={255}/>

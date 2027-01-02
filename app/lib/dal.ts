@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, expenseCategoryTable, expenseTable, fieldTable, heldSaleLineTable, heldSaleTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, expenseCategoryTable, expenseTable, fieldTable, heldSaleLineTable, heldSaleTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, paymentMethodTable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, salePaymentTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { HeldSale } from './held-sale-options'
 import type { Unit } from './item-options'
 import type { StockByLocation } from './location-options'
@@ -23,6 +23,8 @@ import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute }
 import { roleKeys } from './roles'
 import { countRoute } from './count-options'
 import { countLineColumns } from './counts'
+import { methodOrder } from './payment-methods'
+import { cashKey, paymentMethodRoute, type PaidPart } from './payment-options'
 import { openOrderStatuses } from './purchase-options'
 import { returnRoute, type ReturnState } from './return-options'
 import { shiftRoute } from './shift-options'
@@ -338,6 +340,30 @@ export const getLatestLocationId = cache(async() => {
     return location?.id
 })
 
+const paymentMethodColumns = {
+    id: paymentMethodTable.id, name: paymentMethodTable.name, forSales: paymentMethodTable.forSales, forPurchases: paymentMethodTable.forPurchases,
+    isCash: sql<boolean>`${eq(paymentMethodTable.key, cashKey)}`, createdBy: userTable.name
+}
+
+// To manage them. The forms get what can be chosen from selectPaymentOptions.
+export const getPaymentMethods = cache(async() => {
+    await verifyPageAccess(paymentMethodRoute)
+    return db.select(paymentMethodColumns).from(paymentMethodTable).leftJoin(userTable, eq(paymentMethodTable.createdById, userTable.id)).orderBy(...methodOrder)
+})
+
+export const getPaymentMethod = cache(async(methodId: number) => {
+    await verifyPageAccess(paymentMethodRoute)
+    const [method] = await db.select({ ...paymentMethodColumns, updatedAt: paymentMethodTable.updatedAt }).from(paymentMethodTable)
+        .leftJoin(userTable, eq(paymentMethodTable.createdById, userTable.id)).where(eq(paymentMethodTable.id, methodId)).limit(1)
+    return method
+})
+
+export const getLatestPaymentMethodId = cache(async() => {
+    const { userId } = await verifyPageAccess(paymentMethodRoute)
+    const [method] = await db.select({ id: paymentMethodTable.id }).from(paymentMethodTable).where(eq(paymentMethodTable.createdById, userId)).orderBy(desc(paymentMethodTable.id)).limit(1)
+    return method?.id
+})
+
 // The lines of a count with items the user can see. A count without any of those is hidden.
 const visibleCountLine = (itemFilter: SQL | undefined) => sql`l.count_id = "stock_counts"."id" and ${itemFilter ?? sql`true`}`
 
@@ -631,8 +657,8 @@ export const getBill = cache(async(billId: number) => {
             .innerJoin(supplierTable, eq(billTable.supplierId, supplierTable.id)).leftJoin(userTable, eq(billTable.createdById, userTable.id)).where(eq(billTable.id, billId)).limit(1)
         if(!bill) return undefined
         const receipts = await tx.select(billReceiptColumns).from(billReceiptTable).innerJoin(receiptTable, eq(billReceiptTable.receiptId, receiptTable.id)).where(eq(billReceiptTable.billId, billId)).orderBy(asc(receiptTable.id))
-        const payments = await tx.select({ id: billPaymentTable.id, date: billPaymentTable.date, amount: billPaymentTable.amount, method: billPaymentTable.method, note: billPaymentTable.note, createdBy: userTable.name })
-            .from(billPaymentTable).leftJoin(userTable, eq(billPaymentTable.createdById, userTable.id)).where(eq(billPaymentTable.billId, billId)).orderBy(asc(billPaymentTable.id))
+        const payments = await tx.select({ id: billPaymentTable.id, date: billPaymentTable.date, amount: billPaymentTable.amount, method: paymentMethodTable.name, note: billPaymentTable.note, createdBy: userTable.name })
+            .from(billPaymentTable).innerJoin(paymentMethodTable, eq(billPaymentTable.method, paymentMethodTable.key)).leftJoin(userTable, eq(billPaymentTable.createdById, userTable.id)).where(eq(billPaymentTable.billId, billId)).orderBy(asc(billPaymentTable.id))
         return { ...bill, receipts, payments }
     }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 })
@@ -725,7 +751,8 @@ export const getHeldSales = cache(async() => {
 export const getSales = cache(async(limit: number) => {
     await verifyPageAccess('/sale')
     return db.select({
-        id: saleTable.id, date: saleTable.date, total: saleTable.total, paymentMethod: saleTable.paymentMethod, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name,
+        id: saleTable.id, date: saleTable.date, total: saleTable.total, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name,
+        payment: sql<string>`(select string_agg(m.name, ', ' order by p.position, p.id) from ${salePaymentTable} p join ${paymentMethodTable} m on m.key = p.method where p.sale_id = "sales"."id")`,
         items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${saleLineTable} l where l.sale_id = "sales"."id")`,
         returnState: sql<ReturnState>`case when not exists (select 1 from ${returnTable} r where r.sale_id = "sales"."id") then 'none'
             when exists (select 1 from ${saleLineTable} l where l.sale_id = "sales"."id" and l.quantity > (select coalesce(sum(r.quantity), 0) from ${returnLineTable} r where r.sale_line_id = l.id)) then 'partial' else 'full' end`
@@ -744,23 +771,28 @@ export function selectSaleLines(tx: Transaction | typeof db, saleId: number){
     }).from(saleLineTable).where(eq(saleLineTable.saleId, saleId)).orderBy(asc(saleLineTable.position), asc(saleLineTable.id))
 }
 
+// How a sale was paid, in the order of the cashier
+export const selectSalePayments = (tx: Transaction | typeof db, saleId: number): Promise<PaidPart[]> => tx.select({ method: salePaymentTable.method, name: paymentMethodTable.name, amount: salePaymentTable.amount })
+    .from(salePaymentTable).innerJoin(paymentMethodTable, eq(salePaymentTable.method, paymentMethodTable.key)).where(eq(salePaymentTable.saleId, saleId)).orderBy(asc(salePaymentTable.position), asc(salePaymentTable.id))
+
 export const getSale = cache(async(saleId: number) => {
     await verifyPageAccess('/sale')
     const [sale] = await db.select({
         id: saleTable.id, date: saleTable.date, total: saleTable.total, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate, taxAmount: saleTable.taxAmount,
-        paymentMethod: saleTable.paymentMethod, received: saleTable.received, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name
+        received: saleTable.received, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name
     }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).where(eq(saleTable.id, saleId)).limit(1)
     if(!sale) return undefined
-    const [lines, returns] = await Promise.all([
+    const [lines, payments, returns] = await Promise.all([
         selectSaleLines(db, saleId),
-        db.select({ id: returnTable.id, date: returnTable.date, refundMethod: returnTable.refundMethod, total: returnTable.total }).from(returnTable).where(eq(returnTable.saleId, saleId)).orderBy(asc(returnTable.id))
+        selectSalePayments(db, saleId),
+        db.select({ id: returnTable.id, date: returnTable.date, refundedBy: paymentMethodTable.name, total: returnTable.total }).from(returnTable).innerJoin(paymentMethodTable, eq(returnTable.refundMethod, paymentMethodTable.key)).where(eq(returnTable.saleId, saleId)).orderBy(asc(returnTable.id))
     ])
-    return { ...sale, lines, returns }
+    return { ...sale, lines, payments, returns }
 })
 
 const returnColumns = {
     id: returnTable.id, saleId: returnTable.saleId, date: returnTable.date, customer: customerTable.name, location: locationTable.name,
-    refundMethod: returnTable.refundMethod, total: returnTable.total, note: returnTable.note, createdBy: userTable.name
+    refundedBy: paymentMethodTable.name, total: returnTable.total, note: returnTable.note, createdBy: userTable.name
 }
 
 export const getReturns = cache(async(limit: number) => {
@@ -768,14 +800,14 @@ export const getReturns = cache(async(limit: number) => {
     return db.select({
         ...returnColumns,
         items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${returnLineTable} r join ${saleLineTable} l on l.id = r.sale_line_id where r.return_id = "returns"."id")`
-    }).from(returnTable).innerJoin(saleTable, eq(returnTable.saleId, saleTable.id)).innerJoin(locationTable, eq(returnTable.locationId, locationTable.id))
+    }).from(returnTable).innerJoin(saleTable, eq(returnTable.saleId, saleTable.id)).innerJoin(locationTable, eq(returnTable.locationId, locationTable.id)).innerJoin(paymentMethodTable, eq(returnTable.refundMethod, paymentMethodTable.key))
         .leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(userTable, eq(returnTable.createdById, userTable.id)).orderBy(desc(returnTable.id)).limit(limit)
 })
 
 export const getReturn = cache(async(returnId: number) => {
     await verifyPageAccess(returnRoute)
     const [found] = await db.select({ ...returnColumns, taxAmount: returnTable.taxAmount, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate })
-        .from(returnTable).innerJoin(saleTable, eq(returnTable.saleId, saleTable.id)).innerJoin(locationTable, eq(returnTable.locationId, locationTable.id))
+        .from(returnTable).innerJoin(saleTable, eq(returnTable.saleId, saleTable.id)).innerJoin(locationTable, eq(returnTable.locationId, locationTable.id)).innerJoin(paymentMethodTable, eq(returnTable.refundMethod, paymentMethodTable.key))
         .leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(userTable, eq(returnTable.createdById, userTable.id)).where(eq(returnTable.id, returnId)).limit(1)
     if(!found) return undefined
     const lines = await db.select({
@@ -787,9 +819,11 @@ export const getReturn = cache(async(returnId: number) => {
 // A sale that something is brought back from. Without the customer, because whoever does this may not be allowed to open sales.
 export const getReturnableSale = cache(async(saleId: number) => {
     await verifyPageAccess(returnRoute, 'canCreate')
-    const [sale] = await db.select({ id: saleTable.id, date: saleTable.date, locationId: saleTable.locationId, paymentMethod: saleTable.paymentMethod, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate })
+    const [sale] = await db.select({ id: saleTable.id, date: saleTable.date, locationId: saleTable.locationId, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate })
         .from(saleTable).where(eq(saleTable.id, saleId)).limit(1)
-    return sale && { ...sale, lines: await selectSaleLines(db, saleId) }
+    if(!sale) return undefined
+    const [lines, payments] = await Promise.all([selectSaleLines(db, saleId), selectSalePayments(db, saleId)])
+    return { ...sale, lines, payments }
 })
 
 export const getLatestReturnId = cache(async() => {
@@ -805,20 +839,20 @@ export const visibleExpense = (expenseId: number | undefined, userId: number, ac
 )
 
 const expenseColumns = {
-    id: expenseTable.id, date: expenseTable.date, category: expenseCategoryTable.name, paidTo: expenseTable.paidTo, amount: expenseTable.amount, method: expenseTable.method, createdBy: userTable.name
+    id: expenseTable.id, date: expenseTable.date, category: expenseCategoryTable.name, paidTo: expenseTable.paidTo, amount: expenseTable.amount, method: paymentMethodTable.name, createdBy: userTable.name
 }
 
 // The expenses the user can see, the ones that were paid last at the top
 export const getExpenses = cache(async(limit: number) => {
     const { userId, access } = await verifyPageAccess(expenseRoute)
-    return db.select(expenseColumns).from(expenseTable).innerJoin(expenseCategoryTable, eq(expenseTable.categoryId, expenseCategoryTable.id)).leftJoin(userTable, eq(expenseTable.createdById, userTable.id))
+    return db.select(expenseColumns).from(expenseTable).innerJoin(expenseCategoryTable, eq(expenseTable.categoryId, expenseCategoryTable.id)).innerJoin(paymentMethodTable, eq(expenseTable.method, paymentMethodTable.key)).leftJoin(userTable, eq(expenseTable.createdById, userTable.id))
         .where(visibleExpense(undefined, userId, access)).orderBy(desc(expenseTable.date), desc(expenseTable.id)).limit(limit)
 })
 
 export const getExpense = cache(async(expenseId: number) => {
     const { userId, access } = await verifyPageAccess(expenseRoute)
-    const [expense] = await db.select({ ...expenseColumns, note: expenseTable.note, updatedAt: expenseTable.updatedAt }).from(expenseTable)
-        .innerJoin(expenseCategoryTable, eq(expenseTable.categoryId, expenseCategoryTable.id)).leftJoin(userTable, eq(expenseTable.createdById, userTable.id))
+    const [expense] = await db.select({ ...expenseColumns, methodKey: expenseTable.method, note: expenseTable.note, updatedAt: expenseTable.updatedAt }).from(expenseTable)
+        .innerJoin(expenseCategoryTable, eq(expenseTable.categoryId, expenseCategoryTable.id)).innerJoin(paymentMethodTable, eq(expenseTable.method, paymentMethodTable.key)).leftJoin(userTable, eq(expenseTable.createdById, userTable.id))
         .where(visibleExpense(expenseId, userId, access)).limit(1)
     return expense
 })

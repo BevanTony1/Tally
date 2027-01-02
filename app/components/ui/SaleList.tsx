@@ -12,7 +12,6 @@ import { TableIndexCell, TableIndexHead } from './TableIndex'
 import TableSearch from './TableSearch'
 import type { SaleListData } from '@/app/lib/list-data'
 import { returnStates } from '@/app/lib/return-options'
-import { paymentMethods } from '@/app/lib/sale-options'
 import { useReceiptPrinter } from '@/hooks/use-receipt-printer'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
@@ -22,7 +21,7 @@ const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<
     { key: 'customer', label: 'Customer', getText: (sale) => sale.customer ?? '' },
     { key: 'location', label: 'Location', getText: (sale) => sale.location },
     { key: 'items', label: 'Items', getText: (sale) => sale.items },
-    { key: 'payment', label: 'Payment', getText: (sale) => paymentMethods[sale.paymentMethod].label },
+    { key: 'payment', label: 'Payment', getText: (sale) => sale.payment },
     { key: 'total', label: 'Total', getText: (sale) => [showAmount(sale.total), groupThousands(sale.total), sale.total] },
     { key: 'returned', label: 'Returned', getText: (sale) => returnStates[sale.returnState]?.label ?? '' },
     { key: 'createdBy', label: 'Cashier', getText: (sale) => sale.createdBy ?? '' }
@@ -63,7 +62,7 @@ export default function SaleList({ sales, hasOlder, showLocation }: SaleListData
                                 <TableCell className='max-w-48 truncate'>{sale.customer}</TableCell>
                                 {showLocation && <TableCell className='max-w-48 truncate'>{sale.location}</TableCell>}
                                 <TableCell className='max-w-64 truncate'>{sale.items}</TableCell>
-                                <TableCell>{paymentMethods[sale.paymentMethod].label}</TableCell>
+                                <TableCell className='max-w-48 truncate'>{sale.payment}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{showAmount(sale.total)}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{sale.createdBy}</TableCell>
                                 <TableCell className='py-0 text-right'>

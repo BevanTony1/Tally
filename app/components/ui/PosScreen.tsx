@@ -23,7 +23,8 @@ import type { PosListData } from '@/app/lib/list-data'
 import { unitWord, type Unit } from '@/app/lib/item-options'
 import { hasSeveralLocations } from '@/app/lib/location-options'
 import { readPosLocation, savePosLocation } from '@/app/lib/pos-location'
-import { customerGoneMessage, paymentMethods, type Checkout, type CompletedSale, type PaymentMethod } from '@/app/lib/sale-options'
+import { cashKey, settlePayments, type Payment } from '@/app/lib/payment-options'
+import { customerGoneMessage, type Checkout, type CompletedSale } from '@/app/lib/sale-options'
 import { addTax, taxLabel } from '@/app/lib/tax-options'
 import { getSellUnits, sizeText, toOwnQuantity, type SellUnit } from '@/app/lib/unit-options'
 import { readUnfinishedSale, saveUnfinishedSale } from '@/app/lib/unfinished-sale'
@@ -41,6 +42,9 @@ function findProblem(item: PosItem, unit: Unit, option: SellUnit | undefined, qu
     return `Only ${item.onHand} on hand${sizeText(option.size, item.unit) ? `, and this takes ${ownQuantity}` : ''}`
 }
 
+// Most people pay in cash
+const startPayments: Payment[] = [{ method: cashKey, amount: '' }]
+
 const unansweredMessage = 'No answer from the server, so this may already be sold. Try again to find out, it won\'t be sold twice.'
 
 export default function PosScreen(){
@@ -51,7 +55,7 @@ export default function PosScreen(){
     return <Suspense fallback={<PosSkeleton/>}><Register key={data.userId} {...data}/></Suspense>
 }
 
-function Register({ items: allItems, customers, locations, tax, userId, canOpenSales, canAddCustomer, shift, needsShift, canUseShifts, heldSales }: PosListData){
+function Register({ items: allItems, customers, locations, tax, userId, canOpenSales, canAddCustomer, shift, needsShift, canUseShifts, heldSales, paymentMethods }: PosListData){
     const showAmount = useAmounts()
     // Only there when the page was reloaded or left before the outcome was known
     const [unfinished] = useState(() => readUnfinishedSale(userId))
@@ -68,8 +72,8 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     const location = locations.find((location) => location.id === locationId)
     const items = allItems.map((item) => ({ ...item, onHand: location ? item.stock[location.id] ?? '0' : '0' }))
     const [customerId, setCustomerId] = useState<number | null>(unfinished?.checkout.customerId ?? null)
-    const [method, setMethod] = useState<PaymentMethod>(unfinished?.checkout.paymentMethod ?? 'cash')
-    const [received, setReceived] = useState(unfinished?.checkout.received ?? '')
+    const [chosenPayments, setPayments] = useState(unfinished?.checkout.payments ?? startPayments)
+    const [isSplit, setIsSplit] = useState(chosenPayments.length > 1)
     const [message, setMessage] = useState(unfinished ? unansweredMessage : '')
     // Sent, but the answer never came. It may have been sold, so only this same checkout can be sent until that is known.
     const [unanswered, setUnanswered] = useState<Checkout | null>(unfinished?.checkout ?? null)
@@ -98,11 +102,17 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     const isCustomerGone = customerId !== null && !customer && !unanswered
     const subtotal = lines.reduce((sum, { option, quantity }) => sum + (lineCents(quantity, option?.price ?? '') ?? BigInt(0)), BigInt(0))
     const { total, taxAmount } = addTax(subtotal, tax)
-    const receivedCents = toCents(received)
-    const isPaid = method !== 'cash' || (receivedCents !== null && receivedCents >= total)
+    // What was sent is paid at the prices of that moment, also when they changed since
+    const payTotal = unanswered ? toCents(unanswered.total) ?? total : total
+    // A method can be switched off while the cart is open. Until there is an answer, this shows what was sent.
+    const usablePayments = unanswered ? unanswered.payments : chosenPayments.filter(({ method }) => paymentMethods.some(({ key }) => key === method))
+    const payments = usablePayments.length > 0 ? usablePayments : startPayments
+    // Without splitting, everything but cash pays the whole total
+    const given = isSplit ? payments : payments.map(({ method, amount }) => ({ method, amount: method === cashKey ? amount : formatCents(payTotal) }))
+    const settled = settlePayments(payTotal, given)
     const isLocked = isPending || unanswered !== null
     const isShiftMissing = needsShift && !shift
-    const canComplete = location !== undefined && !isShiftMissing && lines.length > 0 && lines.every((line) => line.problem === null) && isPaid && !isPending
+    const canComplete = location !== undefined && !isShiftMissing && lines.length > 0 && lines.every((line) => line.problem === null) && settled.problem === null && !isPending
 
     // What is out of stock can wait for the next delivery, but what can't be saved has to be corrected first
     const canHold = lines.length > 0 && !isLocked && !isCustomerGone && lines.every(({ item, quantity }) => (toThousandths(quantity) ?? BigInt(0)) > BigInt(0) && items.some((other) => other.id === item.id))
@@ -129,8 +139,8 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
         checkoutKey.current = null
         setCart([])
         setCustomerId(null)
-        setReceived('')
-        setMethod('cash')
+        setPayments(startPayments)
+        setIsSplit(false)
         setMessage('')
     }
 
@@ -167,8 +177,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
             lines: lines.map(({ item, unit, option, quantity }) => ({ itemId: item.id, unit, size: option?.size, quantity, price: option?.price ?? '' })),
             total: formatCents(total),
             taxAmount: formatCents(taxAmount),
-            paymentMethod: method,
-            received
+            payments: given
         }
         saveUnfinishedSale(userId, { checkout, items: lines.map((line) => line.item) })
         startCompleting(async () => {
@@ -244,7 +253,7 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
                         <div inert={isLocked} className='contents'>
                             <PosCustomer customers={customers} value={customer?.id ?? null} onChange={setCustomerId} isDeleted={isCustomerGone} canAdd={canAddCustomer}/>
                         </div>
-                        <div inert={isLocked} className='contents'><PosPayment total={total} method={method} onMethodChange={setMethod} received={received} onReceivedChange={setReceived}/></div>
+                        <div inert={isLocked} className='contents'><PosPayment total={payTotal} methods={paymentMethods} payments={payments} onChange={setPayments} isSplit={isSplit} onSplitChange={setIsSplit} settled={settled}/></div>
                         {message && <p role='alert' className='text-sm text-red-500'>{message}</p>}
                         {isShiftMissing && !unanswered && <p className='text-sm text-muted-foreground'>Selling needs an open shift.</p>}
                         <Button type='button' size='lg' disabled={unanswered ? isPending : !canComplete} onClick={handleComplete}>{isPending ? 'Completing...' : unanswered ? 'Try again' : 'Complete sale'}</Button>
@@ -261,12 +270,14 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
                         </DialogHeader>
                         <dl className='grid gap-2 tabular-nums'>
                             <div className='flex justify-between'><dt>Total</dt><dd>{showAmount(completed.total)}</dd></div>
-                            {completed.paymentMethod === 'cash' ? (
+                            {completed.payments.length > 1 ? completed.payments.map(({ method, name, amount }) => <div key={method} className='flex justify-between gap-4'><dt className='min-w-0 wrap-anywhere'>{name}</dt><dd>{showAmount(amount)}</dd></div>)
+                                : !completed.cash && <div className='flex justify-between gap-4'><dt>Paid with</dt><dd className='min-w-0 wrap-anywhere'>{completed.payments[0].name}</dd></div>}
+                            {completed.cash && (
                                 <>
-                                    <div className='flex justify-between'><dt>Received</dt><dd>{showAmount(completed.received)}</dd></div>
-                                    <div className='flex justify-between text-2xl font-medium'><dt>Change</dt><dd>{showAmount(completed.change)}</dd></div>
+                                    <div className='flex justify-between'><dt>{completed.payments.length > 1 ? 'Cash received' : 'Received'}</dt><dd>{showAmount(completed.cash.received)}</dd></div>
+                                    <div className='flex justify-between text-2xl font-medium'><dt>Change</dt><dd>{showAmount(completed.cash.change)}</dd></div>
                                 </>
-                            ) : <div className='flex justify-between'><dt>Paid with</dt><dd>{paymentMethods[completed.paymentMethod].label}</dd></div>}
+                            )}
                         </dl>
                         <DialogFooter>
                             {canOpenSales && <Button variant='outline' nativeButton={false} render={<Link href={`/sale/${completed.id}`}/>}>View sale</Button>}
