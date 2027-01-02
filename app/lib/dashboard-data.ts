@@ -1,5 +1,5 @@
 import 'server-only'
-import { getBillsToPay, getDocuments, getFields, getItems, getLowStock, getOpenPurchaseOrders, getPageAccess, getTodos } from './dal'
+import { getBillsToPay, getDocuments, getFields, getItems, getLowStock, getOpenPurchaseOrders, getPageAccess, getTodos, getWaitingPurchaseOrders } from './dal'
 import type { SectionData } from './dashboard-grid'
 import { formatValue } from './field-types'
 import { priorities, priorityNames, todoStatuses } from './todo-options'
@@ -18,6 +18,18 @@ export async function getOpenOrders(): Promise<SectionData> {
         rows: orders.map((order) => ({ id: order.id, cells: [`#${order.id}`, order.supplier, order.expectedDate ?? '', order.amount] })),
         hasMore: orderCount > orders.length,
         emptyMessage: 'No open purchase orders.'
+    }
+}
+
+// For the figure with the purchase orders that wait for approval
+export async function getOrdersToApprove(): Promise<SectionData> {
+    const { orders, orderCount, amount } = await getWaitingPurchaseOrders(rowLimit)
+    return {
+        totals: [{ label: 'Waiting', value: String(orderCount) }, { label: 'Total', value: amount, isAmount: true }],
+        columns: [{ key: 'order', label: 'Order' }, { key: 'supplier', label: 'Supplier' }, { key: 'createdBy', label: 'Added by' }, { key: 'total', label: 'Total', isNumber: true, isAmount: true }],
+        rows: orders.map((order) => ({ id: order.id, cells: [`#${order.id}`, order.supplier, order.createdBy ?? '', order.total] })),
+        hasMore: orderCount > orders.length,
+        emptyMessage: 'No orders are waiting for approval.'
     }
 }
 

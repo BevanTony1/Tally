@@ -20,7 +20,8 @@ const rolePagesSchema = z.array(z.object({
     records: z.enum(recordScopeNames),
     canCreate: z.boolean(),
     canEdit: z.boolean(),
-    canDelete: z.boolean()
+    canDelete: z.boolean(),
+    canApprove: z.boolean()
 })).max(1000).refine((pages) => new Set(pages.map((page) => page.pageId)).size === pages.length)
 
 const nameSchema = z.string().trim().min(1, 'Name is required').max(255, 'Name is too long')

@@ -12,4 +12,4 @@ export const roleKeys = {
 export type RoleKey = typeof roleKeys[keyof typeof roleKeys]
 
 // A page that was added to a role, with what the role can do there
-export type RolePage = { pageId: number, records: RecordScope, canCreate: boolean, canEdit: boolean, canDelete: boolean }
+export type RolePage = { pageId: number, records: RecordScope, canCreate: boolean, canEdit: boolean, canDelete: boolean, canApprove: boolean }

@@ -19,6 +19,7 @@ export const listKeys = {
     suppliers: '/api/lists/suppliers',
     purchases: '/api/lists/purchases',
     openOrders: '/api/lists/open-orders',
+    ordersToApprove: '/api/lists/orders-to-approve',
     receipts: '/api/lists/receipts',
     bills: '/api/lists/bills',
     billsToPay: (today: string) => `/api/lists/bills-to-pay?today=${today}`,

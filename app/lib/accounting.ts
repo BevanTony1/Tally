@@ -1,4 +1,5 @@
 import 'server-only'
+import { approvalAmountKey, checkApprovalAmount } from './approval-options'
 import type { db } from '@/db/index'
 import type { Transaction } from './dal'
 import type { DocumentData, Field } from './field-types'
@@ -25,8 +26,27 @@ export async function selectNeedsShift(tx: Transaction | typeof db): Promise<boo
     return read?.(shiftRequiredKey) === true
 }
 
+// The amount above which a purchase order needs approval, or null when none of them do
+export async function selectApprovalAmount(tx: Transaction | typeof db): Promise<string | null> {
+    const read = await selectSettings(tx, accountingRoute)
+    const value = read?.(approvalAmountKey) ?? null
+    if(value === null) return null
+    const amount = String(value)
+    // Saving checks this, so it only happens when the settings were changed around it. Ordering without approval would be worse.
+    if(checkApprovalAmount(amount)) throw new Error('The approval amount in Accounting Settings is not usable')
+    return amount
+}
+
 // What is wrong with new settings, by field id
-export function checkAccounting(fields: Field[], data: DocumentData): Record<string, string> {
+export const checkAccounting = (fields: Field[], data: DocumentData): Record<string, string> => ({ ...checkTax(fields, data), ...checkApproval(fields, data) })
+
+function checkApproval(fields: Field[], data: DocumentData): Record<string, string> {
+    const amount = readField(fields, data, approvalAmountKey)
+    const error = amount && amount.value !== null ? checkApprovalAmount(String(amount.value)) : null
+    return amount && error ? { [amount.id]: error } : {}
+}
+
+function checkTax(fields: Field[], data: DocumentData): Record<string, string> {
     const rate = readField(fields, data, taxFieldKeys.rate)
     if(!rate) return {}
     if(rate.value === null){

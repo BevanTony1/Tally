@@ -168,9 +168,11 @@ function StockValue({ today }: ContentProps){
 
 const OpenOrders = ({ title, height }: ContentProps) => <DashboardCardContent listKey={listKeys.openOrders} route={figures.open_orders.route} title={title} height={height}/>
 
+const OrdersToApprove = ({ title, height }: ContentProps) => <DashboardCardContent listKey={listKeys.ordersToApprove} route={figures.orders_to_approve.route} title={title} height={height}/>
+
 const BillsToPay = ({ today, title, height }: ContentProps) => <DashboardCardContent listKey={listKeys.billsToPay(today)} route={figures.bills_to_pay.route} title={title} height={height}/>
 
-const contents = { sales_today: SalesToday, best_sellers: BestSellers, open_orders: OpenOrders, bills_to_pay: BillsToPay, stock_value: StockValue }
+const contents = { sales_today: SalesToday, best_sellers: BestSellers, open_orders: OpenOrders, orders_to_approve: OrdersToApprove, bills_to_pay: BillsToPay, stock_value: StockValue }
 
 type DashboardFigureProps = {
     figure: FigureName
@@ -187,6 +189,7 @@ export default function DashboardFigure({ figure, title, height, className }: Da
         sales_today: `${reportRoute}?${salesTodayAddress}`,
         best_sellers: today === null ? reportRoute : `${reportRoute}?${bestSellersAddress(period, today)}`,
         open_orders: figures.open_orders.route,
+        orders_to_approve: figures.orders_to_approve.route,
         bills_to_pay: figures.bills_to_pay.route,
         stock_value: `${reportRoute}?${stockValueAddress}`
     }

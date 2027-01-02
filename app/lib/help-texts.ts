@@ -58,7 +58,7 @@ export const helpFlows: HelpFlow[] = [
         title: 'Buying stock',
         steps: [
             { page: '/supplier', text: 'Who you buy from.' },
-            { page: '/purchase', text: 'An order has the items, quantities and costs. Once it is placed, it can arrive.' },
+            { page: '/purchase', text: 'An order has the items, quantities and costs. Once it is placed, it can arrive. A large one can need approval first.' },
             { page: '/receiving', text: 'Has what arrived, all at once or in parts.' },
             { page: '/stock', text: 'What arrived is added here by itself, with the type Received.' },
             { page: '/bill', text: 'Has what the supplier wants to be paid for the deliveries, by when, and what was paid.' }
@@ -127,6 +127,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Best sellers are the 10 items that brought in the most money. The period you choose is only for you, and is remembered on this device.', pages: ['/report'] },
             { text: 'Today\'s sales has bars for the last 7 days. In the lowest size it only has the numbers.', pages: ['/report'] },
             { text: 'Open purchase orders has the orders that were placed and didn\'t arrive completely. Still to come is what the missing part costs. An expected date that has passed is red.', pages: ['/purchase'] },
+            { text: 'Orders to approve can be shown too, for roles with Purchase Orders. It has the orders that wait for approval, and the ones that wait longest are at the top.', pages: ['/purchase'] },
             { text: 'Bills to pay has what is left to pay to suppliers, and how much of that is overdue. The bills that are due first are at the top, and a due date that has passed is red.', pages: ['/bill'] }
         ],
         related: ['/todo', '/item', '/low-stock', '/report', '/purchase', '/bill']
@@ -203,29 +204,32 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Receiving and Sales always show every item.' },
             { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.', pages: ['/shift'] },
             { text: 'For Stock Counts, Create is for starting and filling in, Edit for finishing and Delete for removing an open one. Finishing changes the stock.', pages: ['/count'] },
+            { text: 'Approve is only for Purchase Orders. It lets someone approve or reject the orders that cost more than the amount in Accounting Settings, but not the ones they added or sent themselves.', pages: ['/purchase'] },
             { text: 'For Supplier Bills, Create is for adding bills, Edit for changing them and adding payments, and Delete for removing bills and payments. Whoever can open it sees what the deliveries cost.', pages: ['/bill'] },
             { text: 'For Invoices, Create is for making them, which also takes the items out of the stock. Edit is for adding payments and changing the due date and the note, and Delete for removing payments. Whoever can create them can change the prices.', pages: ['/invoice'] },
             { text: 'Only their own also works for Expenses. Then someone only sees the expenses they added. The tab Expenses in Reports needs both pages on the role, with All under Records for Expenses.', pages: ['/expense'] },
             { text: 'A role with Purchase Orders or Reports sees what things cost and what you earn, also on Items. Other roles don\'t.' },
-            { text: 'The figures on the dashboard go by the role too. Today\'s sales, Best sellers and Stock value need Reports, Open purchase orders needs Purchase Orders, and Bills to pay needs Supplier Bills.' },
+            { text: 'The figures on the dashboard go by the role too. Today\'s sales, Best sellers and Stock value need Reports, Open purchase orders and Orders to approve need Purchase Orders, and Bills to pay needs Supplier Bills.' },
             { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
             { text: 'The administrator role can\'t be changed. A role that someone has can\'t be deleted.' }
         ],
         related: ['/user', '/page']
     },
     '/accounting': {
-        summary: 'Sets the tax on sales, and whether a cashier needs an open shift to sell.',
+        summary: 'Sets the tax on sales, whether a cashier needs an open shift to sell, and which purchase orders need approval.',
         usedBy: 'Owners and bookkeepers',
         tasks: [
             { title: 'Set the tax', needs: 'canEdit', steps: ['Choose No tax, Included in prices or Added on top under Tax.', 'Fill in the rate, like 12, and a name, like VAT.', 'Press Save.'] },
-            { title: 'Make a shift needed to sell', needs: 'canEdit', pages: ['/shift'], steps: ['Check that the role of every cashier has Shifts, with the right to create.', 'Turn on Shift needed to sell and press Save.'] }
+            { title: 'Make a shift needed to sell', needs: 'canEdit', pages: ['/shift'], steps: ['Check that the role of every cashier has Shifts, with the right to create.', 'Turn on Shift needed to sell and press Save.'] },
+            { title: 'Make large purchase orders need approval', needs: 'canEdit', pages: ['/purchase'], steps: ['Check that someone else than the buyer has a role with Approve on Purchase Orders. Administrators can always approve.', 'Fill in the amount under Orders above this need approval, and press Save. An order of exactly that amount doesn\'t need it.', 'Make it empty to stop asking for approval.'] }
         ],
         notes: [
             { text: 'It counts for new sales. Each sale keeps the tax it was made with.' },
             { text: 'Until this is filled in, sales have no tax.' },
-            { text: 'While Shift needed to sell is off, someone can also sell without a shift. That cash isn\'t counted for a drawer.' }
+            { text: 'While Shift needed to sell is off, someone can also sell without a shift. That cash isn\'t counted for a drawer.' },
+            { text: 'Another amount for approval counts for orders that are placed from then on. Orders that wait already still need approval, unless someone makes them a draft again.', pages: ['/purchase'] }
         ],
-        related: ['/company', '/pos', '/sale', '/shift']
+        related: ['/company', '/pos', '/sale', '/shift', '/purchase']
     },
     '/payment-method': {
         summary: 'The ways to pay, like cash, card or a bank transfer. Each one can be for sales and returns, for bills and expenses, or for both.',
@@ -456,18 +460,21 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         usedBy: 'Whoever does the buying',
         tasks: [
             { title: 'Create an order', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the supplier and the order date.', 'Choose or scan the items, with the quantity and the cost per unit. Add item adds another line. Scanning a box also chooses that unit.', 'If an item has other units, choose the one you order in under Unit. The quantity and the cost are then for that unit, like a box.', 'Press Submit. The order is a draft now.'] },
-            { title: 'Place an order', needs: 'canEdit', steps: ['Open the draft and check it.', 'Press Place order. From then on, it can be received.', 'Send the order to the supplier yourself, because the app doesn\'t.'] },
-            { title: 'Change an order that was placed', needs: 'canEdit', steps: ['Open it and press Back to draft. This works until something arrived.', 'Change it, press Save, and place it again.'] },
+            { title: 'Place an order', needs: 'canEdit', steps: ['Open the draft and check it.', 'Press Place order. From then on, it can be received.', 'If it says Send for approval instead, the order costs more than the amount that needs approval. Press that, and it is placed once someone approves it.', 'Send the order to the supplier yourself, because the app doesn\'t.'] },
+            { title: 'Approve or reject an order', needs: 'canApprove', steps: ['Choose Waiting for approval under Status, and open the order.', 'Check it and press Approve. That also places it.', 'Or press Reject, fill in the reason and press Reject order. It is a draft again then, with the reason on it.'] },
+            { title: 'Change an order that was placed', needs: 'canEdit', steps: ['Open it and press Back to draft. This works until something arrived, and also while it waits for approval.', 'Change it, press Save, and place it again. If it needs approval, it needs that again.'] },
             { title: 'Stop waiting for the rest', needs: 'canEdit', steps: ['Open the order and press Cancel order. What arrived already stays in stock.'] },
             { title: 'Record what arrived', pages: [['/receiving', 'canCreate']], steps: ['Open the order and press Receive.'] }
         ],
         notes: [
             { text: 'An order doesn\'t add stock. Only receiving it does.' },
             { text: 'Each item can be in an order once, so in one unit.' },
-            { text: 'Draft can still be changed, Ordered is on its way, Partly received still misses something, and Received is complete.' },
+            { text: 'Draft can still be changed, Waiting for approval has to be approved first, Ordered is on its way, Partly received still misses something, and Received is complete.' },
             { text: 'A draft keeps how many are in a unit, like a box of 12, from when it was saved. If that changed on the item, the line shows the new number, and Save uses it.', needs: 'canEdit' },
             { text: 'Only a draft can be deleted.', needs: 'canDelete' },
-            { text: 'The dashboard can show the open orders and what they still cost. An administrator adds that with Edit dashboard.' }
+            { text: 'You can\'t approve an order that you added or sent for approval yourself. Only administrators can.', needs: 'canApprove' },
+            { text: 'An order that waits for approval can\'t be changed, deleted or received.' },
+            { text: 'The dashboard can show the open orders and what they still cost, and the orders to approve. An administrator adds those with Edit dashboard.' }
         ],
         related: ['/supplier', '/receiving', '/item']
     },
