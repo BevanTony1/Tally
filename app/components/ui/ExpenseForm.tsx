@@ -60,6 +60,9 @@ export default function ExpenseForm({ action: saveAction, categories, expenseKey
         initial: data && !data.success ? data.inputs : undefined
     })
 
+    // Stays the same while the form is open, also when the category is renamed meanwhile
+    const [startCategory] = useState((data && !data.success ? data.startCategory : undefined) ?? expense?.category)
+
     // The errors are about what was submitted, so they go too
     const [dismissedData, setDismissedData] = useState<typeof data>(null)
     const result = data === dismissedData ? null : data
@@ -73,6 +76,7 @@ export default function ExpenseForm({ action: saveAction, categories, expenseKey
     return(
         <form action={action} onSubmit={clearLists} onReset={(event) => event.preventDefault()}>
             {expenseKey && <input type='hidden' name='expenseKey' value={expenseKey}/>}
+            {startCategory !== undefined && <input type='hidden' name='startCategory' value={startCategory}/>}
             <FormCard>
                 <FormHeader
                   title={expense ? `Expense #${expense.id}` : 'Add an expense'}
@@ -98,7 +102,7 @@ export default function ExpenseForm({ action: saveAction, categories, expenseKey
                         <DatePicker id='expense-date' name='date' labelId='expense-date-label' value={value.date || today || ''} onChange={(date) => change({ date })}/>
                         {errorText('date')}
                     </div>
-                    <ExpenseCategoryField categories={categories} value={value.category} onChange={(category) => change({ category })} error={result?.errors?.category}/>
+                    <ExpenseCategoryField categories={categories} startCategory={startCategory} value={value.category} onChange={(category) => change({ category })} error={result?.errors?.category}/>
                     <div className='grid content-start gap-2'>
                         <Label htmlFor='expense-method'>Method</Label>
                         <Select name='method' items={methodItems} value={value.method} onValueChange={(method) => method && change({ method })}>

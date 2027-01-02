@@ -7,6 +7,8 @@ import { cleanCategoryName, maxCategoryName } from '@/app/lib/expense-options'
 
 type ExpenseCategoryFieldProps = {
     categories: string[]
+    // What the expense already had, so it isn't new, also when it was renamed meanwhile
+    startCategory?: string
     // The name, because a new one is only saved together with the expense
     value: string
     onChange: (category: string) => void
@@ -14,7 +16,7 @@ type ExpenseCategoryFieldProps = {
 }
 
 // Picks a category, or adds the name that was typed
-export default function ExpenseCategoryField({ categories, value, onChange, error }: ExpenseCategoryFieldProps){
+export default function ExpenseCategoryField({ categories, startCategory, value, onChange, error }: ExpenseCategoryFieldProps){
     const [typed, setTyped] = useState('')
     const isKnown = (name: string) => categories.some((category) => category.toLowerCase() === name.toLowerCase())
     const newName = cleanCategoryName(typed)
@@ -49,7 +51,7 @@ export default function ExpenseCategoryField({ categories, value, onChange, erro
                 </ComboboxContent>
             </Combobox>
             {error && <p id='expense-category-error' className='text-red-500 text-sm'>{error}</p>}
-            {value !== '' && !isKnown(value) && <p className='text-sm text-muted-foreground'>This is a new category. It is added when you save the expense.</p>}
+            {value !== '' && value !== startCategory && !isKnown(value) && <p className='text-sm text-muted-foreground'>This is a new category. It is added when you save the expense.</p>}
         </div>
     )
 }

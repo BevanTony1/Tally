@@ -27,6 +27,8 @@ export type ExpenseFormState = {
     message?: string
     errors?: { [Key in keyof ExpenseValues]?: string }
     inputs: ExpenseValues
+    // The category the form started with. Without JavaScript the page reloads after an error, and would forget it.
+    startCategory?: string
 } | null
 
 const categoryNameSchema = z.string().transform(cleanCategoryName).pipe(z.string().min(1, 'Choose a category').max(maxCategoryName, 'Category is too long'))
@@ -109,15 +111,18 @@ export async function saveExpense(expenseId: number, prevState: ExpenseFormState
 
     const { inputs, values, errors } = readExpense(formData)
     const parsedId = idSchema.safeParse(expenseId)
+    const startCategory = String(formData.get('startCategory') ?? '')
     if(!parsedId.success) return { message: 'Could not save', inputs }
-    if(!values) return { errors, inputs }
+    if(!values) return { errors, inputs, startCategory }
 
     const { category, ...data } = values
     const isSaved = await db.transaction(async (tx) => {
         // First, so an expense that is gone doesn't add a category
         const [expense] = await tx.select({ id: expenseTable.id }).from(expenseTable).where(visibleExpense(parsedId.data, userId, access)).for('update')
         if(!expense) return false
-        await tx.update(expenseTable).set({ ...data, categoryId: await findOrAddCategory(tx, category) }).where(eq(expenseTable.id, expense.id))
+        // Left alone when it wasn't changed here. It can be renamed since the form was opened, and looking up the old name would add that again.
+        const categoryId = category === startCategory ? undefined : await findOrAddCategory(tx, category)
+        await tx.update(expenseTable).set({ ...data, categoryId }).where(eq(expenseTable.id, expense.id))
         return true
     })
 
