@@ -61,9 +61,10 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
     const { counted, differences } = summarizeLines(count.lines)
     const unsaved = Object.keys(drafts).length
     const text = toSearchText(query.trim())
+    const matchesName = (line: Line) => toSearchText(line.item).includes(text) || toSearchText(line.sku).includes(text)
     const results = count.lines.filter((line) => (
         // What went wrong stays on screen, also when the next item was scanned already
-        drafts[line.id]?.message || (matchesCountFilter(line, filter) || touched.has(line.id) || drafts[line.id]) && (text === '' || toSearchText(line.item).includes(text) || toSearchText(line.sku).includes(text) || hasBarcodeLike(line, text))
+        drafts[line.id]?.message || (matchesCountFilter(line, filter) || touched.has(line.id) || drafts[line.id]) && (text === '' || matchesName(line) || hasBarcodeLike(line, text))
     ))
     // The scanned item comes before the ones that only have the code as a part of theirs
     if(text !== '') results.sort((first, second) => Number(isScanned(second, query)) - Number(isScanned(first, query)))
@@ -136,11 +137,11 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
         if(event.key !== 'Enter' || text === '') return
         event.preventDefault()
         // Also the ones the filter hides
-        const line = count.lines.find((line) => isScanned(line, query)) ?? (results.length === 1 ? results[0] : undefined)
+        const line = count.lines.find((line) => isScanned(line, query)) ?? (results.length === 1 && matchesName(results[0]) ? results[0] : undefined)
         if(!line){
             // Selected, so the next scan replaces it
             event.currentTarget.select()
-            return setSearchMessage(results.length === 0 ? `Nothing found for "${query.trim()}" in this count.` : 'More than one item matches, so choose the right one.')
+            return setSearchMessage(results.length === 0 ? `Nothing found for "${query.trim()}" in this count.` : results.length === 1 ? 'This is only a part of a barcode, so choose the item if it is the right one.' : 'More than one item matches, so choose the right one.')
         }
         flushSync(() => {
             setSearchMessage('')

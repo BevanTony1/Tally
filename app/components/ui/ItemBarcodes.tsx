@@ -46,7 +46,8 @@ export default function ItemBarcodes({ ownUnit, otherUnits, value, onChange, err
 
     // A scanner types the code and presses Enter. That starts the next line instead of saving the item.
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>, index: number) => {
-        if(event.key !== 'Enter') return
+        // Enter can also confirm what is typed with an input method, like for Japanese
+        if(event.key !== 'Enter' || event.nativeEvent.isComposing) return
         event.preventDefault()
         if(value[index].code.trim() !== '' && index === value.length - 1) addLine()
     }

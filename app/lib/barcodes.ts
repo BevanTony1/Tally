@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, inArray, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { itemBarcodeTable, itemTable } from '@/db/schema'
 import type { ItemBarcode } from './barcode-options'
 import type { db } from '@/db/index'
@@ -19,7 +19,15 @@ export async function findUsedBarcodes(tx: Transaction | typeof db, codes: strin
     return rows.map(({ code }) => code)
 }
 
-// The same for SKUs
+// Which of these new SKUs are a barcode of an item with another SKU. An item can have its own SKU as a barcode, and then the SKU
+// is just taken. In one query, so an item that is saved meanwhile is seen with both or not at all.
+export async function findSkuClashes(tx: Transaction | typeof db, skus: string[]){
+    if(skus.length === 0) return []
+    const rows = await tx.select({ code: itemBarcodeTable.code }).from(itemBarcodeTable).innerJoin(itemTable, eq(itemBarcodeTable.itemId, itemTable.id)).where(and(inArray(itemBarcodeTable.code, skus), ne(itemTable.sku, itemBarcodeTable.code)))
+    return rows.map(({ code }) => code)
+}
+
+// Which of these are the SKU of an item, leaving out the item itself
 export async function findUsedSkus(tx: Transaction | typeof db, codes: string[], itemId: number | null){
     if(codes.length === 0) return []
     const rows = await tx.select({ sku: itemTable.sku }).from(itemTable).where(and(inArray(itemTable.sku, codes), itemId === null ? undefined : ne(itemTable.id, itemId)))

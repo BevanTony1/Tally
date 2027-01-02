@@ -29,7 +29,8 @@ export default function RecordPicker<T extends { id: number }>({ id, 'aria-label
     const scanned = isScanned && typed.trim() !== '' ? records.find((record) => isScanned(record, typed)) : undefined
 
     const handleKeyDown: ComponentProps<typeof ComboboxInput>['onKeyDown'] = (event) => {
-        if(event.key !== 'Enter' || !isScanned) return
+        // Enter can also confirm what is typed with an input method, like for Japanese
+        if(event.key !== 'Enter' || event.nativeEvent.isComposing || !isScanned) return
         // A scanner presses Enter too, and that shouldn't submit the form. The list still picks what is highlighted.
         event.preventDefault()
         const input = event.currentTarget

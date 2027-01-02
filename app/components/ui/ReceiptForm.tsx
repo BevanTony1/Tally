@@ -77,7 +77,8 @@ export default function ReceiptForm({ action: saveAction, orders, locations, ord
 
     // A scanner types the code and presses Enter, which shouldn't submit the form
     const handleScan = (event: KeyboardEvent<HTMLInputElement>) => {
-        if(event.key !== 'Enter') return
+        // Enter can also confirm what is typed with an input method, like for Japanese
+        if(event.key !== 'Enter' || event.nativeEvent.isComposing) return
         event.preventDefault()
         if(scan.trim() === '') return
         const line = order?.lines.find((line) => isScanned(line, scan))
@@ -96,7 +97,7 @@ export default function ReceiptForm({ action: saveAction, orders, locations, ord
     }
 
     const handleArrivedKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        if(event.key !== 'Enter' || !hasScanned.current) return
+        if(event.key !== 'Enter' || event.nativeEvent.isComposing || !hasScanned.current) return
         event.preventDefault()
         setScanMessage(null)
         focusInput(scanId)

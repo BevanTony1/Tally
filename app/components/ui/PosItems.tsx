@@ -34,7 +34,8 @@ export default function PosItems({ items, onAdd, searchRef }: PosItemsProps){
     const [query, setQuery] = useState('')
     const [message, setMessage] = useState('')
     const text = query.trim().toLowerCase()
-    const results = text === '' ? items : items.filter((item) => item.name.toLowerCase().includes(text) || item.sku.toLowerCase().includes(text) || hasBarcodeLike(item, text))
+    const matchesName = (item: PosItem) => item.name.toLowerCase().includes(text) || item.sku.toLowerCase().includes(text)
+    const results = text === '' ? items : items.filter((item) => matchesName(item) || hasBarcodeLike(item, text))
 
     const handleQuery = (query: string) => {
         setQuery(query)
@@ -53,8 +54,12 @@ export default function PosItems({ items, onAdd, searchRef }: PosItemsProps){
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         if(event.key !== 'Enter' || text === '') return
         event.preventDefault()
-        const item = items.find((item) => isScanned(item, query)) ?? (results.length === 1 ? results[0] : undefined)
-        const problem = item ? addScanned(item) : results.length === 0 ? `Nothing found for "${query.trim()}".` : 'More than one item matches, so tap the right one.'
+        const item = items.find((item) => isScanned(item, query)) ?? (results.length === 1 && matchesName(results[0]) ? results[0] : undefined)
+        const problem = item ? addScanned(item)
+            : results.length === 0 ? `Nothing found for "${query.trim()}".`
+            // It can be the code of something else, so it isn't sold without the cashier choosing it
+            : results.length === 1 ? 'This is only a part of a barcode, so tap the item if it is the right one.'
+            : 'More than one item matches, so tap the right one.'
         if(!problem) return handleQuery('')
         // Selected, so the next scan replaces it
         event.currentTarget.select()

@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import { inArray } from 'drizzle-orm'
 import { db } from '@/db/index'
 import { itemTable } from '@/db/schema'
-import { findUsedBarcodes, lockCodes } from '@/app/lib/barcodes'
+import { findSkuClashes, lockCodes } from '@/app/lib/barcodes'
 import { verifyPageAccess } from '@/app/lib/dal'
 import { dateMark, findUnit, formulaError, importColumnNames, importColumns, maxImportRows, parseYesNo, type ImportColumn, type ImportData, type ImportResult } from '@/app/lib/import-options'
 import { defaultUnit, unitNames, units } from '@/app/lib/item-options'
@@ -83,7 +83,7 @@ async function checkRows({ columns, rows }: ImportData, canSeeCosts: boolean){
     const skus = [...placesBySku.keys()]
     const saved = new Set(skus.length === 0 ? [] : (await db.select({ sku: itemTable.sku }).from(itemTable).where(inArray(itemTable.sku, skus))).map((item) => item.sku))
 
-    const usedBarcodes = new Set(await findUsedBarcodes(db, skus, null))
+    const usedBarcodes = new Set(await findSkuClashes(db, skus))
 
     const results = checked.map(({ sku, problems }, place): ImportResult => {
         const samePlace = sku === undefined ? undefined : placesBySku.get(sku)?.find((other) => other !== place)
@@ -126,7 +126,7 @@ export async function importItems(data: ImportData, locationId: string, today: s
             if(newItems.length === 0) return 0
             await lockCodes(tx)
             // Someone can have added one meanwhile
-            if((await findUsedBarcodes(tx, newItems.map((item) => item.sku), null)).length > 0) return null
+            if((await findSkuClashes(tx, newItems.map((item) => item.sku))).length > 0) return null
             // Always in the same order, so two imports with the same SKUs can't wait for each other forever
             const items = newItems.toSorted((a, b) => a.sku < b.sku ? -1 : 1)
             // Someone can have added one of these meanwhile. That one is skipped, like the others that were already there.

@@ -19,5 +19,8 @@ export function findBarcode({ barcodes }: Scannable, scanned: string){
 // By its barcode or its SKU. Two items never have the same one.
 export const isScanned = (item: Scannable, scanned: string) => item.sku === toCode(scanned) || findBarcode(item, scanned) !== undefined
 
+// A code can have a space that doesn't break the line, but people type a normal one
+const toSearchText = (text: string) => text.replaceAll('\u00a0', ' ').toLowerCase()
+
 // For searching by a part of it
-export const hasBarcodeLike = ({ barcodes }: Scannable, text: string) => barcodes.some(({ code }) => code.toLowerCase().includes(text))
+export const hasBarcodeLike = ({ barcodes }: Scannable, text: string) => barcodes.some(({ code }) => toSearchText(code).includes(toSearchText(text)))
