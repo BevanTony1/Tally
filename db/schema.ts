@@ -449,6 +449,35 @@ export const saleLineTable = pgTable('sale_lines', {
     ...timestamps,
 }, (table) => [unique().on(table.saleId, table.itemId), index().on(table.itemId)])
 
+// A sale that is paid later. What was sold, the customer and the total are in the sale, which has no sale_payments then, and 0 as received.
+// What is left and whether it is paid follow from the payments and the returns.
+export const invoiceTable = pgTable('invoices', {
+    // The number of the invoice
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    saleId: integer('sale_id').notNull().unique().references(() => saleTable.id),
+    dueDate: date('due_date', { mode: 'string' }).notNull(),
+    // Printed on the invoice
+    note: text().notNull().default(''),
+    ...timestamps,
+})
+
+export const invoicePaymentTable = pgTable('invoice_payments', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Made with each form, so sending the same one twice doesn't pay twice
+    paymentKey: uuid('payment_key').notNull().unique(),
+    invoiceId: integer('invoice_id').notNull().references(() => invoiceTable.id),
+    date: date({ mode: 'string' }).notNull(),
+    amount: numeric({ precision: 30, scale: 2 }).notNull(),
+    method: varchar({ length: 50 }).notNull().references(() => paymentMethodTable.key),
+    // Like the number of the check
+    note: varchar({ length: 255 }).notNull().default(''),
+    // The shift of who recorded it, or empty when they had none open
+    shiftId: integer('shift_id').references(() => shiftTable.id),
+    // Empty once that user was deleted
+    createdById: integer('created_by_id').references(() => userTable.id, { onDelete: 'set null' }),
+    ...timestamps,
+}, (table) => [check('invoice_payments_amount_check', sql`${table.amount} > 0`), index().on(table.invoiceId), index().on(table.method), index().on(table.shiftId), index().on(table.createdById)])
+
 // A cart of the POS that was set aside to help someone else. It never changes, so what a cashier sees of it is what they get back.
 // Resuming or deleting closes it: the lines are deleted, and the location and customer emptied, so it doesn't stop those from being deleted.
 // The row stays, so sending the same hold or resume twice is recognized.
@@ -496,8 +525,11 @@ export const returnTable = pgTable('returns', {
     // The day in the time zone of the user
     date: date({ mode: 'string' }).notNull(),
     refundMethod: varchar('refund_method', { length: 50 }).notNull().references(() => paymentMethodTable.key),
-    // What the customer got back, with the tax
+    // What everything that came back was sold for, with the tax
     total: numeric({ precision: 30, scale: 2 }).notNull(),
+    // The money the customer got back. Empty when that is the whole total, which it always is for a sale without an invoice.
+    // Less for an invoice that wasn't paid completely, because the rest is taken off what is left to pay. With 0 the method means nothing.
+    refundAmount: numeric('refund_amount', { precision: 30, scale: 2 }),
     // The part of the total that is tax, by the tax of the sale
     taxAmount: numeric('tax_amount', { precision: 30, scale: 2 }).notNull().default('0'),
     note: varchar({ length: 255 }).notNull().default(''),

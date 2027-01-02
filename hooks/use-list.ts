@@ -26,6 +26,7 @@ export const listKeys = {
     customers: '/api/lists/customers',
     pos: '/api/lists/pos',
     sales: '/api/lists/sales',
+    invoices: '/api/lists/invoices',
     returns: '/api/lists/returns',
     shifts: '/api/lists/shifts',
     pages: '/api/lists/pages',

@@ -9,6 +9,8 @@ import FormHeader from './FormHeader'
 import PrintReceiptButton from './PrintReceiptButton'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import { units, type Unit } from '@/app/lib/item-options'
+import { formatCents, toCents } from '@/app/lib/amounts'
+import { refundedByText } from '@/app/lib/return-options'
 import { taxLabel, type TaxMode } from '@/app/lib/tax-options'
 
 type ReturnDetailsProps = {
@@ -16,7 +18,7 @@ type ReturnDetailsProps = {
     showLocation: boolean
     canOpenSale: boolean
     details: {
-        id: number, saleId: number, date: string, customer: string | null, location: string, refundedBy: string, total: string
+        id: number, saleId: number, date: string, customer: string | null, location: string, refundedBy: string, total: string, refunded: string
         taxMode: TaxMode, taxName: string, taxRate: string, taxAmount: string, note: string, createdBy: string | null
         lines: { id: number, name: string, unit: Unit, price: string, quantity: string, amount: string, isRestocked: boolean }[]
     }
@@ -25,10 +27,13 @@ type ReturnDetailsProps = {
 export default function ReturnDetails({ details, showLocation, canOpenSale }: ReturnDetailsProps){
     const showAmount = useAmounts()
     const tax = taxLabel({ name: details.taxName, rate: details.taxRate })
+    // What was still to be paid on an invoice
+    const takenOff = toCents(details.total)! - toCents(details.refunded)!
     const amounts = [
         ...(details.taxMode === 'added' ? [{ label: tax, amount: details.taxAmount }] : []),
-        { label: 'Refund', amount: details.total },
-        ...(details.taxMode === 'included' ? [{ label: `Includes ${tax}`, amount: details.taxAmount }] : [])
+        { label: takenOff > BigInt(0) ? 'Came back' : 'Refund', amount: details.total },
+        ...(details.taxMode === 'included' ? [{ label: `Includes ${tax}`, amount: details.taxAmount }] : []),
+        ...(takenOff > BigInt(0) ? [{ label: 'Taken off the invoice', amount: formatCents(takenOff) }, { label: 'Refund', amount: details.refunded }] : [])
     ]
 
     return(
@@ -42,7 +47,7 @@ export default function ReturnDetails({ details, showLocation, canOpenSale }: Re
                 { label: 'Date', text: details.date },
                 { label: 'Customer', text: details.customer },
                 ...(showLocation ? [{ label: 'Location', text: details.location }] : []),
-                { label: 'Refunded by', text: details.refundedBy },
+                { label: 'Refunded by', text: refundedByText(details) },
                 { label: 'Added by', text: details.createdBy },
                 { label: 'Note', text: details.note }
             ]}/>

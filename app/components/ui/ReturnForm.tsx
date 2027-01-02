@@ -13,7 +13,9 @@ import LocationField from './LocationField'
 import MethodField from './MethodField'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import type { ReturnFormState, ReturnValues } from '@/app/actions/returns'
+import { splitRefund } from '@/app/lib/invoice-options'
 import { units } from '@/app/lib/item-options'
+import { toCents } from '@/app/lib/amounts'
 import { hasSeveralLocations, type LocationOption } from '@/app/lib/location-options'
 import { cashKey, largestPayment, type PaidPart, type PaymentOption } from '@/app/lib/payment-options'
 import { quantityPrefix } from '@/app/lib/purchase-options'
@@ -26,7 +28,7 @@ import { cn } from '@/lib/utils'
 
 type ReturnFormProps = {
     action: (prevState: ReturnFormState, formData: FormData) => Promise<ReturnFormState>
-    sale: { id: number, date: string, locationId: number, payments: PaidPart[], taxMode: TaxMode, taxName: string, taxRate: string, lines: ReturnableLine[] }
+    sale: { id: number, date: string, locationId: number, payments: PaidPart[], taxMode: TaxMode, taxName: string, taxRate: string, lines: ReturnableLine[], invoice: { id: number, left: string } | null }
     locations: LocationOption[]
     methods: PaymentOption[]
     // The open shift of the user
@@ -53,10 +55,15 @@ export default function ReturnForm({ action: saveAction, sale, locations, method
     const sentQuantities = Object.fromEntries(sale.lines.map((line) => [line.id, line.remaining === '0' ? '' : value.quantities[line.id] ?? '']))
     const { total, taxAmount, lineAmounts } = calculateRefund({ mode: sale.taxMode, rate: sale.taxRate }, sale.lines, sentQuantities)
     const tax = taxLabel({ name: sale.taxName, rate: sale.taxRate })
+    // For an invoice, what is left to pay goes down first. Only the rest is given back.
+    const { refund, takenOff } = sale.invoice ? splitRefund(total, sale.invoice.left) : { refund: total, takenOff: '0.00' }
+    const isOnlyTakenOff = sale.invoice !== null && toCents(refund) === BigInt(0)
     const amounts = [
         ...(sale.taxMode === 'added' ? [{ label: tax, amount: taxAmount, isTotal: false }] : []),
-        { label: 'Refund', amount: total, isTotal: true },
-        ...(sale.taxMode === 'included' ? [{ label: `Includes ${tax}`, amount: taxAmount, isTotal: false }] : [])
+        ...(sale.invoice ? [] : [{ label: 'Refund', amount: total, isTotal: true }]),
+        ...(sale.invoice ? [{ label: 'Came back', amount: total, isTotal: false }] : []),
+        ...(sale.taxMode === 'included' ? [{ label: `Includes ${tax}`, amount: taxAmount, isTotal: false }] : []),
+        ...(sale.invoice ? [{ label: `Taken off invoice #${sale.invoice.id}`, amount: takenOff, isTotal: false }, { label: 'Refund', amount: refund, isTotal: true }] : [])
     ]
     const showLocation = hasSeveralLocations(locations)
     const drawerText = !shift ? 'You have no open shift, so it isn\'t counted in one.'
@@ -72,6 +79,7 @@ export default function ReturnForm({ action: saveAction, sale, locations, method
             {/* What the screen says, so the server can check that it still applies and that nothing else is given back */}
             <input type='hidden' name='shiftId' value={shift?.id ?? ''}/>
             <input type='hidden' name='total' value={total}/>
+            <input type='hidden' name='refund' value={refund}/>
             <FormCard>
                 <FormHeader title={`Return from sale #${sale.id}`} description={`Sold on ${sale.date}. A return can't be changed later.`}>
                     <Button type='submit' disabled={isPending}>{isPending ? 'Submitting...' : 'Submit'}</Button>
@@ -128,11 +136,11 @@ export default function ReturnForm({ action: saveAction, sale, locations, method
                     </dl>
                 </div>
                 <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
-                    <MethodField id='return-method' name='refundMethod' label='Refunded by' methods={methods} value={value.refundMethod} onChange={(refundMethod) => change({ refundMethod })}>
+                    {isOnlyTakenOff ? <input type='hidden' name='refundMethod' value={cashKey}/> : <MethodField id='return-method' name='refundMethod' label='Refunded by' methods={methods} value={value.refundMethod} onChange={(refundMethod) => change({ refundMethod })}>
                         {sale.payments.length > 1 && <p className='text-sm text-muted-foreground wrap-anywhere'>Paid with {sale.payments.map(({ name, amount }) => `${name} ${showAmount(amount)}`).join(', ')}.</p>}
                         <p className='text-sm text-muted-foreground'>{value.refundMethod === cashKey ? `From the cash drawer. ${drawerText}` : 'Pay it back on your own device. The app only writes it down.'}</p>
                         {errorText('refundMethod')}
-                    </MethodField>
+                    </MethodField>}
                     <div className='grid content-start gap-2'>
                         <Label id='return-date-label' htmlFor='return-date'>Date</Label>
                         <DatePicker id='return-date' name='date' labelId='return-date-label' value={value.date || today || ''} onChange={(date) => change({ date })}/>

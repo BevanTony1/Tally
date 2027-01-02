@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, expenseCategoryTable, expenseTable, fieldTable, heldSaleLineTable, heldSaleTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, paymentMethodTable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, salePaymentTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, expenseCategoryTable, expenseTable, fieldTable, heldSaleLineTable, heldSaleTable, invoicePaymentTable, invoiceTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, paymentMethodTable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, salePaymentTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { HeldSale } from './held-sale-options'
 import type { Unit } from './item-options'
 import type { StockByLocation } from './location-options'
@@ -28,6 +28,8 @@ import { cashKey, paymentMethodRoute, type PaidPart } from './payment-options'
 import { openOrderStatuses } from './purchase-options'
 import { returnRoute, type ReturnState } from './return-options'
 import { shiftRoute } from './shift-options'
+import { invoiceRoute } from './invoice-options'
+import { invoiceIsReturned, invoicePaid, invoiceRefunded, invoiceReturned, returnRefunded, selectInvoiceOfSale } from './invoices'
 import { selectShiftTotals } from './shifts'
 import { priorities, priorityNames, todoStatuses, todoStatusNames, type TodoOrder } from './todo-options'
 
@@ -752,11 +754,13 @@ export const getSales = cache(async(limit: number) => {
     await verifyPageAccess('/sale')
     return db.select({
         id: saleTable.id, date: saleTable.date, total: saleTable.total, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name,
-        payment: sql<string>`(select string_agg(m.name, ', ' order by p.position, p.id) from ${salePaymentTable} p join ${paymentMethodTable} m on m.key = p.method where p.sale_id = "sales"."id")`,
+        // Empty for an invoice
+        payment: sql<string | null>`(select string_agg(m.name, ', ' order by p.position, p.id) from ${salePaymentTable} p join ${paymentMethodTable} m on m.key = p.method where p.sale_id = "sales"."id")`,
+        invoiceId: invoiceTable.id,
         items: sql<string>`(select string_agg(l.name, ', ' order by l.position, l.id) from ${saleLineTable} l where l.sale_id = "sales"."id")`,
         returnState: sql<ReturnState>`case when not exists (select 1 from ${returnTable} r where r.sale_id = "sales"."id") then 'none'
             when exists (select 1 from ${saleLineTable} l where l.sale_id = "sales"."id" and l.quantity > (select coalesce(sum(r.quantity), 0) from ${returnLineTable} r where r.sale_line_id = l.id)) then 'partial' else 'full' end`
-    }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).orderBy(desc(saleTable.id)).limit(limit)
+    }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(invoiceTable, eq(invoiceTable.saleId, saleTable.id)).orderBy(desc(saleTable.id)).limit(limit)
 })
 
 // What was sold, with what came back so far. Only what the sale took out of the stock can go back in.
@@ -775,24 +779,98 @@ export function selectSaleLines(tx: Transaction | typeof db, saleId: number){
 export const selectSalePayments = (tx: Transaction | typeof db, saleId: number): Promise<PaidPart[]> => tx.select({ method: salePaymentTable.method, name: paymentMethodTable.name, amount: salePaymentTable.amount })
     .from(salePaymentTable).innerJoin(paymentMethodTable, eq(salePaymentTable.method, paymentMethodTable.key)).where(eq(salePaymentTable.saleId, saleId)).orderBy(asc(salePaymentTable.position), asc(salePaymentTable.id))
 
+// What came back from a sale. refunded is the money the customer got, which is less than the total when an invoice wasn't paid yet.
+const selectSaleReturns = (tx: Transaction | typeof db, saleId: number) => tx.select({ id: returnTable.id, date: returnTable.date, refundedBy: paymentMethodTable.name, total: returnTable.total, refunded: returnRefunded })
+    .from(returnTable).innerJoin(paymentMethodTable, eq(returnTable.refundMethod, paymentMethodTable.key)).where(eq(returnTable.saleId, saleId)).orderBy(asc(returnTable.id))
+
+// How a sale was paid so far, also when that was on its invoice. Each method once.
+export async function selectPaidParts(tx: Transaction | typeof db, saleId: number): Promise<PaidPart[]> {
+    const payments = await selectSalePayments(tx, saleId)
+    if(payments.length > 0) return payments
+    return tx.select({ method: invoicePaymentTable.method, name: paymentMethodTable.name, amount: sql<string>`sum(${invoicePaymentTable.amount})::text` }).from(invoicePaymentTable)
+        .innerJoin(invoiceTable, eq(invoicePaymentTable.invoiceId, invoiceTable.id)).innerJoin(paymentMethodTable, eq(invoicePaymentTable.method, paymentMethodTable.key))
+        .where(eq(invoiceTable.saleId, saleId)).groupBy(invoicePaymentTable.method, paymentMethodTable.name).orderBy(asc(sql`min(${invoicePaymentTable.id})`))
+}
+
 export const getSale = cache(async(saleId: number) => {
     await verifyPageAccess('/sale')
     const [sale] = await db.select({
         id: saleTable.id, date: saleTable.date, total: saleTable.total, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate, taxAmount: saleTable.taxAmount,
-        received: saleTable.received, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name
-    }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).where(eq(saleTable.id, saleId)).limit(1)
+        received: saleTable.received, customer: customerTable.name, location: locationTable.name, createdBy: userTable.name, invoiceId: invoiceTable.id
+    }).from(saleTable).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(invoiceTable, eq(invoiceTable.saleId, saleTable.id)).where(eq(saleTable.id, saleId)).limit(1)
     if(!sale) return undefined
     const [lines, payments, returns] = await Promise.all([
         selectSaleLines(db, saleId),
         selectSalePayments(db, saleId),
-        db.select({ id: returnTable.id, date: returnTable.date, refundedBy: paymentMethodTable.name, total: returnTable.total }).from(returnTable).innerJoin(paymentMethodTable, eq(returnTable.refundMethod, paymentMethodTable.key)).where(eq(returnTable.saleId, saleId)).orderBy(asc(returnTable.id))
+        selectSaleReturns(db, saleId)
     ])
     return { ...sale, lines, payments, returns }
 })
 
+const invoiceColumns = {
+    id: invoiceTable.id, saleId: invoiceTable.saleId, customer: customerTable.name, date: saleTable.date, dueDate: invoiceTable.dueDate, total: saleTable.total,
+    returned: sql<string>`${invoiceReturned}::text`, paid: sql<string>`${invoicePaid}::text`, refunded: sql<string>`${invoiceRefunded}::text`, isReturned: invoiceIsReturned, location: locationTable.name, createdBy: userTable.name
+}
+
+// All that still have to be paid, by when they are due, so none of them is ever missing. After that the newest other ones, up to the limit.
+export const getInvoices = cache(async(settledLimit: number) => {
+    await verifyPageAccess(invoiceRoute)
+    const isOpen = sql`${saleTable.total} - ${invoiceReturned} > ${invoicePaid} - ${invoiceRefunded}`
+    // Both from the same moment, so a payment in between can't leave an invoice out
+    return db.transaction(async (tx) => {
+        const select = () => tx.select(invoiceColumns).from(invoiceTable).innerJoin(saleTable, eq(invoiceTable.saleId, saleTable.id)).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id))
+            .leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id))
+        const open = await select().where(isOpen).orderBy(asc(invoiceTable.dueDate), asc(invoiceTable.id))
+        const settled = await select().where(sql`not (${isOpen})`).orderBy(desc(invoiceTable.id)).limit(settledLimit)
+        return { open, settled }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+})
+
+export const getInvoice = cache(async(invoiceId: number) => {
+    await verifyPageAccess(invoiceRoute)
+    // All from the same moment, so what was paid always matches the payments
+    return db.transaction(async (tx) => {
+        const [invoice] = await tx.select({
+            ...invoiceColumns, note: invoiceTable.note, updatedAt: invoiceTable.updatedAt, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate, taxAmount: saleTable.taxAmount,
+            customerDetails: { address: customerTable.address, phone: customerTable.phone, email: customerTable.email }, locationAddress: locationTable.address
+        }).from(invoiceTable).innerJoin(saleTable, eq(invoiceTable.saleId, saleTable.id)).innerJoin(locationTable, eq(saleTable.locationId, locationTable.id))
+            .leftJoin(customerTable, eq(saleTable.customerId, customerTable.id)).leftJoin(userTable, eq(saleTable.createdById, userTable.id)).where(eq(invoiceTable.id, invoiceId)).limit(1)
+        if(!invoice) return undefined
+        const lines = await selectSaleLines(tx, invoice.saleId)
+        const returns = await selectSaleReturns(tx, invoice.saleId)
+        const payments = await tx.select({ id: invoicePaymentTable.id, date: invoicePaymentTable.date, amount: invoicePaymentTable.amount, method: paymentMethodTable.name, note: invoicePaymentTable.note, createdBy: userTable.name })
+            .from(invoicePaymentTable).innerJoin(paymentMethodTable, eq(invoicePaymentTable.method, paymentMethodTable.key)).leftJoin(userTable, eq(invoicePaymentTable.createdById, userTable.id))
+            .where(eq(invoicePaymentTable.invoiceId, invoiceId)).orderBy(asc(invoicePaymentTable.id))
+        return { ...invoice, lines, returns, payments }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+})
+
+// What an invoice can be made of. Only names and prices, so it needs no access to the pages of the customers and items.
+export const getInvoiceOptions = cache(async() => {
+    const { itemFilter } = await verifyPageAccess(invoiceRoute, 'canCreate')
+    const [customers, items] = await Promise.all([
+        db.select({ id: customerTable.id, name: customerTable.name, phone: customerTable.phone }).from(customerTable).orderBy(asc(customerTable.name), asc(customerTable.id)),
+        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, barcodes: itemBarcodes, unit: itemTable.unit, price: itemTable.price, units: sellUnits }).from(itemTable).where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id))
+    ])
+    return { customers, items }
+})
+
+// The keys of what this user added, so a form knows that it was saved
+export const getRecentInvoiceKeys = cache(async() => {
+    const { userId } = await verifyPageAccess(invoiceRoute)
+    const invoices = await db.select({ key: saleTable.checkoutKey }).from(invoiceTable).innerJoin(saleTable, eq(invoiceTable.saleId, saleTable.id)).where(eq(saleTable.createdById, userId)).orderBy(desc(invoiceTable.id)).limit(50)
+    return invoices.map(({ key }) => key)
+})
+
+export const getInvoicePaymentKeys = cache(async(invoiceId: number) => {
+    const { userId } = await verifyPageAccess(invoiceRoute)
+    const payments = await db.select({ key: invoicePaymentTable.paymentKey }).from(invoicePaymentTable).where(and(eq(invoicePaymentTable.invoiceId, invoiceId), eq(invoicePaymentTable.createdById, userId)))
+    return payments.map(({ key }) => key)
+})
+
 const returnColumns = {
     id: returnTable.id, saleId: returnTable.saleId, date: returnTable.date, customer: customerTable.name, location: locationTable.name,
-    refundedBy: paymentMethodTable.name, total: returnTable.total, note: returnTable.note, createdBy: userTable.name
+    refundedBy: paymentMethodTable.name, total: returnTable.total, refunded: returnRefunded, note: returnTable.note, createdBy: userTable.name
 }
 
 export const getReturns = cache(async(limit: number) => {
@@ -822,8 +900,8 @@ export const getReturnableSale = cache(async(saleId: number) => {
     const [sale] = await db.select({ id: saleTable.id, date: saleTable.date, locationId: saleTable.locationId, taxMode: saleTable.taxMode, taxName: saleTable.taxName, taxRate: saleTable.taxRate })
         .from(saleTable).where(eq(saleTable.id, saleId)).limit(1)
     if(!sale) return undefined
-    const [lines, payments] = await Promise.all([selectSaleLines(db, saleId), selectSalePayments(db, saleId)])
-    return { ...sale, lines, payments }
+    const [lines, payments, invoice] = await Promise.all([selectSaleLines(db, saleId), selectPaidParts(db, saleId), selectInvoiceOfSale(db, saleId)])
+    return { ...sale, lines, payments, invoice: invoice ?? null }
 })
 
 export const getLatestReturnId = cache(async() => {

@@ -15,13 +15,16 @@ import { returnStates } from '@/app/lib/return-options'
 import { useReceiptPrinter } from '@/hooks/use-receipt-printer'
 import { useTableSearch, type SearchColumn } from '@/hooks/use-table-search'
 
+// An invoice has its own payments
+const getPaymentText = (sale: SaleListData['sales'][number]) => sale.invoiceId === null ? sale.payment ?? '' : `Invoice #${sale.invoiceId}`
+
 const getSearchColumns = (showAmount: (amount: string) => string): SearchColumn<SaleListData['sales'][number]>[] => [
     { key: 'sale', label: 'Sale', getText: (sale) => `#${sale.id}` },
     { key: 'date', label: 'Date', getText: (sale) => sale.date },
     { key: 'customer', label: 'Customer', getText: (sale) => sale.customer ?? '' },
     { key: 'location', label: 'Location', getText: (sale) => sale.location },
     { key: 'items', label: 'Items', getText: (sale) => sale.items },
-    { key: 'payment', label: 'Payment', getText: (sale) => sale.payment },
+    { key: 'payment', label: 'Payment', getText: getPaymentText },
     { key: 'total', label: 'Total', getText: (sale) => [showAmount(sale.total), groupThousands(sale.total), sale.total] },
     { key: 'returned', label: 'Returned', getText: (sale) => returnStates[sale.returnState]?.label ?? '' },
     { key: 'createdBy', label: 'Cashier', getText: (sale) => sale.createdBy ?? '' }
@@ -62,11 +65,12 @@ export default function SaleList({ sales, hasOlder, showLocation }: SaleListData
                                 <TableCell className='max-w-48 truncate'>{sale.customer}</TableCell>
                                 {showLocation && <TableCell className='max-w-48 truncate'>{sale.location}</TableCell>}
                                 <TableCell className='max-w-64 truncate'>{sale.items}</TableCell>
-                                <TableCell className='max-w-48 truncate'>{sale.payment}</TableCell>
+                                <TableCell className='max-w-48 truncate'>{getPaymentText(sale)}</TableCell>
                                 <TableCell className='text-right tabular-nums'>{showAmount(sale.total)}</TableCell>
                                 <TableCell className='max-w-48 truncate text-muted-foreground'>{sale.createdBy}</TableCell>
                                 <TableCell className='py-0 text-right'>
-                                    <Button type='button' size='icon-sm' variant='ghost' disabled={isLoading} focusableWhenDisabled onClick={() => print('sale', sale.id)} aria-label={`Print receipt of sale #${sale.id}`} title='Print receipt'><RiPrinterLine/></Button>
+                                    {/* An invoice is printed on its own page */}
+                                    {sale.invoiceId === null && <Button type='button' size='icon-sm' variant='ghost' disabled={isLoading} focusableWhenDisabled onClick={() => print('sale', sale.id)} aria-label={`Print receipt of sale #${sale.id}`} title='Print receipt'><RiPrinterLine/></Button>}
                                 </TableCell>
                             </TableRow>
                         ))}
