@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, heldSaleLineTable, heldSaleTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, expenseCategoryTable, expenseTable, fieldTable, heldSaleLineTable, heldSaleTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { HeldSale } from './held-sale-options'
 import type { Unit } from './item-options'
 import type { StockByLocation } from './location-options'
@@ -17,6 +17,7 @@ import { itemBarcodes } from './barcodes'
 import { billRoute } from './bill-options'
 import type { MarginTax } from './cost-options'
 import { defaultDashboardColumns, withColumns } from './dashboard-grid'
+import { canManageCategories, expenseRoute } from './expense-options'
 import { fullAccess, toPageAccess, viewAccess, type PageAccess, type PageAction } from './page-access'
 import { canAddToRole, canShowOnDashboard, isOpenToEveryone, isSuperAdminRoute } from './page-routes'
 import { roleKeys } from './roles'
@@ -795,6 +796,53 @@ export const getLatestReturnId = cache(async() => {
     const { userId } = await verifyPageAccess(returnRoute)
     const [latest] = await db.select({ id: returnTable.id }).from(returnTable).where(eq(returnTable.createdById, userId)).orderBy(desc(returnTable.id)).limit(1)
     return latest?.id
+})
+
+// The expenses someone can see with this access. Pass expenseId to only find that one.
+export const visibleExpense = (expenseId: number | undefined, userId: number, access: PageAccess) => and(
+    expenseId === undefined ? undefined : eq(expenseTable.id, expenseId),
+    access.records === 'own' ? eq(expenseTable.createdById, userId) : undefined
+)
+
+const expenseColumns = {
+    id: expenseTable.id, date: expenseTable.date, category: expenseCategoryTable.name, paidTo: expenseTable.paidTo, amount: expenseTable.amount, method: expenseTable.method, createdBy: userTable.name
+}
+
+// The expenses the user can see, the ones that were paid last at the top
+export const getExpenses = cache(async(limit: number) => {
+    const { userId, access } = await verifyPageAccess(expenseRoute)
+    return db.select(expenseColumns).from(expenseTable).innerJoin(expenseCategoryTable, eq(expenseTable.categoryId, expenseCategoryTable.id)).leftJoin(userTable, eq(expenseTable.createdById, userTable.id))
+        .where(visibleExpense(undefined, userId, access)).orderBy(desc(expenseTable.date), desc(expenseTable.id)).limit(limit)
+})
+
+export const getExpense = cache(async(expenseId: number) => {
+    const { userId, access } = await verifyPageAccess(expenseRoute)
+    const [expense] = await db.select({ ...expenseColumns, note: expenseTable.note, updatedAt: expenseTable.updatedAt }).from(expenseTable)
+        .innerJoin(expenseCategoryTable, eq(expenseTable.categoryId, expenseCategoryTable.id)).leftJoin(userTable, eq(expenseTable.createdById, userTable.id))
+        .where(visibleExpense(expenseId, userId, access)).limit(1)
+    return expense
+})
+
+// To choose from. Everyone who can open Expenses sees the names, also without seeing all expenses.
+export const getExpenseCategories = cache(async() => {
+    await verifyPageAccess(expenseRoute)
+    return db.select({ id: expenseCategoryTable.id, name: expenseCategoryTable.name }).from(expenseCategoryTable).orderBy(asc(sql`lower(${expenseCategoryTable.name})`))
+})
+
+// With how many expenses each one has, so only for those who can see all of them
+export const getManagedCategories = cache(async() => {
+    const { access } = await verifyPageAccess(expenseRoute)
+    if(!canManageCategories(access)) redirect(expenseRoute)
+    const categories = await db.select({ id: expenseCategoryTable.id, name: expenseCategoryTable.name, expenseCount: sql<number>`(select count(*)::int from ${expenseTable} e where e.category_id = "expense_categories"."id")` })
+        .from(expenseCategoryTable).orderBy(asc(sql`lower(${expenseCategoryTable.name})`))
+    return { categories, access }
+})
+
+// The keys of what this user added, so a form knows that it was saved
+export const getRecentExpenseKeys = cache(async() => {
+    const { userId } = await verifyPageAccess(expenseRoute)
+    const expenses = await db.select({ key: expenseTable.expenseKey }).from(expenseTable).where(eq(expenseTable.createdById, userId)).orderBy(desc(expenseTable.id)).limit(50)
+    return expenses.map(({ key }) => key)
 })
 
 // The shifts someone can see with this access. Pass shiftId to only find that one.

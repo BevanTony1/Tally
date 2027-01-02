@@ -3,7 +3,7 @@ import { formatCents, toCents } from './amounts'
 
 export const billRoute = '/bill'
 
-// How a supplier is paid. The key is what gets saved in bill_payments.method, so don't rename keys that are in use.
+// How a supplier or an expense is paid. The key is what gets saved in bill_payments.method and expenses.method, so don't rename keys that are in use.
 // Apart from the payment methods of sales, because customers can't pay with all of these.
 export const billPaymentMethods = {
     cash: { label: 'Cash' },

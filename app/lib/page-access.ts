@@ -34,7 +34,7 @@ const settingRoutes = [accountingRoute, companyRoute]
 export const isSettingRoute = (route: string) => settingRoutes.includes(route)
 
 // Pages that know who created a record
-const ownedRoutes = ['/item', '/shift']
+const ownedRoutes = ['/item', '/shift', '/expense']
 
 export const hasActionSettings = (route: string) => !openOnlyRoutes.includes(route)
 export const hasActionSetting = (route: string, action: PageAction) => hasActionSettings(route) && (action === 'canCreate' || !createOnlyRoutes.includes(route)) && (action !== 'canDelete' || !isSettingRoute(route))

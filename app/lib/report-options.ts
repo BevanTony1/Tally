@@ -9,18 +9,27 @@ const lineGroups = {
     month: { label: 'Month' }
 }
 
+const expenseGroups = {
+    category: { label: 'Category' },
+    day: { label: 'Day' },
+    month: { label: 'Month' }
+}
+
 const historyGroups = {
     item: { label: 'Item' },
     entry: { label: 'Every entry' }
 }
 
 export type LineGroup = keyof typeof lineGroups
+export type ExpenseGroup = keyof typeof expenseGroups
 export type HistoryGroup = keyof typeof historyGroups
 
 // The keys are in the address of a report, so renaming one breaks bookmarks. The first group is the default.
 export const reports = {
     sales: { label: 'Sales', groups: lineGroups, emptyMessage: 'Nothing was sold with these filters.' },
     purchases: { label: 'Purchases', groups: lineGroups, emptyMessage: 'Nothing was received with these filters.' },
+    // Only for those who can see every expense
+    expenses: { label: 'Expenses', groups: expenseGroups, emptyMessage: 'Nothing was spent with these filters.' },
     value: { label: 'Stock value', groups: null, emptyMessage: 'There was no stock with these filters.' },
     history: { label: 'Stock history', groups: historyGroups, emptyMessage: 'There was no stock with these filters.' }
 }
@@ -47,7 +56,7 @@ type SharedFilters = {
     // One of the groups of the report, empty when it has none
     group: string
     itemId: number | null
-    // Null for all of them. Empty is the items without one.
+    // Null for all of them. Empty is the items without one. For expenses it is one of their own categories.
     category: string | null
     locationId: number | null
 }

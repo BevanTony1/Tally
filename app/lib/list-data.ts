@@ -2,8 +2,9 @@ import 'server-only'
 import { db } from '@/db/index'
 import { selectNeedsShift, selectTax } from './accounting'
 import { billRoute } from './bill-options'
+import { canManageCategories, expenseRoute } from './expense-options'
 import { hasSeveralLocations } from './location-options'
-import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getFields, getHeldSales, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
+import { getBills, getCount, getCounts, getCustomers, getDashboard, getDocuments, getExpenseCategories, getExpenses, getFields, getHeldSales, getItems, getLocationOptions, getLocations, getLowStock, getMarginTax, getOpenPages, getPageAccess, getPages, getPosCustomers, getPosItems, verifyPageAccess, getSections, getPurchaseOrders, getReceipts, getReturns, getSales, getShifts, getStockEntries, getSuppliers, getTodoOrder, getTodos, getTransfers, getUnbilledCount, getUserData, verifySession } from './dal'
 import { getSectionData } from './dashboard-data'
 import type { getHelp } from './help'
 import type { HeldSale } from './held-sale-options'
@@ -105,6 +106,11 @@ export async function getBillList(){
     return { userId, bills: [...open, ...paid.slice(0, historyLimit)], hasMore: paid.length > historyLimit, unbilledCount, canCreate: access?.canCreate ?? false }
 }
 
+export async function getExpenseList(){
+    const [expenses, categories, access, { userId }] = await Promise.all([getExpenses(historyLimit + 1), getExpenseCategories(), getPageAccess(expenseRoute), verifySession()])
+    return { userId, expenses: expenses.slice(0, historyLimit), hasOlder: expenses.length > historyLimit, categories: categories.map(({ name }) => name), canManage: access !== null && canManageCategories(access) }
+}
+
 export async function getCustomerList(){
     const [customers, access] = await Promise.all([getCustomers(), getPageAccess('/customer')])
     return { customers, canEdit: access?.canEdit ?? false }
@@ -196,6 +202,7 @@ export type SupplierListData = Awaited<ReturnType<typeof getSupplierList>>
 export type PurchaseListData = Awaited<ReturnType<typeof getPurchaseList>>
 export type ReceiptListData = Awaited<ReturnType<typeof getReceiptList>>
 export type BillListData = Awaited<ReturnType<typeof getBillList>>
+export type ExpenseListData = Awaited<ReturnType<typeof getExpenseList>>
 export type CustomerListData = Awaited<ReturnType<typeof getCustomerList>>
 export type PosListData = Awaited<ReturnType<typeof getPosList>>
 export type SaleListData = Awaited<ReturnType<typeof getSaleList>>

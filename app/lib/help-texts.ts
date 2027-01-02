@@ -203,6 +203,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Only their own also works for Shifts. Then someone only sees the shifts they opened. With All and the right to create, they can also close the shift of someone else.', pages: ['/shift'] },
             { text: 'For Stock Counts, Create is for starting and filling in, Edit for finishing and Delete for removing an open one. Finishing changes the stock.', pages: ['/count'] },
             { text: 'For Supplier Bills, Create is for adding bills, Edit for changing them and adding payments, and Delete for removing bills and payments. Whoever can open it sees what the deliveries cost.', pages: ['/bill'] },
+            { text: 'Only their own also works for Expenses. Then someone only sees the expenses they added. The tab Expenses in Reports needs both pages on the role, with All under Records for Expenses.', pages: ['/expense'] },
             { text: 'A role with Purchase Orders or Reports sees what things cost and what you earn, also on Items. Other roles don\'t.' },
             { text: 'The figures on the dashboard go by the role too. Today\'s sales, Best sellers and Stock value need Reports, Open purchase orders needs Purchase Orders, and Bills to pay needs Supplier Bills.' },
             { text: 'Everyone can open the dashboard, the Knowledge base and their profile, also without a role. Only administrators can open User and Roles.' },
@@ -238,7 +239,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Receipts always have the details as they are now, also when an older sale is printed again.' },
             { text: 'With more than one location, a receipt has the name of the location, and its address when that is filled in.', pages: ['/location'] },
             { text: 'The receipts are for a printer with paper of 80 mm. They are not registered with a tax office, so ask your accountant whether you need something else.' },
-            { text: 'Currency can only be changed as long as there are no items with a price, purchase orders, sales or shifts. Amounts are never converted.' },
+            { text: 'Currency can only be changed as long as there are no items with a price, purchase orders, sales, shifts or expenses. Amounts are never converted.' },
             { text: 'Until this is filled in, amounts are in Philippine pesos.' }
         ],
         related: ['/accounting']
@@ -275,6 +276,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'See how much was sold or bought', steps: ['Choose the tab Sales or Purchases.', 'Choose a Period, or Custom to pick the days yourself.', 'Choose with Group by whether a row is an item, a category, a day or a month.'] },
             { title: 'See what the stock is worth', steps: ['Choose the tab Stock value.', 'Pick another day under At the end of to see what it was worth then.'] },
             { title: 'See how much you earned', steps: ['Choose the tab Sales and a Period.', 'Look at Profit. It is the amount without tax, minus what those items cost.'] },
+            { title: 'See what is left after your expenses', pages: ['/expense'], steps: ['Choose the tab Expenses and a Period. The tab is there when your role can see every expense.', 'Look at Left after expenses. It is the profit on sales in that period, minus the expenses.', 'Choose with Group by whether a row is a category, a day or a month.'] },
             { title: 'Find out what happened to an item', steps: ['Choose the tab Stock history and pick the item.', 'Choose Every entry under Group by to see each change.'] },
             { title: 'Open a report in Excel or Google Sheets', steps: ['Set the filters.', 'Press Export CSV, and open the file.'] }
         ],
@@ -286,12 +288,14 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Sales of items without a cost are left out of Cost and Profit. Without a known cost shows how much that is.' },
             { text: 'Something that came back and went in stock again takes its cost off too. Something damaged doesn\'t, so it lowers the profit.' },
             { text: 'Filling in or correcting a cost also changes the profit of earlier sales.' },
+            { text: 'The profit on sales is without tax, and expenses are what was paid, with tax. Sales without a known cost are not in the profit. The tab Expenses then shows how much that is.', pages: ['/expense'] },
+            { text: 'Profit on sales and Left after expenses are hidden when you choose a category, or when your role only sees its own items.', pages: ['/expense'] },
             { text: 'The value at price always uses today\'s price.' },
             { text: 'The screen shows at most 500 rows. The totals and the export have all of them.' },
             { text: 'The filters are in the address, so you can bookmark a report.' },
             { text: 'The dashboard can show today\'s sales, the best sellers and the stock value. An administrator adds them with Edit dashboard.' }
         ],
-        related: ['/sale', '/receiving', '/stock']
+        related: ['/sale', '/receiving', '/stock', '/expense']
     },
     '/item': {
         summary: 'Everything you buy, keep or sell. The other pages choose from this list.',
@@ -492,6 +496,30 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         related: ['/receiving', '/supplier', '/purchase']
     },
+    '/expense': {
+        summary: 'What you paid for things that aren\'t items, like rent, electricity and salaries.',
+        usedBy: 'Owners, bookkeepers, and whoever pays for something',
+        tasks: [
+            { title: 'Add an expense', needs: 'canCreate', steps: ['Press the + at the top right.', 'Fill in the Amount, and check the Date. That is the day it was paid.', 'Choose a Category and the Method.', 'Fill in Paid to and Note if you want, and press Submit.'] },
+            { title: 'Add a category', needs: 'canCreate', steps: ['Type its name under Category in the form of an expense.', 'Choose Add with that name. It is added once you save the expense.'] },
+            { title: 'Find an expense', steps: ['Search by category, date, amount or who was paid.', 'Choose a Category next to the search to only see those.'] },
+            { title: 'Change an expense', needs: 'canEdit', steps: ['Open it, change it and press Save.'] },
+            { title: 'Delete an expense', needs: 'canDelete', steps: ['Open it and press Delete.'] },
+            { title: 'Rename a category', needs: 'canEdit', steps: ['Press Categories above the list. That button is only there when you can see every expense.', 'Press Rename, change the name and press Save. Its expenses get the new name too.'] },
+            { title: 'Delete a category', needs: 'canDelete', steps: ['Press Categories above the list. That button is only there when you can see every expense.', 'Press Delete. That only works when no expense has the category.'] }
+        ],
+        notes: [
+            { text: 'Only add what was paid already. The app doesn\'t send any money.' },
+            { text: 'The amount is everything you paid, with the tax in it.' },
+            { text: 'What you buy to sell belongs in Purchase Orders, because that also adds the stock and its cost.', pages: ['/purchase'] },
+            { text: 'Cash from a drawer isn\'t taken off the shift by itself. Add it there with Cash in or out.', pages: [['/shift', 'canCreate']] },
+            { text: 'Your role can be limited to your own expenses. Then you only see the ones you added.' },
+            { text: 'Changing or deleting an expense also changes the reports of that period.', pages: ['/report'] },
+            { text: 'The tab Expenses in Reports adds them up, and shows what is left of the profit on sales. It is there when you can see every expense.', pages: ['/report'] },
+            { text: 'The list shows the newest 500 expenses.' }
+        ],
+        related: ['/report', '/bill', '/shift']
+    },
     '/pos': {
         summary: 'The checkout. Sells items at the counter and takes them off the stock.',
         usedBy: 'Cashiers',
@@ -555,6 +583,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         ],
         notes: [
             { text: 'Expected is the starting amount, with cash sales and cash put in added, and cash refunds and cash taken out subtracted.' },
+            { text: 'An expense that was paid with cash from the drawer isn\'t taken off by itself. Add it with Cash in or out.', needs: 'canCreate', pages: ['/expense'] },
             { text: 'Short means there was less cash than expected, and over means there was more.' },
             { text: 'Card and e-wallet payments don\'t count for the drawer. A closed shift shows them separately.' },
             { text: 'While a shift is open, nobody sees here what should be in the drawer. That keeps the count honest.' },
