@@ -18,6 +18,7 @@ import { TableIndexCell, TableIndexHead } from './TableIndex'
 import UndoResetButtons from './UndoResetButtons'
 import UnitSelect from './UnitSelect'
 import type { OrderFormState } from '@/app/actions/purchases'
+import type { ItemBarcode } from '@/app/lib/barcode-options'
 import { units, type Unit } from '@/app/lib/item-options'
 import { lineAmount, orderTotal, type OrderLineValues, type OrderValues } from '@/app/lib/purchase-options'
 import { ownSize, sizeText } from '@/app/lib/unit-options'
@@ -32,7 +33,7 @@ type PurchaseFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
     action: (prevState: OrderFormState, formData: FormData) => Promise<OrderFormState>
     suppliers: { id: number, name: string }[]
-    items: { id: number, name: string, sku: string, unit: Unit, units: { unit: Unit, size: string }[] }[]
+    items: { id: number, name: string, sku: string, barcodes: ItemBarcode[], unit: Unit, units: { unit: Unit, size: string }[] }[]
     // The saved draft, or nothing when creating one
     // savedSizes is how many were in each unit when it was saved, which is what receiving uses
     order?: OrderValues & { id: number, supplier: string, savedSizes: { itemId: string, unit: string, size: string }[] }
@@ -151,7 +152,7 @@ export default function PurchaseForm({ action: saveAction, suppliers, items, ord
                                     return(
                                         <TableRow key={index}>
                                             <TableIndexCell index={index}/>
-                                            <TableCell className='min-w-64'><ItemPicker aria-label={`Item on line ${index + 1}`} items={items} value={line.itemId} onChange={(itemId) => changeLine(index, { itemId, unit: '' })}/></TableCell>
+                                            <TableCell className='min-w-64'><ItemPicker aria-label={`Item on line ${index + 1}`} items={items} value={line.itemId} onChange={(itemId, unit) => changeLine(index, { itemId, unit: unit ?? '' })}/></TableCell>
                                             <TableCell className='min-w-32'>
                                                 {item && unit && (options.length > 1 ? <UnitSelect aria-label={`Unit on line ${index + 1}`} options={options} value={unit} onChange={(unit) => changeLine(index, { unit: unit === item.unit ? '' : unit })}/> : units[unit].label)}
                                                 {item && size && sizeText(size, item.unit) && <span className='mt-1 block text-xs text-muted-foreground'>{sizeText(size, item.unit)}</span>}

@@ -302,6 +302,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { title: 'Get a warning before it runs out', needs: 'canEdit', pages: ['/low-stock'], steps: ['Open the item.', 'Fill in Minimum stock and press Save. With less than that, it is on the Low Stock page.'] },
             { title: 'Change a price', needs: 'canEdit', steps: ['Open the item.', 'Change Price per unit and press Save. Earlier sales keep the price they were made with.'] },
             { title: 'Buy or sell it in another unit, like a box of 12', needs: 'canEdit', steps: ['Open the item, choose the tab Other units and press Add unit.', 'Choose the Unit, and fill in How many are in one, like 12.', 'Fill in Price for one if you sell it like that. Leave it empty when you only buy it like that.', 'Press Save.'] },
+            { title: 'Add the barcodes of an item', needs: 'canEdit', steps: ['Open the item, choose the tab Barcodes and press Add barcode.', 'Scan the barcode, or type it. A scanner that presses Enter starts the next line by itself.', 'Choose the Unit it is on, like the box. Without other units there is nothing to choose.', 'Press Save.'] },
             { title: 'Fill in what an item costs you', needs: 'canEdit', needsCosts: true, steps: ['Open the item.', 'Fill in Cost per unit. The margin is below it.', 'Press Save. It counts for what comes in from then on, and for stock that had no cost yet.'] },
             { title: 'Correct the cost of stock you have', needs: 'canEdit', needsCosts: true, steps: ['Open the item, and find it in Cost of the stock.', 'Press the pencil, fill in the right cost and press Save. The profit of what was sold from it changes too.'] },
             { title: 'Delete an item', needs: 'canDelete', steps: ['Open the item and press Delete.'] }
@@ -316,7 +317,9 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'Changing how many are in one only counts for new orders and sales.', needs: 'canEdit' },
             { text: 'A draft order keeps the number it was saved with. Open it and press Save to use the new one.', pages: [['/purchase', 'canEdit']] },
             { text: 'To change the Unit of an item that has other units, remove those first, on the tab Other units.', needs: 'canEdit' },
-            { text: 'Two items can\'t have the same SKU.' },
+            { text: 'Two items can\'t have the same SKU or barcode, and a barcode can\'t be the SKU of another item. So a scan always finds one item.' },
+            { text: 'Scanning works with a scanner that types the code and presses Enter, like most of them do. The camera of a phone doesn\'t work.' },
+            { text: 'Searching the list finds an item by its barcode too.' },
             { text: 'An import only adds new items. A row with a SKU that is already there is skipped, and that item stays as it is.', needs: 'canCreate' },
             { text: 'An import adds all new items or nothing, at most 2,000 at once. The opening stock in a file goes to one location.', needs: 'canCreate' },
             { text: 'Write prices in an import like 1200.50, without a comma or currency sign.', needs: 'canCreate' },
@@ -329,13 +332,14 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'The history of everything that came in or went out. What is on hand is all of it added up.',
         usedBy: 'Warehouse and store staff',
         tasks: [
-            { title: 'Add or take off stock by hand', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the item, and Stock in or Stock out.', 'Fill in the quantity, the date and a reason, like Damaged.', 'Press Submit.'] },
+            { title: 'Add or take off stock by hand', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the item or scan it in that field, and choose Stock in or Stock out.', 'Fill in the quantity, the date and a reason, like Damaged.', 'Press Submit.'] },
             { title: 'Fix a mistake', needs: 'canCreate', steps: ['Add a new entry that does the opposite. Entries can\'t be changed or deleted.'] },
             { title: 'Correct many items at once', pages: [['/count', 'canCreate']], steps: ['Start a count on the Stock Counts page. It adds the entries once it is finished.'] },
             { title: 'Find entries', steps: ['Use the search field, or choose a Type.'] }
         ],
         notes: [
             { text: 'Buying, selling, returning, moving and counting stock add their own entries, so don\'t add those again.' },
+            { text: 'The quantity is in the unit of the item, also after scanning the barcode of a box. That unit is shown below the item.', needs: 'canCreate' },
             { text: 'Stock can\'t go below zero, in any location.' },
             { text: 'What you add by hand gets the Cost per unit of the item. Stock out takes what came in first.', needsCosts: true },
             { text: 'With more than one location, you also choose where the stock is.' },
@@ -361,7 +365,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'Moves stock from one location to another.',
         usedBy: 'Warehouse and store staff',
         tasks: [
-            { title: 'Move stock', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose From and To.', 'Choose the items and how many. Add item adds another line.', 'Press Submit. The stock is moved right away.'] },
+            { title: 'Move stock', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose From and To.', 'Choose or scan the items, and fill in how many in the unit that is shown. Add item adds another line.', 'Press Submit. The stock is moved right away.'] },
             { title: 'Fix a mistake', needs: 'canCreate', steps: ['Move it back with a new transfer. Transfers can\'t be changed or deleted.'] },
             { title: 'See what was moved', steps: ['Open the transfer from the list.'] }
         ],
@@ -377,7 +381,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         tasks: [
             { title: 'Start a count', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose All items or one category.', 'Press Submit. The stock doesn\'t change yet.'] },
             { title: 'Fill in what you count', needs: 'canCreate', steps: ['Open the count.', 'Fill in how many there are and press Enter. That saves it, and goes to the next item.', 'Fill in 0 when there is none. Leave empty what you didn\'t count.', 'Look at Difference. If it is a surprise, count again and fill in the right number.'] },
-            { title: 'Count with a scanner', needs: 'canCreate', steps: ['Click the search field and scan the SKU.', 'Fill in how many there are and press Enter. Then scan the next one.'] },
+            { title: 'Count with a scanner', needs: 'canCreate', steps: ['Click the search field and scan the barcode of the item, or its SKU.', 'Fill in how many there are and press Enter. Also after scanning a box, count in the unit that is shown with the item.', 'Scan the next one.'] },
             { title: 'See what is left to count', steps: ['Open the count, and choose Not counted under Show. This device remembers it for each count.'] },
             { title: 'Finish a count', needs: 'canEdit', steps: ['Open the count and check the differences.', 'Press Finish count, read what will change, and press Finish count again.'] },
             { title: 'Delete a count', needs: 'canDelete', steps: ['Open the count and press Delete. Only an open one can be deleted, and the stock doesn\'t change.'] }
@@ -424,7 +428,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'What you ordered from suppliers, what it costs, and how much of it arrived.',
         usedBy: 'Whoever does the buying',
         tasks: [
-            { title: 'Create an order', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the supplier and the order date.', 'Choose the items, with the quantity and the cost per unit. Add item adds another line.', 'If an item has other units, choose the one you order in under Unit. The quantity and the cost are then for that unit, like a box.', 'Press Submit. The order is a draft now.'] },
+            { title: 'Create an order', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the supplier and the order date.', 'Choose or scan the items, with the quantity and the cost per unit. Add item adds another line. Scanning a box also chooses that unit.', 'If an item has other units, choose the one you order in under Unit. The quantity and the cost are then for that unit, like a box.', 'Press Submit. The order is a draft now.'] },
             { title: 'Place an order', needs: 'canEdit', steps: ['Open the draft and check it.', 'Press Place order. From then on, it can be received.', 'Send the order to the supplier yourself, because the app doesn\'t.'] },
             { title: 'Change an order that was placed', needs: 'canEdit', steps: ['Open it and press Back to draft. This works until something arrived.', 'Change it, press Save, and place it again.'] },
             { title: 'Stop waiting for the rest', needs: 'canEdit', steps: ['Open the order and press Cancel order. What arrived already stays in stock.'] },
@@ -445,6 +449,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         usedBy: 'Whoever unpacks the deliveries',
         tasks: [
             { title: 'Receive a delivery', needs: 'canCreate', steps: ['Press the + at the top right.', 'Choose the purchase order.', 'Fill in under Arrived now what is really there.', 'Fill in the number of the delivery note if you have one, and press Submit.'] },
+            { title: 'Receive with a scanner', needs: 'canCreate', steps: ['Choose the purchase order, and click the field Scan an item.', 'Scan the barcode of an item, or its SKU. That goes to its line and selects Arrived now.', 'Fill in how many arrived in the unit of that line, and press Enter. Then scan the next one.', 'Check the other lines too. They start with everything that is still open, also when you didn\'t scan them.', 'Press Submit.'] },
             { title: 'Receive the rest later', needs: 'canCreate', steps: ['Do the same again when it arrives. Still open shows what is missing.'] },
             { title: 'See an earlier delivery', steps: ['Open it from the list.'] },
             { title: 'Add the bill of a delivery', pages: [['/bill', 'canCreate']], steps: ['Open the delivery from the list and press Add bill. When it has a bill already, its number is under Bill.'] }
@@ -491,7 +496,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
         summary: 'The checkout. Sells items at the counter and takes them off the stock.',
         usedBy: 'Cashiers',
         tasks: [
-            { title: 'Sell something', steps: ['Tap the items, or scan their barcode when it is the same as the SKU.', 'Change the quantity in the cart if needed. For an item that is sold in several units, choose the unit there too, like a box.', 'Choose Cash, Card or E-wallet.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
+            { title: 'Sell something', steps: ['Tap the items, or scan their barcode or SKU. The barcode of a box adds a box.', 'Change the quantity in the cart if needed. For an item that is sold in several units, choose the unit there too, like a box.', 'Choose Cash, Card or E-wallet.', 'For cash, fill in Amount received, or press Exact. The change is shown.', 'Press Complete sale.'] },
             { title: 'Print a receipt', steps: ['Press Print receipt in the window that shows the change.', 'Choose the receipt printer and print.', 'Press New sale for the next customer.'] },
             { title: 'Add the customer to a sale', steps: ['Search for them under Customer. Leave it empty for a walk-in.'] },
             { title: 'Add a new customer', pages: [['/customer', 'canCreate']], steps: ['Press the button next to the customer field.', 'Fill in a name and press Add customer. The rest can be filled in later.'] },
@@ -507,7 +512,7 @@ export const helpTexts: Record<MainRoute, HelpText> = {
             { text: 'With more than one location, choose where you are selling. This device remembers it. During a shift you sell at the location of that shift.' },
             { text: 'When it says that selling needs an open shift and there is no button to open one, an administrator has to add Shifts to your role, with the right to create.' },
             { text: 'Items without a price or without enough stock can\'t be sold.' },
-            { text: 'A sale has each item in one unit. For a box and some loose pieces, make two sales or sell it all by the piece.' },
+            { text: 'A sale has each item in one unit. For a box and some loose pieces, make two sales or sell it all by the piece. Scanning the other one shows a message and adds nothing.' },
             { text: 'If the connection is lost, press Try again. The sale is never made twice.' },
             { text: 'Reloading the page empties the cart. A sale that got no answer stays, so you can still press Try again.' }
         ],

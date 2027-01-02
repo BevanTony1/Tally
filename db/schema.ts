@@ -168,6 +168,18 @@ export const itemUnitTable = pgTable('item_units', {
     ...timestamps,
 }, (table) => [unique().on(table.itemId, table.unit), check('item_units_size_check', sql`${table.size} > 0`)])
 
+// What a scanner reads from an item, or from one of its other units. A code is never the SKU of another item either, which
+// app/lib/barcodes.ts checks.
+export const itemBarcodeTable = pgTable('item_barcodes', {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    itemId: integer('item_id').notNull().references(() => itemTable.id, { onDelete: 'cascade' }),
+    // Always in capitals, like the SKU
+    code: varchar({ length: 64 }).notNull().unique(),
+    // Empty for the unit of the item
+    unit: varchar({ length: 50 }).$type<Unit>(),
+    ...timestamps,
+}, (table) => [index().on(table.itemId)])
+
 // Who things are bought from
 export const supplierTable = pgTable('suppliers', {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),

@@ -12,6 +12,7 @@ import ItemPicker from './ItemPicker'
 import LocationField from './LocationField'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import type { TransferFormState } from '@/app/actions/transfers'
+import type { ItemBarcode } from '@/app/lib/barcode-options'
 import { units, type Unit } from '@/app/lib/item-options'
 import type { LocationOption, StockByLocation } from '@/app/lib/location-options'
 import type { TransferLineValues, TransferValues } from '@/app/lib/transfer-options'
@@ -24,7 +25,7 @@ const emptyLine: TransferLineValues = { itemId: '', quantity: '' }
 type TransferFormProps = {
     action: (prevState: TransferFormState, formData: FormData) => Promise<TransferFormState>
     locations: LocationOption[]
-    items: { id: number, name: string, sku: string, unit: Unit, stock: StockByLocation }[]
+    items: { id: number, name: string, sku: string, barcodes: ItemBarcode[], unit: Unit, stock: StockByLocation }[]
 }
 
 // Only creates, because what was moved is history

@@ -13,6 +13,7 @@ import DeleteItemButton from './DeleteItemButton'
 import FormCard from './FormCard'
 import FormHeader from './FormHeader'
 import InfoTip from './InfoTip'
+import ItemBarcodes from './ItemBarcodes'
 import ItemStock from './ItemStock'
 import ItemUnits from './ItemUnits'
 import LocationField from './LocationField'
@@ -22,6 +23,7 @@ import type { ItemFormState } from '@/app/actions/items'
 import { calculateMargin, marginText, type MarginTax } from '@/app/lib/cost-options'
 import { defaultUnit, unitNames, units, type ItemValues, type SavedItem } from '@/app/lib/item-options'
 import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
+import type { ItemBarcode } from '@/app/lib/barcode-options'
 import type { ItemUnit } from '@/app/lib/unit-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
@@ -32,16 +34,16 @@ const unitItems = unitNames.map((name) => ({ value: name, label: units[name].lab
 
 // The tab with the first problem, or nothing when no field was rejected
 function findProblemTab(state: ItemFormState){
-    const { units: unitsErrors, ...detailErrors } = state?.errors ?? {}
+    const { units: unitsErrors, barcodes: barcodesErrors, ...detailErrors } = state?.errors ?? {}
     if(Object.keys(detailErrors).length > 0) return 'details'
-    return unitsErrors && 'units'
+    return unitsErrors ? 'units' : barcodesErrors && 'barcodes'
 }
 
 type ItemFormProps = {
     // Bound in the Server Component that renders this. Binding it here makes the form hang without JavaScript.
     action: (prevState: ItemFormState, formData: FormData) => Promise<ItemFormState>
     // The saved item, or nothing when creating one
-    item?: SavedItem & { units: ItemUnit[], stock: StockByLocation }
+    item?: SavedItem & { units: ItemUnit[], barcodes: ItemBarcode[], stock: StockByLocation }
     locations: LocationOption[]
     // Null for someone who can't see costs
     marginTax: MarginTax
@@ -59,6 +61,7 @@ export default function ItemForm({ action: saveAction, item, locations, marginTa
             sku: item?.sku ?? '',
             unit: item?.unit ?? defaultUnit,
             units: item?.units.map((unit) => ({ ...unit, price: unit.price ?? '' })) ?? [],
+            barcodes: item?.barcodes.map(({ code, unit }) => ({ code, unit: unit ?? '' })) ?? [],
             category: item?.category ?? '',
             price: item?.price ?? '',
             cost: item?.cost ?? '',
@@ -127,8 +130,9 @@ export default function ItemForm({ action: saveAction, item, locations, marginTa
                     <TabsList activateOnFocus>
                         <TabsTrigger value='details'>Details</TabsTrigger>
                         <TabsTrigger value='units'>Other units</TabsTrigger>
+                        <TabsTrigger value='barcodes'>Barcodes</TabsTrigger>
                     </TabsList>
-                    {/* Both tabs stay mounted, so everything is submitted together */}
+                    {/* All tabs stay mounted, so everything is submitted together */}
                     <TabsContent value='details' keepMounted className='grid gap-6'>
                         <div className='grid gap-x-8 gap-y-6 lg:grid-cols-2'>
                             <div className='grid content-start gap-2'>
@@ -218,6 +222,9 @@ export default function ItemForm({ action: saveAction, item, locations, marginTa
                     </TabsContent>
                     <TabsContent value='units' keepMounted>
                         <ItemUnits ownUnit={value.unit} value={value.units} onChange={(units, typingIn) => change({ units }, typingIn)} error={errorText('units')}/>
+                    </TabsContent>
+                    <TabsContent value='barcodes' keepMounted>
+                        <ItemBarcodes ownUnit={value.unit} otherUnits={value.units.map(({ unit }) => unit)} value={value.barcodes} onChange={(barcodes, typingIn) => change({ barcodes }, typingIn)} error={errorText('barcodes')}/>
                     </TabsContent>
                 </Tabs>
             </FormCard>

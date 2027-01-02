@@ -2,6 +2,7 @@ import 'server-only'
 import { and, asc, eq, ne, sql, type SQL } from 'drizzle-orm'
 import { db } from '@/db/index'
 import { itemTable, locationTable, purchaseOrderLineTable, receiptLineTable, receiptTable, returnLineTable, returnTable, saleLineTable, saleTable, stockBatchLineTable, stockBatchTable, stockEntryTable } from '@/db/schema'
+import { itemBarcodes } from './barcodes'
 import { getLocationOptions, verifyPageAccess, type Transaction } from './dal'
 import { units, type Unit } from './item-options'
 import { reportRoute, type LineGroup, type ReportColumn, type ReportName, type ReportQuery } from './report-options'
@@ -257,7 +258,7 @@ export async function getReport(query: ReportQuery, limit: number | null){
 export async function getReportOptions(){
     const { itemFilter } = await verifyPageAccess(reportRoute)
     const [items, categories, locations] = await Promise.all([
-        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku }).from(itemTable).where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id)),
+        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, barcodes: itemBarcodes }).from(itemTable).where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id)),
         db.selectDistinct({ name: itemTable.category }).from(itemTable).where(and(itemFilter, ne(itemTable.category, ''))).orderBy(asc(itemTable.category)),
         getLocationOptions()
     ])

@@ -102,11 +102,14 @@ function Register({ items: allItems, customers, locations, tax, userId, canOpenS
     const isShiftMissing = needsShift && !shift
     const canComplete = location !== undefined && !isShiftMissing && lines.length > 0 && lines.every((line) => line.problem === null) && isPaid && !isPending
 
-    const addItem = (item: PosItem) => {
+    const addItem = (item: PosItem, unit?: Unit) => {
         setMessage('')
+        const line = cart.find((line) => line.item.id === item.id)
+        // Changing the unit here would also change the price of what is in the cart already
+        if(line && unit && line.unit !== unit) return `${item.name} is in the cart per ${unitWord(line.unit)} already, and a sale has each item in one unit. Change that unit in the cart to sell it per ${unitWord(unit)}.`
         setCart((cart) => cart.some((line) => line.item.id === item.id)
             ? cart.map((line) => line.item.id === item.id ? { ...line, quantity: changeQuantity(line.quantity, 1) } : line)
-            : [...cart, { item, unit: getSellUnits(item).at(0)?.unit ?? item.unit, quantity: '1' }])
+            : [...cart, { item, unit: unit ?? getSellUnits(item).at(0)?.unit ?? item.unit, quantity: '1' }])
     }
     const changeLocation = (id: string) => {
         if(id === '') return

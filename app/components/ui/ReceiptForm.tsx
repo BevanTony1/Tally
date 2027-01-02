@@ -1,7 +1,9 @@
 'use client'
-import { useActionState } from 'react'
+import { useActionState, useRef, useState, type KeyboardEvent } from 'react'
+import { RiBarcodeLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import DatePicker from './DatePicker'
@@ -13,16 +15,18 @@ import TableEmptyRow from './TableEmptyRow'
 import { TableIndexCell, TableIndexHead } from './TableIndex'
 import UnitCell from './UnitCell'
 import type { ReceiptFormState, ReceiptValues } from '@/app/actions/receiving'
-import type { Unit } from '@/app/lib/item-options'
+import { findBarcode, isScanned, type ItemBarcode } from '@/app/lib/barcode-options'
+import { unitWord, type Unit } from '@/app/lib/item-options'
 import { hasSeveralLocations, type LocationOption } from '@/app/lib/location-options'
 import { quantityPrefix } from '@/app/lib/purchase-options'
 import { useFormHistory } from '@/hooks/use-form-history'
 import { clearLists } from '@/hooks/use-list'
 import { useToday } from '@/hooks/use-today'
+import { cn } from '@/lib/utils'
 
 type OpenOrder = {
     id: number, supplier: string, orderDate: string
-    lines: { id: number, item: string, sku: string, unit: Unit, ownUnit: Unit, unitSize: string, quantity: string, remaining: string }[]
+    lines: { id: number, item: string, sku: string, barcodes: ItemBarcode[], unit: Unit, ownUnit: Unit, unitSize: string, quantity: string, remaining: string }[]
 }
 
 type ReceiptFormProps = {
@@ -37,6 +41,17 @@ type ReceiptFormProps = {
 // Usually everything that is still open arrives
 const allRemaining = (order: OpenOrder | undefined) => Object.fromEntries(order?.lines.map((line) => [line.id, line.remaining]) ?? [])
 
+const scanId = 'receipt-scan'
+const arrivedId = (lineId: number) => `arrived-${lineId}`
+
+function focusInput(id: string){
+    const input = document.getElementById(id)
+    if(input instanceof HTMLInputElement){
+        input.focus()
+        input.select()
+    }
+}
+
 // Only creates, because what was received is history
 export default function ReceiptForm({ action: saveAction, orders, locations, orderId }: ReceiptFormProps){
     const [result, action, isPending] = useActionState(saveAction, null)
@@ -49,7 +64,44 @@ export default function ReceiptForm({ action: saveAction, orders, locations, ord
     })
     const order = orders.find((order) => String(order.id) === value.orderId)
 
-    const pickOrder = (orderId: string) => change({ orderId, quantities: allRemaining(orders.find((order) => String(order.id) === orderId)) })
+    const [scan, setScan] = useState('')
+    const [scanMessage, setScanMessage] = useState<{ text: string, isProblem: boolean } | null>(null)
+    // Whether the field of a line was reached by scanning. Then Enter goes back to scan the next one.
+    const hasScanned = useRef(false)
+
+    const pickOrder = (orderId: string) => {
+        change({ orderId, quantities: allRemaining(orders.find((order) => String(order.id) === orderId)) })
+        setScan('')
+        setScanMessage(null)
+    }
+
+    // A scanner types the code and presses Enter, which shouldn't submit the form
+    const handleScan = (event: KeyboardEvent<HTMLInputElement>) => {
+        // Enter can also confirm what is typed with an input method, like for Japanese
+        if(event.key !== 'Enter' || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        if(scan.trim() === '') return
+        const line = order?.lines.find((line) => isScanned(line, scan))
+        if(!line){
+            // Selected, so the next scan replaces it
+            event.currentTarget.select()
+            return setScanMessage({ text: `"${scan.trim()}" isn't something that still has to arrive from this order.`, isProblem: true })
+        }
+        const barcode = findBarcode(line, scan)
+        const scannedUnit = barcode && (barcode.unit ?? line.ownUnit)
+        setScan('')
+        // What is filled in counts in the unit of the order
+        setScanMessage(scannedUnit && scannedUnit !== line.unit ? { text: `You scanned ${line.item} per ${unitWord(scannedUnit)}, but it was ordered per ${unitWord(line.unit)}. Fill in how many of those arrived.`, isProblem: false } : null)
+        focusInput(arrivedId(line.id))
+        hasScanned.current = true
+    }
+
+    const handleArrivedKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if(event.key !== 'Enter' || event.nativeEvent.isComposing || !hasScanned.current) return
+        event.preventDefault()
+        setScanMessage(null)
+        focusInput(scanId)
+    }
     const errorText = (key: keyof ReceiptValues) => result?.errors?.[key] && <p className='text-red-500 text-sm'>{result.errors[key]}</p>
 
     // The values live in state, so skip the reset React does after a form is submitted
@@ -81,6 +133,13 @@ export default function ReceiptForm({ action: saveAction, orders, locations, ord
                 <div className='grid gap-3'>
                     <h2 className='text-sm font-medium'>What arrived</h2>
                     {errorText('quantities')}
+                    {order && (
+                        <InputGroup className='max-w-md'>
+                            <InputGroupAddon><RiBarcodeLine/></InputGroupAddon>
+                            <InputGroupInput id={scanId} type='text' autoComplete='off' placeholder='Scan an item to go to its line' aria-label='Scan an item' value={scan} onFocus={() => { hasScanned.current = false }} onChange={(event) => { setScan(event.target.value); setScanMessage(null) }} onKeyDown={handleScan}/>
+                        </InputGroup>
+                    )}
+                    <p role='status' className={cn('text-sm wrap-anywhere empty:hidden', scanMessage?.isProblem ? 'text-red-500' : 'text-muted-foreground')}>{scanMessage?.text}</p>
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -103,7 +162,7 @@ export default function ReceiptForm({ action: saveAction, orders, locations, ord
                                     <TableCell className='text-right tabular-nums'>{line.quantity}</TableCell>
                                     <TableCell className='text-right tabular-nums'>{line.remaining}</TableCell>
                                     <TableCell>
-                                        <Input name={`${quantityPrefix}${line.id}`} aria-label={`Arrived now of ${line.item}`} type='text' inputMode='decimal' placeholder='0' value={value.quantities[line.id] ?? ''} onChange={(event) => change({ quantities: { ...value.quantities, [line.id]: event.target.value } }, `quantity-${line.id}`)} autoComplete='off' maxLength={14} className='min-w-20'/>
+                                        <Input id={arrivedId(line.id)} name={`${quantityPrefix}${line.id}`} aria-label={`Arrived now of ${line.item}`} type='text' inputMode='decimal' placeholder='0' value={value.quantities[line.id] ?? ''} onChange={(event) => change({ quantities: { ...value.quantities, [line.id]: event.target.value } }, `quantity-${line.id}`)} onKeyDown={handleArrivedKeyDown} autoComplete='off' maxLength={14} className='min-w-20'/>
                                     </TableCell>
                                 </TableRow>
                             ))}

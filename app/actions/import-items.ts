@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import { inArray } from 'drizzle-orm'
 import { db } from '@/db/index'
 import { itemTable } from '@/db/schema'
+import { findSkuClashes, lockCodes } from '@/app/lib/barcodes'
 import { verifyPageAccess } from '@/app/lib/dal'
 import { dateMark, findUnit, formulaError, importColumnNames, importColumns, maxImportRows, parseYesNo, type ImportColumn, type ImportData, type ImportResult } from '@/app/lib/import-options'
 import { defaultUnit, unitNames, units } from '@/app/lib/item-options'
@@ -82,11 +83,15 @@ async function checkRows({ columns, rows }: ImportData, canSeeCosts: boolean){
     const skus = [...placesBySku.keys()]
     const saved = new Set(skus.length === 0 ? [] : (await db.select({ sku: itemTable.sku }).from(itemTable).where(inArray(itemTable.sku, skus))).map((item) => item.sku))
 
+    const usedBarcodes = new Set(await findSkuClashes(db, skus))
+
     const results = checked.map(({ sku, problems }, place): ImportResult => {
         const samePlace = sku === undefined ? undefined : placesBySku.get(sku)?.find((other) => other !== place)
         if(samePlace !== undefined) return { status: 'mistake', problems: [...problems, `Row ${rows[samePlace].row} has the same SKU`] }
         // It is skipped, so the rest of the row doesn't matter
         if(sku !== undefined && saved.has(sku)) return { status: 'existing', problems: [] }
+        // A scan has to find one item
+        if(sku !== undefined && usedBarcodes.has(sku)) return { status: 'mistake', problems: [...problems, 'SKU is a barcode of another item'] }
         return { status: problems.length > 0 ? 'mistake' : 'new', problems }
     })
     return { results, newItems: checked.flatMap(({ item }, index) => item && results[index].status === 'new' ? [item] : []) }
@@ -99,6 +104,8 @@ export async function checkItems(data: ImportData): Promise<ImportResult[] | nul
     return parsedData.success ? (await checkRows(parsedData.data, canSeeCosts)).results : null
 }
 
+const mistakeMessage = 'Nothing was imported, because some rows have a mistake.'
+
 export type ImportProblem = { message: string, results?: ImportResult[] }
 
 // Adds all new items, or nothing. Returns why it didn't work, with the rows checked again.
@@ -109,14 +116,17 @@ export async function importItems(data: ImportData, locationId: string, today: s
     if(!parsedData.success || !parsedLocation.success) return { message: 'Could not import. Reload the page and try again.' }
 
     const { results, newItems } = await checkRows(parsedData.data, canSeeCosts)
-    if(results.some((result) => result.status === 'mistake')) return { message: 'Nothing was imported, because some rows have a mistake.', results }
+    if(results.some((result) => result.status === 'mistake')) return { message: mistakeMessage, results }
 
     // The browser knows which day it is for the user
     const date = pastDateSchema.catch(getServerToday).parse(today)
-    let added = 0
+    let added: number | null = 0
     try {
         added = await db.transaction(async (tx) => {
             if(newItems.length === 0) return 0
+            await lockCodes(tx)
+            // Someone can have added one meanwhile
+            if((await findSkuClashes(tx, newItems.map((item) => item.sku))).length > 0) return null
             // Always in the same order, so two imports with the same SKUs can't wait for each other forever
             const items = newItems.toSorted((a, b) => a.sku < b.sku ? -1 : 1)
             // Someone can have added one of these meanwhile. That one is skipped, like the others that were already there.
@@ -141,6 +151,7 @@ export async function importItems(data: ImportData, locationId: string, today: s
         revalidatePath('/', 'layout')
         return { message: error.message, results }
     }
+    if(added === null) return { message: mistakeMessage, results: (await checkRows(parsedData.data, canSeeCosts)).results }
     if(added === 0) return { message: 'Nothing was imported, because all these items are already there.', results: (await checkRows(parsedData.data, canSeeCosts)).results }
 
     revalidatePath('/', 'layout')
