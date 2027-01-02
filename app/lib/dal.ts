@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 import { cache } from 'react'
 import { decrypt } from "./session"
 import { redirect } from 'next/navigation'
-import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemTable, itemUnitTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
+import { billPaymentTable, billReceiptTable, billTable, cashMovementTable, customerTable, dashboardSectionTable, dashboardSettingsTable, documentTable, fieldTable, itemBarcodeTable, itemTable, itemUnitTable, locationTable, pagetable, purchaseOrderLineTable, purchaseOrderTable, receiptLineTable, receiptTable, returnLineTable, returnTable, rolePageTable, roleTable, saleLineTable, saleTable, sectionTable, shiftTable, stockBatchLineTable, stockBatchTable, stockCountLineTable, stockCountTable, stockEntryTable, supplierTable, todoTable, transferLineTable, transferTable, userTable } from '@/db/schema'
 import type { Unit } from './item-options'
 import type { StockByLocation } from './location-options'
 import type { ItemUnit } from './unit-options'
@@ -12,6 +12,7 @@ import { db } from '@/db/index'
 import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { selectTax } from './accounting'
+import { itemBarcodes } from './barcodes'
 import { billRoute } from './bill-options'
 import type { MarginTax } from './cost-options'
 import { defaultDashboardColumns, withColumns } from './dashboard-grid'
@@ -220,7 +221,7 @@ const buyUnits = sql<Omit<ItemUnit, 'price'>[]>`(select coalesce(json_agg(json_b
 
 const itemColumns = {
     id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, category: itemTable.category, price: itemTable.price,
-    hasStock: itemTable.hasStock, minimumStock, description: itemTable.description, createdBy: userTable.name, onHand, isLow
+    hasStock: itemTable.hasStock, minimumStock, barcodes: itemBarcodes, description: itemTable.description, createdBy: userTable.name, onHand, isLow
 }
 
 // Not even sent to the browser for someone who can't see it
@@ -286,7 +287,7 @@ export const getLowStock = cache(async(limit?: number) => {
 // The items that stock can be added to or taken from, by name
 export const getStockItems = cache(async(route: '/stock' | '/transfer') => {
     const { itemFilter } = await verifyPageAccess(route, 'canCreate')
-    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, onHand, stock: stockByLocation })
+    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, barcodes: itemBarcodes, unit: itemTable.unit, onHand, stock: stockByLocation })
         .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(and(eq(itemTable.hasStock, true), itemFilter)).orderBy(asc(itemTable.name), asc(itemTable.id))
 })
@@ -518,7 +519,7 @@ export const getOrderOptions = cache(async(orderId: number | null) => {
     const { itemFilter } = await verifyPageAccess('/purchase')
     const [suppliers, items] = await Promise.all([
         db.select({ id: supplierTable.id, name: supplierTable.name }).from(supplierTable).orderBy(asc(supplierTable.name), asc(supplierTable.id)),
-        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, units: buyUnits }).from(itemTable).where(orderableItem(itemFilter, orderId)).orderBy(asc(itemTable.name), asc(itemTable.id))
+        db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, barcodes: itemBarcodes, unit: itemTable.unit, units: buyUnits }).from(itemTable).where(orderableItem(itemFilter, orderId)).orderBy(asc(itemTable.name), asc(itemTable.id))
     ])
     return { suppliers, items }
 })
@@ -530,10 +531,12 @@ export const getOpenOrders = cache(async() => {
         .from(purchaseOrderTable).innerJoin(supplierTable, eq(purchaseOrderTable.supplierId, supplierTable.id))
         .where(inArray(purchaseOrderTable.status, openOrderStatuses)).orderBy(desc(purchaseOrderTable.id))
     const lines = orders.length === 0 ? [] : await selectOrderLines(db, orders.map((order) => order.id))
+    const barcodes = lines.length === 0 ? [] : await db.select({ itemId: itemBarcodeTable.itemId, code: itemBarcodeTable.code, unit: itemBarcodeTable.unit }).from(itemBarcodeTable).where(inArray(itemBarcodeTable.itemId, lines.map((line) => line.itemId)))
+    const getBarcodes = (itemId: number) => barcodes.flatMap(({ code, unit, ...barcode }) => barcode.itemId === itemId ? [{ code, unit }] : [])
     return orders.map((order) => ({
         ...order,
         // Without the costs, because receiving something doesn't need them
-        lines: lines.filter((line) => line.orderId === order.id && Number(line.remaining) > 0).map(({ id, item, sku, unit, ownUnit, unitSize, quantity, remaining }) => ({ id, item, sku, unit, ownUnit, unitSize, quantity, remaining }))
+        lines: lines.filter((line) => line.orderId === order.id && Number(line.remaining) > 0).map(({ id, itemId, item, sku, unit, ownUnit, unitSize, quantity, remaining }) => ({ id, item, sku, barcodes: getBarcodes(itemId), unit, ownUnit, unitSize, quantity, remaining }))
     }))
 })
 
@@ -670,7 +673,7 @@ export const getPaymentKeys = cache(async(billId: number) => {
 // Everything the POS can sell, by name. Also the items without a price, so it is clear why those are missing.
 export const getPosItems = cache(async() => {
     const { itemFilter } = await verifyPageAccess('/pos')
-    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, unit: itemTable.unit, price: itemTable.price, units: sellUnits, hasStock: itemTable.hasStock, onHand, stock: stockByLocation })
+    return db.select({ id: itemTable.id, name: itemTable.name, sku: itemTable.sku, barcodes: itemBarcodes, unit: itemTable.unit, price: itemTable.price, units: sellUnits, hasStock: itemTable.hasStock, onHand, stock: stockByLocation })
         .from(itemTable).leftJoin(userTable, eq(itemTable.createdById, userTable.id))
         .where(itemFilter).orderBy(asc(itemTable.name), asc(itemTable.id))
 })

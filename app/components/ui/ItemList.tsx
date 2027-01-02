@@ -25,6 +25,8 @@ type Item = ItemListData['items'][number] & { margin: ReturnType<typeof calculat
 const getSearchColumns = (showAmount: (amount: string) => string, showCosts: boolean): SearchColumn<Item>[] => [
     { key: 'name', label: 'Name', getText: (item) => item.name },
     { key: 'sku', label: 'SKU', getText: (item) => item.sku },
+    // Not in the table, but a scan finds the item
+    { key: 'barcode', label: 'Barcode', getText: (item) => item.barcodes.map(({ code }) => code) },
     { key: 'category', label: 'Category', getText: (item) => item.category },
     { key: 'unit', label: 'Unit', getText: (item) => units[item.unit].label },
     { key: 'price', label: 'Price', getText: (item) => item.price === null ? '' : [showAmount(item.price), groupThousands(item.price), item.price] },

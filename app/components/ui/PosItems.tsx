@@ -4,7 +4,8 @@ import { RiSearchLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { useAmounts } from './CurrencyProvider'
-import { unitWord } from '@/app/lib/item-options'
+import { findBarcode, hasBarcodeLike, isScanned } from '@/app/lib/barcode-options'
+import { unitWord, type Unit } from '@/app/lib/item-options'
 import type { PosListData } from '@/app/lib/list-data'
 import { getSellUnits } from '@/app/lib/unit-options'
 
@@ -23,7 +24,8 @@ function stockText(item: PosItem){
 
 type PosItemsProps = {
     items: PosItem[]
-    onAdd: (item: PosItem) => void
+    // In the unit of its barcode, or in the one it is usually sold in. Returns why it can't be added, or nothing.
+    onAdd: (item: PosItem, unit?: Unit) => string | undefined
     searchRef: RefObject<HTMLInputElement | null>
 }
 
@@ -32,33 +34,38 @@ export default function PosItems({ items, onAdd, searchRef }: PosItemsProps){
     const [query, setQuery] = useState('')
     const [message, setMessage] = useState('')
     const text = query.trim().toLowerCase()
-    const results = text === '' ? items : items.filter((item) => item.name.toLowerCase().includes(text) || item.sku.toLowerCase().includes(text))
+    const results = text === '' ? items : items.filter((item) => item.name.toLowerCase().includes(text) || item.sku.toLowerCase().includes(text) || hasBarcodeLike(item, text))
 
     const handleQuery = (query: string) => {
         setQuery(query)
         setMessage('')
     }
 
+    const addScanned = (item: PosItem) => {
+        if(!canSell(item)) return `${item.name} can't be sold: ${stockText(item).toLowerCase()}.`
+        const barcode = findBarcode(item, query)
+        if(!barcode) return onAdd(item)
+        const unit = barcode.unit ?? item.unit
+        return getSellUnits(item).some((option) => option.unit === unit) ? onAdd(item, unit) : `${item.name} has no price per ${unitWord(unit)}, so that can't be sold.`
+    }
+
     // A scanner types the code and presses Enter
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         if(event.key !== 'Enter' || text === '') return
         event.preventDefault()
-        const item = items.find((item) => item.sku.toLowerCase() === text) ?? (results.length === 1 ? results[0] : undefined)
-        if(item && canSell(item)){
-            onAdd(item)
-            handleQuery('')
-        } else {
-            // Selected, so the next scan replaces it
-            event.currentTarget.select()
-            setMessage(item ? `${item.name} can't be sold: ${stockText(item).toLowerCase()}.` : results.length === 0 ? `Nothing found for "${query.trim()}".` : 'More than one item matches, so tap the right one.')
-        }
+        const item = items.find((item) => isScanned(item, query)) ?? (results.length === 1 ? results[0] : undefined)
+        const problem = item ? addScanned(item) : results.length === 0 ? `Nothing found for "${query.trim()}".` : 'More than one item matches, so tap the right one.'
+        if(!problem) return handleQuery('')
+        // Selected, so the next scan replaces it
+        event.currentTarget.select()
+        setMessage(problem)
     }
 
     return(
         <section aria-label='Items' className='flex min-w-0 flex-col gap-3'>
             <InputGroup>
                 <InputGroupAddon><RiSearchLine/></InputGroupAddon>
-                <InputGroupInput ref={searchRef} type='search' autoFocus autoComplete='off' placeholder='Search by name or SKU, or scan...' aria-label='Search items' value={query} onChange={(event) => handleQuery(event.target.value)} onKeyDown={handleKeyDown}/>
+                <InputGroupInput ref={searchRef} type='search' autoFocus autoComplete='off' placeholder='Search by name, SKU or barcode, or scan...' aria-label='Search items' value={query} onChange={(event) => handleQuery(event.target.value)} onKeyDown={handleKeyDown}/>
             </InputGroup>
             <p role='status' className='text-sm text-red-500 empty:hidden'>{message}</p>
             {/* Scrolls by itself when the cart is below it, so the cart stays close */}

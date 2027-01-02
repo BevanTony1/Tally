@@ -24,6 +24,9 @@ export const unitNames = Object.keys(units) as Unit[]
 // Another unit of an item, as the form has it. The price is empty when it is only for buying.
 export type ItemUnitValues = { unit: Unit, size: string, price: string }
 
+// As the form has it. The unit is empty for the one of the item.
+export type ItemBarcodeValues = { code: string, unit: Unit | '' }
+
 // What an item has, as the forms and lists use it. The price is text, because numbers can't hold every amount exactly.
 export type ItemValues = {
     name: string
@@ -31,6 +34,7 @@ export type ItemValues = {
     unit: Unit
     // The others it is bought or sold in
     units: ItemUnitValues[]
+    barcodes: ItemBarcodeValues[]
     category: string
     price: string
     // Empty when it isn't known. Only for those who can see costs.
@@ -48,7 +52,7 @@ export type ItemValues = {
 }
 
 // An item as it was saved
-export type SavedItem = Omit<ItemValues, 'units' | 'price' | 'cost' | 'shownCost' | 'minimumStock' | 'openingStock' | 'locationId'> & { id: number, price: string | null, cost: string | null, minimumStock: string | null, createdBy: string | null, onHand: string }
+export type SavedItem = Omit<ItemValues, 'units' | 'barcodes' | 'price' | 'cost' | 'shownCost' | 'minimumStock' | 'openingStock' | 'locationId'> & { id: number, price: string | null, cost: string | null, minimumStock: string | null, createdBy: string | null, onHand: string }
 
 // What came in at one time and isn't gone yet. The id is the one of its stock entry.
 export type ItemBatch = { id: number, date: string, type: StockEntryType, reason: string, cost: string | null, left: string, value: string | null }

@@ -15,6 +15,7 @@ import TableCard from './TableCard'
 import TableEmptyRow from './TableEmptyRow'
 import { TableIndexHead } from './TableIndex'
 import { saveCounted } from '@/app/actions/counts'
+import { hasBarcodeLike, isScanned } from '@/app/lib/barcode-options'
 import { countFilterNames, countStep, matchesCountFilter, scopeLabel, summarizeLines } from '@/app/lib/count-options'
 import type { CountSheetData } from '@/app/lib/list-data'
 import type { PageAccess } from '@/app/lib/page-access'
@@ -60,14 +61,12 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
     const { counted, differences } = summarizeLines(count.lines)
     const unsaved = Object.keys(drafts).length
     const text = toSearchText(query.trim())
-    // Not with toSearchText, because SKUs can differ in the kind of space only
-    const isScanned = (line: Line) => line.sku.toLowerCase() === query.trim().toLowerCase()
     const results = count.lines.filter((line) => (
         // What went wrong stays on screen, also when the next item was scanned already
-        drafts[line.id]?.message || (matchesCountFilter(line, filter) || touched.has(line.id) || drafts[line.id]) && (text === '' || toSearchText(line.item).includes(text) || toSearchText(line.sku).includes(text))
+        drafts[line.id]?.message || (matchesCountFilter(line, filter) || touched.has(line.id) || drafts[line.id]) && (text === '' || toSearchText(line.item).includes(text) || toSearchText(line.sku).includes(text) || hasBarcodeLike(line, text))
     ))
     // The scanned item comes before the ones that only have the code as a part of theirs
-    if(text !== '') results.sort((first, second) => Number(isScanned(second)) - Number(isScanned(first)))
+    if(text !== '') results.sort((first, second) => Number(isScanned(second, query)) - Number(isScanned(first, query)))
 
     const showFrom = (change: () => void) => {
         change()
@@ -137,7 +136,7 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
         if(event.key !== 'Enter' || text === '') return
         event.preventDefault()
         // Also the ones the filter hides
-        const line = count.lines.find(isScanned) ?? (results.length === 1 ? results[0] : undefined)
+        const line = count.lines.find((line) => isScanned(line, query)) ?? (results.length === 1 ? results[0] : undefined)
         if(!line){
             // Selected, so the next scan replaces it
             event.currentTarget.select()
@@ -173,7 +172,7 @@ export default function CountSheet({ count, access }: { count: CountSheetData, a
             <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
                 <InputGroup className='max-w-md'>
                     <InputGroupAddon><RiSearchLine/></InputGroupAddon>
-                    <InputGroupInput id='count-search' type='search' autoComplete='off' placeholder='Search by name or SKU, or scan...' aria-label='Search items' value={query} onFocus={() => { hasScanned.current = false }} onChange={(event) => showFrom(() => setQuery(event.target.value))} onKeyDown={handleSearchKeyDown}/>
+                    <InputGroupInput id='count-search' type='search' autoComplete='off' placeholder='Search by name, SKU or barcode, or scan...' aria-label='Search items' value={query} onFocus={() => { hasScanned.current = false }} onChange={(event) => showFrom(() => setQuery(event.target.value))} onKeyDown={handleSearchKeyDown}/>
                 </InputGroup>
                 <CountFilter value={filter} onChange={(filter) => showFrom(() => { setFilter(filter); setTouched(new Set()) })}/>
             </div>

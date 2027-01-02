@@ -10,6 +10,7 @@ import FormHeader from './FormHeader'
 import ItemPicker from './ItemPicker'
 import LocationField from './LocationField'
 import type { StockEntryValues, StockFormState } from '@/app/actions/stock'
+import type { ItemBarcode } from '@/app/lib/barcode-options'
 import { units, type Unit } from '@/app/lib/item-options'
 import { hasSeveralLocations, type LocationOption, type StockByLocation } from '@/app/lib/location-options'
 import { newStockEntryTypeNames, stockEntryTypes } from '@/app/lib/stock-options'
@@ -21,7 +22,7 @@ const typeItems = newStockEntryTypeNames.map((name) => ({ value: name, label: st
 
 type StockFormProps = {
     action: (prevState: StockFormState, formData: FormData) => Promise<StockFormState>
-    items: { id: number, name: string, sku: string, unit: Unit, onHand: string, stock: StockByLocation }[]
+    items: { id: number, name: string, sku: string, barcodes: ItemBarcode[], unit: Unit, onHand: string, stock: StockByLocation }[]
     locations: LocationOption[]
 }
 
